@@ -1,0 +1,328 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://szacharena.pl/schemas/player.schema.json",
+  "title": "SzachArena player v2",
+  "type": "object",
+  "required": [
+    "schemaVersion",
+    "id",
+    "revision",
+    "name",
+    "description",
+    "avatar",
+    "category",
+    "createdAt",
+    "updatedAt",
+    "engine",
+    "personality"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": 2
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$"
+    },
+    "revision": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 10000
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 48
+    },
+    "description": {
+      "type": "string",
+      "minLength": 0,
+      "maxLength": 1200
+    },
+    "avatar": {
+      "enum": [
+        null,
+        "wK",
+        "wQ",
+        "wR",
+        "wB",
+        "wN",
+        "wP",
+        "bK",
+        "bQ",
+        "bR",
+        "bB",
+        "bN",
+        "bP"
+      ]
+    },
+    "category": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$"
+    },
+    "createdAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "updatedAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "engine": {
+      "$ref": "#/$defs/engine"
+    },
+    "personality": {
+      "$ref": "#/$defs/personality"
+    },
+    "kind": {
+      "const": "szacharena-player"
+    },
+    "archived": {
+      "type": "boolean"
+    },
+    "color": {
+      "enum": [
+        "#597a32",
+        "#436b8c",
+        "#8d5433",
+        "#793e56",
+        "#635c92",
+        "#505a5e"
+      ]
+    },
+    "revisions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "revision",
+          "updatedAt",
+          "engine",
+          "personality"
+        ],
+        "properties": {
+          "revision": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 10000
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "engine": {
+            "$ref": "#/$defs/engine"
+          },
+          "personality": {
+            "$ref": "#/$defs/personality"
+          }
+        }
+      },
+      "maxItems": 1000
+    },
+    "ratings": {
+      "type": "object"
+    },
+    "matchIds": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$"
+      },
+      "maxItems": 4000
+    }
+  },
+  "$defs": {
+    "engine": {
+      "type": "object",
+      "required": [
+        "type",
+        "version",
+        "strengthMode",
+        "targetElo",
+        "skillLevel",
+        "searchMode",
+        "depth",
+        "moveTimeMs",
+        "nodeLimit",
+        "threads",
+        "hashMB",
+        "multiPV",
+        "ponder"
+      ],
+      "properties": {
+        "type": {
+          "const": "stockfish"
+        },
+        "version": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "strengthMode": {
+          "enum": [
+            "full",
+            "elo",
+            "skill"
+          ]
+        },
+        "targetElo": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 5000
+        },
+        "skillLevel": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 20
+        },
+        "searchMode": {
+          "enum": [
+            "clock",
+            "depth",
+            "movetime",
+            "nodes"
+          ]
+        },
+        "depth": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 80
+        },
+        "moveTimeMs": {
+          "type": "integer",
+          "minimum": 10,
+          "maximum": 60000
+        },
+        "nodeLimit": {
+          "type": "integer",
+          "minimum": 100,
+          "maximum": 10000000
+        },
+        "threads": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 128
+        },
+        "hashMB": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 16384
+        },
+        "multiPV": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 500
+        },
+        "ponder": {
+          "type": "boolean"
+        }
+      }
+    },
+    "personality": {
+      "type": "object",
+      "required": [
+        "preset",
+        "aggression",
+        "defense",
+        "riskTolerance",
+        "sacrificePreference",
+        "tradePreference",
+        "centerControl",
+        "pieceActivity",
+        "kingSafety",
+        "randomness",
+        "drawPreference",
+        "maxEvaluationLossCp"
+      ],
+      "properties": {
+        "preset": {
+          "enum": [
+            "perfect",
+            "balanced",
+            "aggressive",
+            "very_aggressive",
+            "gambit",
+            "defensive",
+            "passive",
+            "very_passive",
+            "positional",
+            "tactical",
+            "endgame",
+            "chaotic",
+            "anti_draw",
+            "king_hunter",
+            "initiative",
+            "counterattack",
+            "center_strategist",
+            "materialist",
+            "simplifier",
+            "custom"
+          ]
+        },
+        "aggression": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "defense": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "riskTolerance": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "sacrificePreference": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "tradePreference": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "centerControl": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "pieceActivity": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "kingSafety": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "randomness": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "drawPreference": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "maxEvaluationLossCp": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 400
+        }
+      }
+    }
+  }
+}

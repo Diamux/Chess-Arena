@@ -1,0 +1,685 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://szacharena.pl/schemas/match.schema.json",
+  "title": "SzachArena match v2",
+  "type": "object",
+  "required": [
+    "schemaVersion",
+    "id",
+    "arenaId",
+    "rated",
+    "control",
+    "initialFen",
+    "white",
+    "black",
+    "engineVersion",
+    "seed",
+    "startedAt",
+    "endedAt",
+    "status",
+    "result",
+    "termination",
+    "moves"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": 2
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$"
+    },
+    "arenaId": {
+      "enum": [
+        "hyperbullet",
+        "bullet",
+        "blitz",
+        "rapid",
+        "classical",
+        "unlimited",
+        "custom"
+      ]
+    },
+    "rated": {
+      "type": "boolean"
+    },
+    "control": {
+      "type": "object",
+      "required": [
+        "id"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9+:-]{1,24}$"
+        },
+        "whiteMs": {
+          "type": "integer",
+          "minimum": 1000,
+          "maximum": 21600000
+        },
+        "blackMs": {
+          "type": "integer",
+          "minimum": 1000,
+          "maximum": 21600000
+        },
+        "incrementMs": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 600000
+        },
+        "label": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 24
+        },
+        "opening": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-h][1-8][a-h][1-8][qrbn]?$"
+          },
+          "maxItems": 80
+        },
+        "search": {
+          "type": "object",
+          "required": [
+            "mode",
+            "value"
+          ],
+          "properties": {
+            "mode": {
+              "enum": [
+                "depth",
+                "movetime",
+                "nodes"
+              ]
+            },
+            "value": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 10000000
+            }
+          }
+        }
+      },
+      "anyOf": [
+        {
+          "required": [
+            "whiteMs",
+            "blackMs",
+            "incrementMs"
+          ]
+        },
+        {
+          "required": [
+            "search"
+          ]
+        }
+      ]
+    },
+    "initialFen": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 120
+    },
+    "white": {
+      "type": "object",
+      "required": [
+        "playerId",
+        "revision",
+        "name",
+        "avatar",
+        "engine",
+        "personality"
+      ],
+      "properties": {
+        "playerId": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "revision": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10000
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 90
+        },
+        "avatar": {
+          "enum": [
+            null,
+            "wK",
+            "wQ",
+            "wR",
+            "wB",
+            "wN",
+            "wP",
+            "bK",
+            "bQ",
+            "bR",
+            "bB",
+            "bN",
+            "bP"
+          ]
+        },
+        "engine": {
+          "$ref": "player.schema.json#/$defs/engine"
+        },
+        "personality": {
+          "$ref": "player.schema.json#/$defs/personality"
+        },
+        "color": {
+          "enum": [
+            "#597a32",
+            "#436b8c",
+            "#8d5433",
+            "#793e56",
+            "#635c92",
+            "#505a5e"
+          ]
+        }
+      }
+    },
+    "black": {
+      "type": "object",
+      "required": [
+        "playerId",
+        "revision",
+        "name",
+        "avatar",
+        "engine",
+        "personality"
+      ],
+      "properties": {
+        "playerId": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "revision": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10000
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 90
+        },
+        "avatar": {
+          "enum": [
+            null,
+            "wK",
+            "wQ",
+            "wR",
+            "wB",
+            "wN",
+            "wP",
+            "bK",
+            "bQ",
+            "bR",
+            "bB",
+            "bN",
+            "bP"
+          ]
+        },
+        "engine": {
+          "$ref": "player.schema.json#/$defs/engine"
+        },
+        "personality": {
+          "$ref": "player.schema.json#/$defs/personality"
+        },
+        "color": {
+          "enum": [
+            "#597a32",
+            "#436b8c",
+            "#8d5433",
+            "#793e56",
+            "#635c92",
+            "#505a5e"
+          ]
+        }
+      }
+    },
+    "engineVersion": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 100
+    },
+    "seed": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 96
+    },
+    "startedAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "endedAt": {
+      "anyOf": [
+        {
+          "type": "string",
+          "format": "date-time"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "status": {
+      "enum": [
+        "in_progress",
+        "finished",
+        "interrupted"
+      ]
+    },
+    "result": {
+      "enum": [
+        null,
+        "*",
+        "1-0",
+        "0-1",
+        "1/2-1/2"
+      ]
+    },
+    "termination": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "moves": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "uci",
+          "san",
+          "clocks"
+        ],
+        "properties": {
+          "uci": {
+            "type": "string",
+            "pattern": "^[a-h][1-8][a-h][1-8][qrbn]?$"
+          },
+          "san": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 12
+          },
+          "fen": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "color": {
+            "enum": [
+              "w",
+              "b"
+            ]
+          },
+          "from": {
+            "type": "string",
+            "pattern": "^[a-h][1-8]$"
+          },
+          "to": {
+            "type": "string",
+            "pattern": "^[a-h][1-8]$"
+          },
+          "captured": {
+            "enum": [
+              null,
+              "p",
+              "n",
+              "b",
+              "r",
+              "q"
+            ]
+          },
+          "analysisMs": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "clocks": {
+            "type": "object",
+            "required": [
+              "w",
+              "b"
+            ],
+            "properties": {
+              "w": {
+                "anyOf": [
+                  {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "b": {
+                "anyOf": [
+                  {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
+          },
+          "info": {
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "why": {
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "variations": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            },
+            "maxItems": 12
+          }
+        }
+      },
+      "maxItems": 600
+    },
+    "imported": {
+      "type": "boolean"
+    },
+    "finalClocks": {
+      "type": "object",
+      "required": [
+        "w",
+        "b"
+      ],
+      "properties": {
+        "w": {
+          "anyOf": [
+            {
+              "type": "number",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "b": {
+          "anyOf": [
+            {
+              "type": "number",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "kind": {
+      "const": "szacharena-match"
+    },
+    "pgn": {
+      "type": "string"
+    },
+    "ratingChanges": {
+      "type": [
+        "object",
+        "null"
+      ]
+    },
+    "review": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "required": [
+        "methodVersion",
+        "engineVersion",
+        "depth",
+        "rows"
+      ],
+      "properties": {
+        "methodVersion": {
+          "const": 1
+        },
+        "engineVersion": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "depth": {
+          "const": 12
+        },
+        "rows": {
+          "type": "array",
+          "maxItems": 600,
+          "items": {
+            "anyOf": [
+              {
+                "type": "object",
+                "required": [
+                  "best",
+                  "bestScore",
+                  "playedScore",
+                  "grade",
+                  "reason",
+                  "depth",
+                  "line"
+                ],
+                "properties": {
+                  "best": {
+                    "type": "string",
+                    "pattern": "^[a-h][1-8][a-h][1-8][qrbn]?$"
+                  },
+                  "bestScore": {
+                    "type": "object",
+                    "required": [
+                      "kind",
+                      "value",
+                      "bound"
+                    ],
+                    "properties": {
+                      "kind": {
+                        "enum": [
+                          "cp",
+                          "mate"
+                        ]
+                      },
+                      "value": {
+                        "type": "integer"
+                      },
+                      "bound": {
+                        "type": "null"
+                      }
+                    }
+                  },
+                  "playedScore": {
+                    "type": "object",
+                    "required": [
+                      "kind",
+                      "value",
+                      "bound"
+                    ],
+                    "properties": {
+                      "kind": {
+                        "enum": [
+                          "cp",
+                          "mate"
+                        ]
+                      },
+                      "value": {
+                        "type": "integer"
+                      },
+                      "bound": {
+                        "type": "null"
+                      }
+                    }
+                  },
+                  "grade": {
+                    "enum": [
+                      "brilliant",
+                      "best",
+                      "good",
+                      "inaccuracy",
+                      "mistake",
+                      "blunder"
+                    ]
+                  },
+                  "reason": {
+                    "enum": [
+                      "loss",
+                      "allowsMate",
+                      "missesMate",
+                      "keepsMate",
+                      "slowerMate",
+                      "resistsMate",
+                      "shortensMate",
+                      "sacrifice"
+                    ]
+                  },
+                  "depth": {
+                    "enum": [
+                      12,
+                      14
+                    ]
+                  },
+                  "line": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 12,
+                    "items": {
+                      "type": "string",
+                      "pattern": "^[a-h][1-8][a-h][1-8][qrbn]?$"
+                    }
+                  },
+                  "lossCp": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "minimum": 0
+                  },
+                  "sacrificeCp": {
+                    "type": "integer",
+                    "minimum": 220
+                  }
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      }
+    },
+    "event": {
+      "type": "object",
+      "required": [
+        "tournamentId",
+        "fixture"
+      ],
+      "properties": {
+        "tournamentId": {
+          "$ref": "#/properties/id"
+        },
+        "fixture": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        }
+      }
+    },
+    "source": {
+      "const": "autoplay"
+    },
+    "runtime": {
+      "type": "object",
+      "required": [
+        "backend",
+        "threads"
+      ],
+      "properties": {
+        "backend": {
+          "enum": [
+            "portable",
+            "threaded"
+          ]
+        },
+        "threads": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 8
+        },
+        "hashMB": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 128
+        }
+      },
+      "if": {
+        "properties": {
+          "backend": {
+            "const": "portable"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "threads": {
+            "const": 1
+          }
+        }
+      }
+    },
+    "queueId": {
+      "$ref": "#/properties/id"
+    }
+  },
+  "not": {
+    "required": [
+      "event",
+      "source"
+    ]
+  },
+  "dependentRequired": {
+    "queueId": [
+      "source"
+    ]
+  }
+}

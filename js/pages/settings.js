@@ -1,0 +1,253 @@
+(function (A) {
+    "use strict";
+    const tr = A.label;
+    const selection = (name, key, options) => A.field(key, `<select name="${name}">${options}</select>`);
+    A.pages.settings = root => {
+        const current = A.store.data.settings;
+        const checks = (keys, prefix) => keys.map(name => A.toggle(name, prefix + name, current[name])).join("");
+        const options = (keys, prefix, selected) => keys.map(key => A.keyOption(key, prefix + key, selected)).join("");
+        const general = `<div class="form-grid">
+            ${A.field("practice.name", '<input name="profileName" maxlength="48" value="' + A.escape(current.profileName || "") + '">')}
+            ${selection("lang", "settings.language", A.i18n.languages().map(id => A.option(id, A.i18n.languageName(id), A.i18n.language)).join(""))}
+            ${selection("arena", "settings.defaultArena", A.arenaOptions(current.arena))}
+            ${selection("tempo", "settings.defaultTempo", "")}
+            ${selection("speed", "settings.defaultSpeed", A.speedOptions(current.speed))}
+            ${checks(["autosave"], "settings.")}
+        </div>`;
+        const appearance = `<div class="form-grid">
+            ${selection("boardTheme", "settings.boardTheme", options(["green", "wood", "gray"], "theme.", current.boardTheme))}
+            ${selection("pieceStyle", "settings.pieceStyle", options(["classic", "sepia"], "pieceStyle.", current.pieceStyle))}
+            ${A.numberField("boardSize", "settings.boardSize", current.boardSize, 260, 640)}
+            ${A.numberField("animationMs", "settings.animationMs", current.animationMs, 0, 450)}
+            ${checks(["animation", "highlight", "checkHighlight", "coordinates"], "settings.")}
+        </div>`;
+        const audio = `<div class="stack">
+            <div class="form-grid">${checks(["soundMove", "soundCapture", "soundCheck", "soundEnd"], "settings.")}</div>
+            <div class="audio-preview">
+                ${A.field("settings.volume", `<span class="audio-volume-control">
+                    <input type="range" id="sound-volume" name="volume" min="0" max="100" value="${current.volume}">
+                    <output for="sound-volume" aria-hidden="true" data-audio-volume></output></span>`, "audio-volume")}
+                ${A.btn("settings.testAudio", "audio-test", "", "play")}
+            </div>
+        </div>`;
+        const accessibility = `<div class="form-grid">
+            ${selection("contrast", "settings.contrast", options(["system", "normal", "high"], "contrast.", current.contrast))}
+            ${selection("textSize", "settings.textSize", options(["normal", "large"], "textSize.", current.textSize))}
+            ${selection("motion", "settings.motion", options(["system", "reduce"], "motion.", current.motion))}
+        </div>`;
+        const tables = Math.min(A.hardware.tables, current.tables);
+        const tableChoices = A.keyOption(0, "settings.autoTables", tables) +
+            Array.from({ length: A.hardware.tables }, (_, i) => A.option(i + 1, A.num(i + 1), tables)).join("");
+        const engine = `<div class="stack">${A.engineFields(A.effectiveEngine(current.engine || A.defaults.engine))}
+            <div class="form-grid two">
+                ${selection("tables", "settings.tables", tableChoices)}
+                ${A.numberField("searchThreads", "settings.searchThreads", current.searchThreads, 1, A.maxSearchThreads)}
+            </div>
+            <p class="note" data-workload></p>
+            <p class="note" data-backend-hint></p>
+            <div data-diagnostics></div>
+            <div class="actions">${A.btn("settings.testEngine", "engine-test", "", "play")}
+                ${A.btn("settings.restartEngine", "engine-restart", "", "cog")}</div>
+            <p class="note" data-engine-result hidden></p>
+            </div>`;
+        const data = `<div class="stack">
+            <p data-storage-state></p>
+            <div data-usage class="loading-rows"></div>
+            <div class="actions">
+                ${A.btn("settings.backup", "backup", "", "download")}
+                <label class="btn button-file">${A.icon("archive")}${tr("settings.restore")}
+                    <input type="file" accept=".json,application/json" data-import-backup data-aria="settings.restore"></label>
+                ${A.btn("settings.check", "integrity")}${A.btn("settings.recount", "recount")}
+            </div><div class="actions">${A.btn("settings.emergencyStop", "stop-automation", "danger")}
+                ${A.btn("settings.clearHistory", "clear-history")}${A.btn("settings.clearAll", "clear-all", "danger")}</div>
+            ${A.note("settings.storageHint")}
+        </div>`;
+        root.innerHTML = `<header class="page-title"><h1>${A.icon("cog")}${tr("nav.settings")}</h1></header>
+            <form class="stack" id="settings-form">
+                ${A.panel("settings.general", general, { icon: "cog" })}
+                ${A.panel("settings.appearance", appearance, { icon: "house" })}
+                ${A.panel("settings.accessibility", accessibility, { icon: "help" })}
+                ${A.panel("settings.audio", audio, { icon: "timer" })}
+                ${A.panel("settings.engine", engine, { icon: "tools" })}
+                <div class="inline-error" data-error role="alert" hidden></div>
+                <button type="submit" class="btn primary">${A.icon("status")}${tr("settings.save")}</button>
+            </form>
+            ${A.panel("settings.data", data, { icon: "archive" })}`;
+        const el = selector => A.query(root, selector);
+        const form = el("form"), fields = form.elements;
+        let diagnosis = null, busy = false, changingData = false;
+        const showVolume = () => { el("[data-audio-volume]").textContent = A.percent(Number(fields.volume.value) / 100); };
+        fields.volume.addEventListener("input", showVolume);
+        showVolume();
+        A.bindEngineFields(form);
+        function workload() {
+            const threadLimit = A.searchThreadLimit();
+            fields.searchThreads.disabled = threadLimit < 2;
+            fields.searchThreads.max = String(threadLimit < 2 ? A.maxSearchThreads : threadLimit);
+            if (threadLimit > 1 && Number(fields.searchThreads.value) > threadLimit) fields.searchThreads.value = threadLimit;
+            const limits = { tables: Number(fields.tables.value), searchThreads: Number(fields.searchThreads.value) };
+            el("[data-workload]").textContent = A.t("settings.workload", { tables: A.num(A.tableLimit(limits)),
+                auto: A.num(A.autoTableLimit(limits)), threads: A.num(A.preferredThreads(limits)),
+                hash: A.num(A.sharedHashLimit(limits)) });
+            el("[data-backend-hint]").textContent = A.t(A.engineInfo?.threaded ? "engine.threadedHint" :
+                A.engineInfo?.fallback ? "engine.threadFallback" : "engine.portableHint");
+        }
+        function tempos(selected = fields.tempo.value || current.tempo) {
+            const controls = A.arenas[fields.arena.value].controls;
+            fields.tempo.innerHTML = controls.map(row => A.option(row.id, A.controlLabel(row), selected)).join("") ||
+                A.keyOption("custom", "arena.custom", "custom");
+            fields.tempo.disabled = !controls.length;
+        }
+        let usageTimer;
+        function usage() {
+            clearTimeout(usageTimer);
+            usageTimer = setTimeout(() => {
+                const { players, matches, queues, tournaments, ...other } = A.store.data;
+                const bytes = x => new Blob([JSON.stringify(x)]).size;
+                const size = n => n >= 1048576 ? A.num(n / 1048576, 2) + " MiB" : A.num(n / 1024, 2) + " KiB";
+                let games = 0, reviews = 0, count = 0;
+                for (const { review, ...game } of matches) {
+                    games += bytes(game);
+                    if (review) { reviews += bytes(review); count++; }
+                }
+                const rows = [["games", matches.length, games], ["reviews", count, reviews],
+                    ["players", players.length, players.length ? bytes(players) : 0],
+                    ["events", queues.length + tournaments.length, queues.length + tournaments.length ? bytes([queues, tournaments]) : 0],
+                    ["other", null, bytes(other)]];
+                const total = rows.reduce((sum, row) => sum + row[2], 0);
+                const area = el("[data-usage]");
+                area.className = "usage";
+                area.innerHTML = '<strong>' + A.txt("usage.title") + ' · ' + size(total) + '</strong>' +
+                    rows.map(([key, n, amount]) => '<div><span>' + A.txt("usage." + key) +
+                        (n == null ? "" : " (" + A.num(n) + ")") + '</span><meter min="0" max="' + total +
+                        '" value="' + amount + '" aria-label="' + A.txt("usage." + key) + '"></meter><b>' + size(amount) + '</b></div>').join("") +
+                    '<p>' + A.txt("usage.saved") + ' · ' + (A.store.saved ? size(new Blob([A.store.saved]).size) : A.txt("usage.empty")) + '</p>';
+            }, 100);
+        }
+        function display() {
+            el("[data-storage-state]").textContent = A.t(A.store.issue || "storage.ready");
+            for (const action of ["engine-test", "engine-restart"]) {
+                el('[data-action="' + action + '"]').disabled = Boolean(A.liveMatches().length || busy || A.reviewActive() || changingData);
+            }
+            for (const action of ["clear-history", "clear-all", "stop-automation"]) {
+                el('[data-action="' + action + '"]').disabled = changingData;
+            }
+            el('[data-action="stop-automation"]').hidden = !A.store.data.queues.length &&
+                !A.store.data.tournaments.some(event => event.phase !== "finished");
+            const engineInfo = A.engineInfo;
+            const diagnostic = engineInfo ? '<div class="stack">' + A.detailList([
+                ["engine.version", engineInfo.binaryName], ["engine.cores", A.num(engineInfo.cores)],
+                ["engine.hashCap", A.num(engineInfo.hashCap)], ["engine.threadLimit", A.num(A.searchThreadLimit())]
+            ]) + `<details class="info"><summary>${tr("engine.options")}</summary>
+                ${A.table(["engine.option", "engine.type", "engine.range", "engine.default"],
+                    Object.values(engineInfo.options).map(row => [
+                        A.escape(row.name), A.escape(row.type), row.min === null ? A.t("common.na") :
+                            A.num(row.min) + " – " + A.num(row.max), A.escape(row.default || A.t("common.na"))
+                    ]))}</details></div>` : A.note("engine." + A.engineStatus);
+            const area = el("[data-diagnostics]");
+            const open = A.query(area, "details")?.open;
+            area.innerHTML = diagnostic;
+            if (open && A.query(area, "details")) A.query(area, "details").open = true;
+            const result = el("[data-engine-result]");
+            result.hidden = !diagnosis;
+            if (diagnosis) result.textContent = A.t(diagnosis.key, diagnosis.vars);
+            workload();
+        }
+        fields.arena.addEventListener("change", () => tempos(""));
+        fields.tables.addEventListener("change", workload);
+        fields.searchThreads.addEventListener("input", workload);
+        form.addEventListener("submit", async event => {
+            event.preventDefault();
+            A.formError(form, null);
+            try {
+                const patch = { profileName: fields.profileName.value.trim() };
+                for (const name of ["lang", "arena", "tempo", "boardTheme", "pieceStyle", "contrast", "textSize", "motion"]) patch[name] = fields[name].value;
+                for (const name of ["speed", "boardSize", "animationMs", "volume", "tables"]) patch[name] = Number(fields[name].value);
+                if (!fields.searchThreads.disabled) patch.searchThreads = Math.min(A.searchThreadLimit(), Number(fields.searchThreads.value));
+                for (const name of ["autosave", "animation", "highlight", "checkHighlight", "coordinates",
+                    "soundMove", "soundCapture", "soundCheck", "soundEnd"]) patch[name] = fields[name].checked;
+                patch.engine = A.engineFromForm(form, current.engine || A.defaults.engine);
+                await A.store.settings(patch);
+                A.i18n.setLanguage(patch.lang);
+                A.notice("notice.settingsSaved");
+            } catch (error) { A.formError(form, A.errorText(error)); }
+        });
+        async function runDiagnostic() {
+            let engine;
+            try {
+                await A.probeIfNeeded();
+                const threads = A.preferredThreads({ searchThreads: Number(fields.searchThreads.value) });
+                engine = new A.Stockfish(threads > 1);
+                await engine.init(A.effectiveEngine({ ...A.defaults.engine, multiPV: 1 }), threads);
+                const result = await engine.analyze({
+                    position: "position startpos", go: "go depth 5", expected: 1, generation: 1, timeout: 10000
+                });
+                if (!A.findMove(new Chess(), result.bestmove) || !result.info) A.fail("error.engineResponse");
+                diagnosis = { key: "settings.testPassed", vars: { best: result.bestmove, nodes: A.num(result.info.nodes), threads: A.num(threads) } };
+            } finally { engine?.close(); }
+        }
+        A.onAction(root, async action => {
+            try {
+                if (action === "audio-test") A.liveAudio("move", { volume: Number(fields.volume.value) });
+                else if (action === "backup") {
+                    A.exportJSON("szacharena-backup-" + new Date().toISOString().slice(0, 10) + ".json", A.store.backup(), 0);
+                }
+                else if (["stop-automation", "clear-history", "clear-all"].includes(action)) {
+                    if (changingData) return;
+                    changingData = true;
+                    display();
+                    try {
+                        if (action === "stop-automation") {
+                            await A.store.emergencyStop();
+                            A.notice("settings.automationStopped");
+                        } else {
+                            const only = action === "clear-history";
+                            if (!await A.confirm(only ? "settings.confirmHistory" : "settings.confirmAll")) return;
+                            await A.store.reset(only);
+                            A.notice(only ? "notice.historyCleared" : "notice.dataCleared");
+                            if (root.isConnected) A.refreshRoute();
+                        }
+                    } finally { changingData = false; if (root.isConnected) display(); }
+                } else if (action === "engine-test" || action === "engine-restart") {
+                    if (A.liveMatches().length || busy) return;
+                    busy = true;
+                    display();
+                    try {
+                        if (action === "engine-test") await runDiagnostic();
+                        else {
+                            await A.probeEngine();
+                            if (A.engineStatus !== "ready") A.fail(A.engineError || "error.engineUnavailable");
+                            diagnosis = { key: "notice.engineRestarted" };
+                        }
+                    } catch (error) { diagnosis = { key: A.errorText(error) }; }
+                    finally { busy = false; display(); }
+                } else if (action === "integrity" || action === "recount") {
+                    const db = A.store.data;
+                    db.players.forEach(player => A.checkedPlayer(player));
+                    db.matches.forEach(match => A.checkedMatch(match));
+                    db.tournaments.forEach(A.checkedTournament);
+                    A.checkedQueues(db.queues);
+                    A.store.ratings = A.getRatingIndex(db.matches);
+                    A.notice(action === "integrity" ? "notice.integrity" : "notice.recounted");
+                }
+            } catch (error) { A.notice(A.errorText(error), "warn"); }
+        });
+        A.bindImport(el("[data-import-backup]"), "backup", A.refreshRoute);
+        tempos();
+        usage();
+        display();
+        return {
+            engine: display, active: display, store() { display(); usage(); }, destroy() { clearTimeout(usageTimer); },
+            language() {
+                usage();
+                fields.lang.innerHTML = A.i18n.languages().map(id =>
+                    A.option(id, A.i18n.languageName(id), A.i18n.language)).join("");
+                fields.speed.innerHTML = A.speedOptions(fields.speed.value);
+                fields.tables.options[0].textContent = A.t("settings.autoTables");
+                showVolume();
+                tempos();
+                display();
+            }
+        };
+    };
+})(Arena);

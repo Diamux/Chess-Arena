@@ -1,0 +1,70 @@
+(function () {
+    "use strict";
+    const time = (base, increment = 0, label = base + "+" + increment) => ({
+        id: label, label, whiteMs: base * 60000, blackMs: base * 60000, incrementMs: increment * 1000
+    });
+    const limit = (mode, value, id) => ({ id, search: { mode, value } });
+    const arenas = {
+        hyperbullet: { name: "HyperBullet", icon: "bolt", controls: [time(0.25, 0, "0:15"), time(0.5, 0, "0:30")] },
+        bullet: { name: "Bullet", icon: "bullet", controls: [time(1), time(1, 1), time(2, 1)] },
+        blitz: { name: "Blitz", icon: "timer", controls: [time(3), time(3, 2), time(5), time(5, 3)] },
+        rapid: { name: "Rapid", icon: "clock", controls: [time(10), time(10, 5), time(15), time(15, 10)] },
+        classical: { name: "Classical", icon: "cup", controls: [time(30), time(30, 20), time(60)] },
+        unlimited: { name: "Unlimited", icon: "infinity", controls: [limit("depth", 8, "depth8"), limit("movetime", 180, "time180"), limit("nodes", 30000, "nodes30000")] },
+        custom: { name: "Custom", icon: "tools", controls: [] }
+    };
+    for (const [id, arena] of Object.entries(arenas)) {
+        arena.id = id;
+        arena.ranked = id !== "custom";
+    }
+    const startFen = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
+    const defaults = {
+        queue: { enabled: false, arenaId: "blitz", tempo: "3+2", rotation: [], rated: true, rest: 5, playerIds: null, pauseReason: null, parallel: 23 },
+        series: { opening: 1, later: 3, final: 5 },
+        engine: {
+            type: "stockfish", version: null, strengthMode: "full", targetElo: 1800, skillLevel: 12,
+            searchMode: "clock", depth: 9, moveTimeMs: 180, nodeLimit: 30000,
+            threads: 1, hashMB: 16, multiPV: 4, ponder: false
+        },
+        categories: ["aggressive", "defensive", "gambit", "other"].map(id => ({ id, name: null })),
+        settings: {
+            lang: null, arena: "blitz", tempo: "3+2", speed: 1, autosave: true,
+            boardTheme: "green", pieceStyle: "classic", boardSize: 440, animation: true,
+            contrast: "system", textSize: "normal", motion: "system", tables: 0, searchThreads: 1,
+            animationMs: 140, highlight: true, checkHighlight: true, coordinates: true,
+            soundMove: false, soundCapture: false, soundCheck: false, soundEnd: false, volume: 35,
+            engine: null, folders: { arenas: true, players: true }
+        }
+    };
+    function hardwareCapacity(cores, memory) {
+        const cpu = Math.min(24, Math.max(2, Math.floor(cores) || 4));
+        const memoryCap = !memory ? 12 : memory <= 2 ? 2 : memory <= 4 ? 8 : 24;
+        const tables = Math.min(cpu, memoryCap);
+        const hashBudget = memory && memory <= 2 ? 32 : memory && memory <= 4 ? 64 : 128;
+        return { cpu, tables, hashBudget, automatic: Math.min(tables, Math.max(2, Math.floor(cpu / 2)), 8) };
+    }
+    const tableLimit = (settings, hardware) => Math.min(hardware.tables, settings.tables || hardware.automatic);
+    window.Arena = {
+        version: "2.10.0", schemaVersion: 2, engineBuild: "Stockfish 17.1 Lite WASM", startFen, arenas, defaults,
+        speeds: [0.25, 0.5, 1, 2, 5, 10, 100],
+        avatars: ["wN", "bN", "wK", "bK", "wQ", "bQ", "wR", "bR", "wB", "bB", "wP", "bP"],
+        profileColors: ["#597a32", "#436b8c", "#8d5433", "#793e56", "#635c92", "#505a5e"],
+        ratedArenas: Object.keys(arenas).filter(id => arenas[id].ranked),
+        maxPlies: 600, maxImportBytes: 64 * 1024 * 1024,
+        hardwareCapacity, hardware: hardwareCapacity(navigator.hardwareConcurrency, navigator.deviceMemory),
+        maxTables: 24, maxSearchThreads: 8,
+        maxTournamentPlayers: 32, maxBulkPlayers: 1024, maxQueues: 32, legacyQueueId: "default",
+        seriesLengths: [1, 3, 5, 7], maxPrizePool: 1000000000,
+        pauseReasons: ["interrupted", "config", "save", "emergency"],
+        tournamentFormats: ["round-robin", "swiss", "single-elimination", "double-elimination", "swiss-playoff", "cycle"],
+        leagueArenas: ["bullet", "blitz", "rapid", "unlimited"],
+        searchRanges: { depth: [1, 80], movetime: [10, 60000], nodes: [100, 10000000] }
+    };
+    const A = window.Arena;
+    A.tableLimit = (settings = A.store?.data.settings || defaults.settings) => tableLimit(settings, A.hardware);
+    A.autoTableLimit = settings => Math.max(1, A.tableLimit(settings) - 1);
+    A.sharedHashLimit = settings => Math.max(4, Math.floor(A.hardware.hashBudget / A.tableLimit(settings)));
+    A.hasSwissRounds = format => format === "swiss" || format === "swiss-playoff";
+    A.swissRoundLimit = count => Math.max(1, Math.min(9, count % 2 ? count : count - 1));
+    A.hasBracket = format => ["single-elimination", "double-elimination", "swiss-playoff"].includes(format);
+})();

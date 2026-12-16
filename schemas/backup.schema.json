@@ -1,0 +1,463 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://szacharena.pl/schemas/backup.schema.json",
+  "title": "SzachArena backup v2",
+  "type": "object",
+  "required": [
+    "schemaVersion",
+    "kind",
+    "players",
+    "matches",
+    "categories",
+    "presets",
+    "settings"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": 2
+    },
+    "kind": {
+      "const": "szacharena-backup"
+    },
+    "players": {
+      "type": "array",
+      "items": {
+        "$ref": "player.schema.json"
+      },
+      "maxItems": 4000
+    },
+    "matches": {
+      "type": "array",
+      "items": {
+        "$ref": "match.schema.json"
+      },
+      "maxItems": 4000
+    },
+    "categories": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "name"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 36
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "maxItems": 500
+    },
+    "presets": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "personality"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 36
+          },
+          "personality": {
+            "$ref": "player.schema.json#/$defs/personality"
+          }
+        }
+      },
+      "maxItems": 2000
+    },
+    "settings": {
+      "type": "object",
+      "properties": {
+        "contrast": {
+          "enum": [
+            "system",
+            "normal",
+            "high"
+          ]
+        },
+        "textSize": {
+          "enum": [
+            "normal",
+            "large"
+          ]
+        },
+        "motion": {
+          "enum": [
+            "system",
+            "reduce"
+          ]
+        },
+        "tables": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 24
+        },
+        "searchThreads": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 8
+        }
+      }
+    },
+    "savedAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "tournaments": {
+      "type": "array",
+      "maxItems": 1000,
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "createdAt",
+          "arenaId",
+          "control",
+          "roster",
+          "format",
+          "legs",
+          "parallel",
+          "rated",
+          "phase"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "match.schema.json#/properties/id"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "arenaId": {
+            "enum": [
+              "hyperbullet",
+              "bullet",
+              "blitz",
+              "rapid",
+              "classical",
+              "unlimited"
+            ]
+          },
+          "control": {
+            "$ref": "match.schema.json#/properties/control"
+          },
+          "roster": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 32,
+            "items": {
+              "$ref": "match.schema.json#/properties/white",
+              "properties": {
+                "playerId": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "format": {
+            "enum": [
+              "round-robin",
+              "cycle",
+              "swiss",
+              "single-elimination",
+              "double-elimination",
+              "swiss-playoff"
+            ]
+          },
+          "rounds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9
+          },
+          "series": {
+            "type": "object",
+            "required": ["opening", "later", "final"],
+            "properties": {
+              "opening": {"enum": [1, 3, 5, 7]},
+              "later": {"enum": [1, 3, 5, 7]},
+              "final": {"enum": [1, 3, 5, 7]}
+            }
+          },
+          "thirdPlace": {"const": true},
+          "prize": {
+            "type": "object",
+            "required": ["pool", "split"],
+            "properties": {
+              "pool": {"type": "integer", "minimum": 1, "maximum": 1000000000},
+              "split": {"enum": ["balanced", "performance", "equal", "all", "winner", "podium"]}
+            }
+          },
+          "legs": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 4
+          },
+          "parallel": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 23
+          },
+          "rated": {
+            "type": "boolean"
+          },
+          "phase": {
+            "enum": [
+              "running",
+              "paused",
+              "finished"
+            ]
+          },
+          "pauseReason": {
+            "enum": [
+              null,
+              "interrupted",
+              "config",
+              "save",
+              "emergency"
+            ]
+          }
+        },
+        "dependentSchemas": {
+          "thirdPlace": {
+            "properties": {
+              "format": {"const": "single-elimination"},
+              "roster": {"minItems": 4}
+            }
+          },
+          "series": {
+            "properties": {
+              "format": {"enum": ["single-elimination", "double-elimination", "swiss-playoff"]}
+            }
+          },
+          "prize": {
+            "properties": {
+              "format": {"not": {"const": "cycle"}}
+            }
+          }
+        },
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "format": {
+                  "enum": ["swiss", "swiss-playoff"]
+                }
+              }
+            },
+            "then": {
+              "required": ["rounds"]
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "format": {
+                  "const": "swiss-playoff"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "roster": {
+                  "minItems": 4
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    "autoplay": {
+      "type": "object",
+      "required": [
+        "arenaId",
+        "tempo",
+        "playerIds",
+        "enabled",
+        "rated",
+        "rest"
+      ],
+      "properties": {
+        "arenaId": {
+          "enum": [
+            "hyperbullet",
+            "bullet",
+            "blitz",
+            "rapid",
+            "classical",
+            "unlimited"
+          ]
+        },
+        "tempo": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9+:-]{1,24}$"
+        },
+        "playerIds": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "maxItems": 1024,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "match.schema.json#/properties/id"
+          }
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "rated": {
+          "type": "boolean"
+        },
+        "rest": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 120
+        },
+        "pauseReason": {
+          "enum": [
+            null,
+            "interrupted",
+            "config",
+            "save",
+            "emergency"
+          ]
+        }
+      }
+    },
+    "queues": {
+      "type": "array",
+      "maxItems": 32,
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "parallel",
+          "arenaId",
+          "tempo",
+          "playerIds",
+          "enabled",
+          "rated",
+          "rest"
+        ],
+        "properties": {
+          "arenaId": {
+            "enum": [
+              "hyperbullet",
+              "bullet",
+              "blitz",
+              "rapid",
+              "classical",
+              "unlimited"
+            ]
+          },
+          "tempo": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9+:-]{1,24}$"
+          },
+          "rotation": {
+            "type": "array",
+            "uniqueItems": true,
+            "maxItems": 6,
+            "items": {
+              "enum": ["hyperbullet", "bullet", "blitz", "rapid", "classical", "unlimited"]
+            }
+          },
+          "playerIds": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "maxItems": 1024,
+            "uniqueItems": true,
+            "items": {
+              "$ref": "match.schema.json#/properties/id"
+            }
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "rated": {
+            "type": "boolean"
+          },
+          "rest": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 120
+          },
+          "pauseReason": {
+            "enum": [
+              null,
+              "interrupted",
+              "config",
+              "save",
+              "emergency"
+            ]
+          },
+          "id": {
+            "$ref": "match.schema.json#/properties/id"
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "parallel": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 23
+          }
+        },
+        "if": {
+          "properties": {
+            "id": {
+              "not": {
+                "const": "default"
+              }
+            }
+          }
+        },
+        "then": {
+          "properties": {
+            "name": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    }
+  }
+}

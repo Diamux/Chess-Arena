@@ -1,0 +1,163 @@
+(function (A) {
+    "use strict";
+    const shapes = {
+        house: '<path d="M1 7 8 1l7 6M3 6v8h10V6M7 14v-4h3v4"/>',
+        folder: '<path d="M1 5V3h5l2 2h7v8H1Z" fill="#edc85f"/><path d="M1 6h14"/>',
+        people: '<circle cx="6" cy="5" r="2.5"/><path d="M1.5 13v-2a3.5 3.5 0 0 1 3.5-3.5h2a3.5 3.5 0 0 1 3.5 3.5v2ZM11 3a2.5 2.5 0 0 1 0 5m1 1a3 3 0 0 1 2.5 3v1"/>',
+        pen: '<path d="m3 10-.7 3.7L6 13l8-8-3-3-8 8ZM9 4l3 3"/>',
+        cup: '<path d="M5 2h6v4a3 3 0 0 1-6 0Zm0 1H2v1c0 3 2 4 4 4m5-5h3v1c0 3-2 4-4 4M8 9v4m-3 1h6"/>',
+        archive: '<path d="M2 5h12v9H2zM1 2h14v3H1zM6 8h4"/>',
+        chart: '<path d="M2 2v12h12M5 11l3-4 2 2 4-5"/>',
+        cog: '<path d="m6 2 1-1h2l1 2 2-1 2 2-1 2 2 1v2l-2 1 1 2-2 2-2-1-1 2H7l-1-2-2 1-2-2 1-2-2-1V7l2-1-1-2 2-2Z"/><circle cx="8" cy="8" r="2.5"/>',
+        help: '<circle cx="8" cy="8" r="6"/><path d="M6 6a2 2 0 1 1 3 1.5c-1 .6-1 1-1 2M8 12h.01"/>',
+        bolt: '<path d="m9 1-6 8h4l-1 6 7-9H8z" fill="#eab353"/>',
+        bullet: '<path d="M6 10V5l2-4 2 4v5m-5 0h6v4H5z" fill="#ccae69"/>',
+        timer: '<circle cx="8" cy="9" r="5"/><path d="M6 1h4M8 1v3m4 0 1-1M8 6v3l2 1"/>',
+        clock: '<circle cx="8" cy="8" r="6"/><path d="M8 4v4l3 1"/>',
+        infinity: '<path d="M8 8c-2-2.8-2.8-3.4-4-3.4A3.1 3.1 0 0 0 4 11c1.2 0 2-.7 4-3s2.8-3.4 4-3.4a3.1 3.1 0 0 1 0 6.4c-1.2 0-2-.7-4-3Z"/>',
+        tools: '<path d="M3 2a4 4 0 0 0 5 5l5 6-2 2-6-6a4 4 0 0 1-4-5l3 2 2-2Z"/>',
+        play: '<path d="M5 2v12l9-6Z" fill="currentColor"/>',
+        add: '<path d="M2 8h12M8 2v12"/>',
+        chevron: '<path d="m6 4 4 4-4 4"/>',
+        swap: '<path d="M2 5h11m-3-3 3 3-3 3m4 3H3m3-3-3 3 3 3"/>',
+        status: '<path d="m3 8 3 3 7-7"/>',
+        book: '<path d="M1.5 3H5a3 3 0 0 1 3 2 3 3 0 0 1 3-2h3.5v9H11a3 3 0 0 0-3 2 3 3 0 0 0-3-2H1.5Zm6.5 2v9"/>',
+        download: '<path d="M8 1v9M4.5 7 8 10.5 11.5 7M2 11v3h12v-3"/>'
+    };
+    A.icon = (name, className = "") => `<svg class="icon ${className}" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round">${shapes[name] || shapes.chevron}</svg>`;
+    A.label = (key, tag = "span") => `<${tag} data-t="${key}">${A.escape(A.t(key))}</${tag}>`;
+    A.txt = (key, vars) => A.escape(A.t(key, vars));
+    A.option = (value, label, selected = value, key = "") =>
+        `<option value="${A.escape(value)}"${key ? ' data-t="' + key + '"' : ""}${String(value) === String(selected) ? " selected" : ""}>${A.escape(label)}</option>`;
+    A.keyOption = (value, key, selected) => A.option(value, A.t(key), selected, key);
+    A.arenaOptions = (selected, includeCustom = true) => Object.keys(A.arenas).filter(id => includeCustom || id !== "custom")
+        .map(id => A.option(id, A.arenaName(id), selected, id === "custom" ? "arena.custom" : "")).join("");
+    A.styleOptions = (selected, all = false, includeSaved = false) => {
+        const group = (key, options) => `<optgroup label="${A.txt(key)}" data-group-label="${key}">${options}</optgroup>`;
+        const builtIn = Object.entries(A.presetGroups).map(([name, ids]) => group("preset.group." + name,
+            ids.map(id => A.keyOption(id, "style." + id, selected)).join(""))).join("");
+        const saved = includeSaved && A.store.data.presets.length ? group("preset.group.saved",
+            A.store.data.presets.map(row => A.option("user:" + row.id, row.name, selected)).join("")) : "";
+        return (all ? A.keyOption("", "common.all", selected) : "") + builtIn + saved;
+    };
+    A.speedOptions = selected => A.speeds.map(speed => speed === 100
+        ? A.keyOption(speed, "battle.maximum", selected) : A.option(speed, A.num(speed, 2) + "×", selected)).join("");
+    A.avatar = (value, size = 28, color = "") => value ? `<img class="avatar" src="assets/pieces/${A.escape(value)}.png" width="${size}" height="${size}" alt=""${color ? ' style="border-color:' + A.escape(color) + '"' : ""}>` :
+        `<span class="avatar avatar-empty" style="width:${size}px;height:${size}px">${A.icon("people")}</span>`;
+    A.btn = (key, action, tone = "", icon) => `<button type="button" class="btn ${tone}" data-action="${action}">${icon ? A.icon(icon) : ""}${A.label(key)}</button>`;
+    A.linkBtn = (key, href, tone = "", icon) => `<a class="btn ${tone}" href="${A.escape(href)}">${icon ? A.icon(icon) : ""}${A.label(key)}</a>`;
+    A.panel = (title, body, options = {}) => `<section class="panel ${options.className || ""}"${options.id ? ' id="' + options.id + '"' : ""}>
+        <header class="panel-head"><h2>${options.icon ? A.icon(options.icon) : ""}${options.titleHtml || A.label(title)}</h2>${options.extra || ""}</header>
+        <div class="panel-body${options.flush ? " flush" : ""}">${body}</div>
+    </section>`;
+    A.field = (key, html, className = "") => `<label class="field ${className}">${A.label(key, "span")}${html}</label>`;
+    A.numberField = (name, key, value, min, max, step = 1) => A.field(key,
+        `<input type="number" name="${name}" min="${min}" max="${max}" step="${step}" value="${value}" required>`);
+    A.toggle = (name, key, checked) => `<label class="toggle"><input type="checkbox" name="${name}"${checked ? " checked" : ""}>${A.label(key)}</label>`;
+    A.empty = key => `<div class="empty">${A.label(key)}</div>`;
+    A.note = (key, kind = "") => `<p class="note ${kind}">${A.label(key)}</p>`;
+    A.errorText = error => A.i18n.has(error?.message) ? error.message : "error.data";
+    A.onAction = (root, callback) => root.addEventListener("click", event => {
+        const node = event.target.closest("[data-action]");
+        if (node && root.contains(node) && !node.disabled) callback(node.dataset.action, node, event);
+    });
+    let notificationTimer;
+    A.notice = (key, kind = "ok", values) => {
+        const box = document.getElementById("notices");
+        if (!box) return;
+        clearTimeout(notificationTimer);
+        box.className = "notices visible " + kind;
+        box.textContent = A.t(key, values);
+        notificationTimer = setTimeout(() => { box.className = "notices"; }, 5200);
+    };
+    A.confirm = key => {
+        const dialog = A.query(document, "#dialog");
+        dialog.innerHTML = `<form method="dialog"><h2 id="dialog-title">${A.label("common.confirm", "span")}</h2><p>${A.label(key)}</p>
+            <div class="actions"><button class="btn" type="submit" value="cancel" autofocus>${A.label("common.cancel")}</button>
+            <button class="btn primary" type="submit" value="ok">${A.label("common.confirm")}</button></div></form>`;
+        return new Promise(resolve => {
+            dialog.returnValue = "";
+            dialog.addEventListener("close", () => resolve(dialog.returnValue === "ok"), { once: true });
+            dialog.showModal();
+        });
+    };
+    A.copyText = async (value, titleKey) => {
+        try {
+            await navigator.clipboard.writeText(value);
+            A.notice("notice.copied");
+        } catch {
+            const dialog = A.query(document, "#dialog");
+            dialog.innerHTML = `<form method="dialog"><h2 id="dialog-title">${A.label(titleKey)}</h2><label class="field">
+                ${A.label("common.selectCopy")}<textarea rows="3" readonly></textarea></label>
+                <button class="btn primary" type="submit">${A.label("common.close")}</button></form>`;
+            const input = A.query(dialog, "textarea");
+            input.value = value;
+            dialog.showModal();
+            input.focus();
+            input.select();
+        }
+    };
+    A.formError = (scope, key) => {
+        const node = A.query(scope, "[data-error]");
+        if (!node) { if (key) A.notice(key, "warn"); return; }
+        node.hidden = !key;
+        if (key) { node.dataset.t = key; node.textContent = A.t(key); }
+        else { delete node.dataset.t; node.textContent = ""; }
+    };
+    A.bindImport = (input, accept, callback = () => {}) => input.addEventListener("change", async () => {
+        const file = input.files[0];
+        if (!file) return;
+        input.disabled = true;
+        try {
+            const count = await A.importFile(file, accept);
+            A.notice(count ? "notice.imported" : "notice.duplicate", "ok", { count, number: A.num(count) });
+            callback();
+        } catch (error) { A.notice(A.errorText(error), "warn"); }
+        finally { input.disabled = false; input.value = ""; }
+    });
+    A.paginate = (rows, page, size = 18) => {
+        const pages = Math.max(1, Math.ceil(rows.length / size));
+        const active = A.clamp(page, 0, pages - 1);
+        return {
+            rows: rows.slice(active * size, (active + 1) * size), active,
+            html: pages > 1 ? `<div class="pagination">${A.btn("common.previous", "previous")}<span>${A.txt("common.page", { page: A.num(active + 1), total: A.num(pages) })}</span>${A.btn("common.next", "next")}</div>` : "",
+            enable(root) {
+                const prev = A.query(root, '[data-action="previous"]'), next = A.query(root, '[data-action="next"]');
+                if (prev) prev.disabled = active === 0;
+                if (next) next.disabled = active === pages - 1;
+            }
+        };
+    };
+    A.table = (headers, rows, className = "") => `<div class="table-wrap" role="region" tabindex="0" aria-label="${A.txt("shell.table")}"><table class="data-table ${className}">
+        <thead><tr>${headers.map(key => `<th scope="col">${A.label(key)}</th>`).join("")}</tr></thead>
+        <tbody>${rows.map(cells => `<tr>${cells.map(cell => `<td>${cell}</td>`).join("")}</tr>`).join("")}</tbody>
+    </table></div>`;
+    A.profileLink = (name, id) => id ? `<a href="${A.route("players", id)}">${A.escape(name)}</a>` : A.escape(name);
+    A.placementLabel = (place, lastPlace) => A.txt(lastPlace > place ? "prize.tiedRange" : "prize.place",
+        { place: A.num(place), last: A.num(lastPlace) });
+    A.matchLink = record => `<a class="match-link" href="${A.route(A.matchById(record.id)?.live ? "battle" : "history", record.id)}">${A.escape(record.white.name)} <b>–</b> ${A.escape(record.black.name)}</a>`;
+    A.sourceFilter = () => A.field("live.source", `<select name="source">${A.keyOption("", "common.all", "")}
+        ${["manual", "autoplay", "tournament"].map(key => A.keyOption(key, "live." + key, "")).join("")}</select>`);
+    A.stateLabel = match => A.t("phase." + (match.status === "in_progress" && !A.matchById(match.id)?.live
+        ? "unfinished" : match.status));
+    A.matchRows = (records, emptyKey = "empty.matches", count = 0) => {
+        if (!records.length) return A.empty(emptyKey);
+        const rows = (count ? records.slice(0, count) : records).map(record => [
+            A.matchLink(record), A.escape(A.arenaName(record.arenaId)), A.escape(A.controlLabel(record.control)),
+            A.escape(record.status === "finished" ? record.result : A.stateLabel(record)),
+            A.escape(A.date(record.endedAt || record.startedAt, true))
+        ]);
+        return A.table(["history.match", "common.arena", "common.tempo", "history.result", "common.date"], rows);
+    };
+    A.metric = (key, value) => `<div class="metric"><strong>${A.escape(value)}</strong>${A.label(key)}</div>`;
+    A.arenaElo = (arenaId, snapshot) => A.store.ratings.pools[arenaId]?.get(A.ratingKey(snapshot)) || null;
+    A.ratingText = rating => rating ? A.num(Math.round(rating.current)) + (rating.provisional ? " *" : "") : A.t("player.unrated");
+    A.strength = (engine, compact = false) => engine.strengthMode === "elo" ? A.num(engine.targetElo) :
+        engine.strengthMode === "skill" ? A.t("strength.skillValue", { value: engine.skillLevel }) :
+        A.t(compact ? "strength.fullShort" : "strength.full");
+    A.liveAudio = (type, settings = A.store.data.settings) => {
+        const audio = new Audio("assets/sounds/" + type + ".wav");
+        audio.volume = settings.volume / 100;
+        audio.play().catch(() => {});
+    };
+})(Arena);

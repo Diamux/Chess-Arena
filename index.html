@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="pl">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="SzachArena.pl. Lokalne pojedynki silników szachowych.">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' file: 'wasm-unsafe-eval'; style-src 'self' file: 'unsafe-inline'; img-src 'self' file: data:; media-src 'self' file:; worker-src 'self' blob:; connect-src 'none'; form-action 'none'; base-uri 'none'; form-action 'none'">
+    <title>SzachArena.pl</title>
+    <link rel="icon" href="assets/pieces/wN.png">
+    <link rel="stylesheet" href="css/layout.css">
+    <link rel="stylesheet" href="css/components.css">
+    <link rel="stylesheet" href="css/board.css">
+    <link rel="stylesheet" href="css/responsive.css">
+    <link rel="stylesheet" href="css/accessibility.css">
+    <script defer src="js/config.js"></script>
+    <script defer src="js/core/utils.js"></script>
+    <script defer src="js/i18n/i18n.js"></script>
+    <script defer src="js/i18n/locales/pl.js"></script>
+    <script defer src="js/i18n/locales/en.js"></script>
+    <script defer src="js/i18n/formatters.js"></script>
+    <script defer src="vendor/chess/chess.js"></script>
+    <script defer src="js/players/personality-presets.js"></script>
+    <script defer src="js/game/game-rules.js"></script>
+    <script defer src="js/game/chess-clock.js"></script>
+    <script defer src="js/ratings/ratings.js"></script>
+    <script defer src="js/game/tournament-prizes.js"></script>
+    <script defer src="js/storage/validators.js"></script>
+    <script defer src="js/storage/store.js"></script>
+    <script defer src="js/storage/json-import.js"></script>
+    <script defer src="js/engine/uci-parser.js"></script>
+    <script defer src="js/engine/stockfish-adapter.js"></script>
+    <script defer src="js/engine/position-features.js"></script>
+    <script defer src="js/engine/personality-engine.js"></script>
+    <script defer src="js/engine/game-review.js"></script>
+    <script defer src="js/game/game-controller.js"></script>
+    <script defer src="js/game/swiss.js"></script>
+    <script defer src="js/game/bracket.js"></script>
+    <script defer src="js/game/tournaments.js"></script>
+    <script defer src="js/game/autoplay.js"></script>
+    <script defer src="js/game/scheduler.js"></script>
+    <script defer src="js/game/match-playback.js"></script>
+    <script defer src="js/ui/components.js"></script>
+    <script defer src="js/ui/tournament-bracket.js"></script>
+    <script defer src="js/ui/chessboard.js"></script>
+    <script defer src="js/ui/match-setup.js"></script>
+    <script defer src="js/ui/review-panel.js"></script>
+    <script defer src="js/pages/home.js"></script>
+    <script defer src="js/pages/practice.js"></script>
+    <script defer src="js/pages/arenas.js"></script>
+    <script defer src="js/pages/battle.js"></script>
+    <script defer src="js/pages/players.js"></script>
+    <script defer src="js/pages/creator.js"></script>
+    <script defer src="js/pages/bulk.js"></script>
+    <script defer src="js/pages/tournaments.js"></script>
+    <script defer src="js/pages/live.js"></script>
+    <script defer src="js/pages/queues.js"></script>
+    <script defer src="js/pages/leaderboard.js"></script>
+    <script defer src="js/pages/history.js"></script>
+    <script defer src="js/pages/statistics.js"></script>
+    <script defer src="js/pages/settings.js"></script>
+    <script defer src="js/pages/help.js"></script>
+    <script defer src="js/app.js"></script>
+</head>
+<body>
+    <a class="skip" href="#content" data-t="shell.skip">Przejdź do treści</a>
+    <div class="portal">
+        <header class="masthead">
+            <a class="brand" href="#home" aria-label="SzachArena.pl">
+                <span class="brand-mark"><img src="assets/pieces/wN.png" alt=""></span>
+                <span><span class="brand-name">Szach<span>Arena</span><small>.pl</small></span>
+                <span class="slogan" data-t="shell.slogan"></span></span>
+            </a>
+            <div class="mast-tools">
+                <div class="top-tools">
+                    <div class="languages" role="group" data-aria="settings.language"></div>
+                    <a href="#help" data-t="nav.help"></a>
+                    <span class="version"></span>
+                </div>
+                <div class="engine-badge" id="engine-status" role="status"></div>
+            </div>
+        </header>
+        <nav class="tabs" id="main-nav" data-aria="shell.primary"></nav>
+        <div class="crumb-bar">
+            <nav id="breadcrumbs" data-aria="shell.breadcrumbs"></nav>
+            <span class="local-status"><span class="light"></span><span data-t="shell.local"></span></span>
+        </div>
+        <div id="storage-warning" class="storage-warning" role="status" hidden></div>
+        <div class="portal-body">
+            <aside class="sidebar" id="sidebar" data-aria="shell.sidebar"></aside>
+            <main id="content" tabindex="-1"><div class="loading-rows" aria-hidden="true"></div></main>
+        </div>
+        <footer class="footer">
+            <span><strong>SzachArena.pl</strong> <span class="version"></span> <span class="footer-gap">·</span> <span data-t="shell.offline"></span></span>
+            <span><a href="#help" data-t="nav.help"></a> <span class="footer-gap">|</span> <a href="#help/licenses" data-t="help.licenses"></a> <span class="footer-gap">|</span> <a href="#help/about" data-t="help.about"></a></span>
+        </footer>
+    </div>
+    <div id="notices" class="notices" role="status" aria-live="polite"></div>
+    <dialog id="dialog" class="modal" aria-labelledby="dialog-title"></dialog>
+    <noscript><p class="noscript">SzachArena.pl wymaga JavaScript. / SzachArena.pl requires JavaScript.</p></noscript>
+</body>
+</html>
