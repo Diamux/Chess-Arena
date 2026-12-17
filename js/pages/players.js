@@ -9,7 +9,7 @@
     function actionsFor(player) {
         return [
             A.linkBtn("player.edit", A.route("creator", player.id), "", "pen"),
-            A.btn("player.duplicate", "duplicate"), A.btn("player.export", "export", "", "download"),
+            A.btn(player.favorite?"groups.unstar":"groups.star","favorite"), A.btn("player.duplicate", "duplicate"), A.btn("player.export", "export", "", "download"),
             A.btn(player.archived ? "player.restore" : "player.archive", "archive"),
             player.archived ? "" : A.btn("setup.newMatch", "match", "primary", "play"),
             A.btn("stats.compare", "compare"), A.btn("nav.history", "show-history")
@@ -93,9 +93,10 @@
                 number: A.num(entry.revision), date: A.date(entry.updatedAt)
             }), revision)).join("");
             el("[data-profile-head]").innerHTML = header(A.escape(player.name), actionsFor(player));
+            el("[data-profile-intro]").style.setProperty("--team",A.tint(player.color));
             el("[data-profile-intro]").innerHTML = `${A.avatar(player.avatar, 51, player.color)}
                 <div><h3>${A.escape(player.name)} ${player.archived ? '<span class="badge">' + tr("player.archived") + "</span>" : ""}</h3>
-                <div class="subtle">${A.escape(A.categoryName(player.category))} · ${A.txt("style." + player.personality.preset)}
+                <div class="subtle">${A.escape(A.categoryName(player.category))} · ${A.txt("style." + config.personality.preset)}
                     · ${A.txt("player.createdOn", { date: A.date(player.createdAt) })}
                     · ${A.txt("player.updatedOn", { date: A.date(player.updatedAt) })}</div>
                 ${player.description ? '<p class="profile-description">' + A.escape(player.description) + "</p>" : ""}</div>`;
@@ -103,28 +104,20 @@
             const revGames = games.filter(match => match[A.playerColor(match, player.id) === "w" ? "white" : "black"].revision === revision);
             const rows = [["common.style", A.styleName(config.personality.preset)], ...A.configurationList(config.engine),
                 ["creator.lossLimit", A.num(config.personality.maxEvaluationLossCp)]];
-            let analyzed = 0, changed = 0, loss = 0, checks = 0;
-            for (const match of revGames) {
-                const color = A.playerColor(match, player.id);
-                for (const move of match.moves) {
-                    if (move.color !== color || !move.why || move.why.loss == null) continue;
-                    analyzed++;
-                    changed += Number(move.why.reason === "personality");
-                    checks += Number(/[+#]/.test(move.san));
-                    loss += move.why.loss;
-                }
-            }
-            if (analyzed) rows.push(["club.samples", A.num(analyzed)], ["club.changed", A.percent(changed / analyzed)],
-                ["club.loss", A.num(loss / analyzed, 2)], ["club.checks", A.percent(checks / analyzed)]);
+            const samples = revGames.map(m=>A.moveTotals(m)[A.playerColor(m,player.id)]);
+            const sum = key => samples.reduce((n,r)=>n+r[key],0);
+            if (sum("samples")) rows.push(["club.samples", A.num(sum("samples"))],
+                ["club.changed", A.percent(sum("changes")/sum("samples"))],
+                ["lab.loss", A.num(sum("loss")/sum("lossesCp"),2)]);
             el("[data-config]").innerHTML = A.detailList(rows);
             const stats = A.statsFor(revGames, match => A.playerColor(match, player.id));
             const insights = A.gameInsights(revGames, match => A.playerColor(match, player.id));
             el("[data-profile-stats]").innerHTML = `<div class="metrics">
                 ${A.metric("stats.games", A.num(stats.games))}${A.metric("stats.wins", A.num(stats.wins))}
                 ${A.metric("stats.draws", A.num(stats.draws))}${A.metric("stats.losses", A.num(stats.losses))}</div>
-                ${A.detailList([["stats.winRate", A.percent(stats.wins / stats.games)], ["stats.winStreak", A.num(stats.winStreak)],
+                ${A.detailList([["stats.winRate", A.percent(stats.wins / stats.games)], ["report.score",A.percent((stats.wins+stats.draws/2)/stats.games)], ["stats.winStreak", A.num(stats.winStreak)],
                     ["stats.unbeaten", A.num(stats.unbeaten)], ["stats.avgMoves", A.num(stats.averagePlies === null ? null : stats.averagePlies / 2, 1)],
-                    ["stats.avgDuration", A.num(insights.averageSeconds, 1)], ["stats.avgAnalysis", A.num(stats.averageMs, 1)]])}`;
+                    ["stats.avgDuration", A.num(insights.averageSeconds, 1)], ["stats.avgAnalysis", A.num(stats.averageMs, 1)]])}${A.formPanel(revGames,id)}`;
             el("[data-profile-insights]").innerHTML = insights.recent.length ? A.gameInsightsMarkup(insights, true) : A.empty("empty.matches");
             el("[data-profile-rating]").innerHTML = A.table(["common.arena", "rating.arenaElo", "stats.games", "stats.w", "stats.d", "stats.l", "rating.peak"],
                 leaderRows(player, revision)) + '<p class="table-note">' + tr("rating.provisionalNote") + "</p>";
@@ -145,6 +138,8 @@
                 if (["previous", "next"].includes(action) && node.closest("[data-profile-events]")) {
                     eventPage += action === "next" ? 1 : -1;
                     renderEvents();
+                } else if (action === "favorite") {
+                    await A.setAppearance(new Set([id]), "favorite", !player.favorite);
                 } else if (action === "duplicate") {
                     const duplicate = await A.duplicatePlayer(player);
                     A.notice("notice.duplicated");
@@ -183,12 +178,13 @@
                 <button class="btn" type="submit">${A.icon("add")}${tr("common.add")}</button>
             </form></div></details>`;
     }
-    function listPage(root, initial) {
+    function listPage(root, initial, smart="") {
+        let filtered = [];
         let page = 0;
         root.innerHTML = `${header(tr("nav.players"), A.linkBtn("home.create", "#creator", "primary", "add") +
             A.linkBtn("bulk.title", "#creator/bulk", "", "people") +
             playerFiles() + A.linkBtn("stats.compare", "#statistics/compare", "", "chart"))}
-            <p class="page-intro">${tr("player.intro")}</p>
+            <p class="page-intro">${smart ? `<strong data-folder-title></strong> · ${A.linkBtn("player.all","#players","small")}` : tr("player.intro")}</p>
             ${A.panel("player.all", `<div class="form-grid" data-filters>
                 ${A.field("common.search", '<input name="filter-search" type="search" data-placeholder="player.find">')}
                 ${A.field("player.category", `<select name="filter-category">${allCategories(initial)}</select>`)}
@@ -196,11 +192,18 @@
                 ${A.field("common.sort", `<select name="filter-sort">${A.keyOption("name", "player.name", "name")}
                     ${A.keyOption("new", "player.newest", "name")}${A.keyOption("revision", "player.revision", "name")}</select>`)}
                 ${A.toggle("filter-archived", "player.showArchived", false)}
-                </div><div class="results" data-player-list></div>`, { icon: "people" })}
+                </div><details class="info" data-group-tools><summary>${tr("groups.actions")} (<span data-group-count></span>)</summary>
+                    <div class="details-body stack"><div class="actions">
+                    ${A.btn("queue.new","group-queue","small")}${A.btn("tournament.new","group-event","small")}
+                    ${A.btn("nav.statistics","group-stats","small","chart")}${A.btn("groups.star","group-star","small")}
+                    ${A.btn("groups.unstar","group-unstar","small")}</div>
+                    <div class="actions">${A.field("player.color",`<select name="group-theme">${A.colorOptions(A.profileColors[0])}</select>`)}
+                    ${A.btn("groups.apply","group-color","small")}</div></div></details><div class="results" data-player-list></div>`, { icon: "people" })}
             <div data-categories>${categoryEditor()}</div>`;
         const el = selector => A.query(root, selector);
         const value = key => el('[name="filter-' + key + '"]').value;
         const selected = new Set();
+        if (smart) el('[name="filter-archived"]').closest("label").hidden = true;
         function render() {
             const search = value("search").trim().toLocaleLowerCase(A.i18n.locale);
             const category = value("category"), style = value("style");
@@ -209,14 +212,25 @@
             const order = sort === "new" ? (a, b) => b.createdAt.localeCompare(a.createdAt)
                 : sort === "revision" ? (a, b) => b.revision - a.revision
                     : (a, b) => a.name.localeCompare(b.name, A.i18n.locale);
-            const players = A.players().filter(player =>
-                (archive || !player.archived) && (!category || category === player.category) &&
+            if (smart) el("[data-folder-title]").textContent = A.folderName(smart) +
+                (/^(elo|unrated)/.test(smart) ? " · "+A.arenaName(A.groupArena()) : "");
+            const include = A.folderFilter(smart);
+            const players = A.players().filter(player => include(player) &&
+                (smart || archive || !player.archived) && (!category || category === player.category) &&
                 (!style || style === player.personality.preset) && (!search || player.name.toLocaleLowerCase(A.i18n.locale).includes(search))).sort(order);
+            filtered = players;
+            el("[data-group-count]").textContent = A.num(filtered.length);
+            el("[data-group-tools]").hidden = !filtered.length;
+            for (const button of A.list(root,'[data-action="group-event"],[data-action="group-queue"]')) {
+                const count = players.filter(p=>!p.archived).length;
+                button.disabled = count<2 || count>A.maxBulkPlayers;
+                button.title = button.disabled ? A.t("groups.limit") : "";
+            }
             const pager = A.paginate(players, page);
             page = pager.active;
             const rows = pager.rows.map(player => [
                 `<input type="checkbox" data-select-player value="${player.id}" aria-label="${A.txt("stats.selectForCompare", { name: player.name })}"${selected.has(player.id) ? " checked" : ""}>`,
-                `<span class="person">${A.avatar(player.avatar, 28, player.color)}${A.profileLink(player.name, player.id)}
+                `<span class="person">${A.avatar(player.avatar, 28, player.color)}${player.favorite?"★ ":""}${A.profileLink(player.name, player.id)}
                     ${player.archived ? '<span class="badge">' + tr("player.archived") + "</span>" : ""}</span>`,
                 A.escape(A.categoryName(player.category)), A.txt("style." + player.personality.preset),
                 A.num(player.revision), A.date(player.updatedAt)
@@ -274,6 +288,18 @@
         A.bindImport(el("[data-player-import]"), "player");
         A.onAction(root, async (action, node) => {
             try {
+                if (action.startsWith("group-")) {
+                    const ids = filtered.filter(p=>!p.archived).map(p=>p.id);
+                    const all = new Set(filtered.map(p=>p.id));
+                    if (action==="group-queue") { A.pendingQueuePlayers = ids; location.hash="#queues/new"; }
+                    else if (action==="group-event") { A.pendingTournamentPlayers = ids; location.hash="#tournaments/new"; }
+                    else if (action==="group-stats") { A.groupSelection = all; location.hash="#statistics"; }
+                    else if (await A.confirm("groups.confirm")) {
+                        if (action==="group-color") await A.setAppearance(all,"color",el('[name="group-theme"]').value);
+                        else await A.setAppearance(all,"favorite",action==="group-star");
+                    }
+                    return;
+                }
                 if (action === "next") { page++; render(); }
                 else if (action === "previous") { page--; render(); }
                 else if (action === "compare-selected") {
@@ -302,12 +328,13 @@
         render();
         return {
             language() { rerenderCategories(true); render(); },
+            active() { if (smart==="live") render(); },
             store(reason) {
                 if (["categories", "import", "reset", "external"].includes(reason)) rerenderCategories();
-                if (["categories", "players", "import", "reset", "external"].includes(reason)) render();
+                if (["categories", "players", "import", "reset", "external"].includes(reason) || smart && reason==="match") render();
             }
         };
     }
-    A.pages.players = (root, id) => id && !id.startsWith("cat-") ? profilePage(root, id) :
+    A.pages.players = (root, id) => id?.startsWith("smart-") ? listPage(root,"",id.slice(6)) : id && !id.startsWith("cat-") ? profilePage(root, id) :
         listPage(root, id ? id.slice(4) : "");
 })(Arena);

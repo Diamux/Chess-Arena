@@ -172,6 +172,7 @@
     A.formOffset = scores => !scores || scores.length < 5 ? 0 :
         80 * scores.reduce((sum, score) => sum + score - 0.5, 0) / (scores.length + 4);
     const indexes = new WeakMap(), waiting = new Map();
+    A.pairingInfo = new WeakMap();
     A.queueWindows = new Map();
     A.clearQueueWindows = () => { waiting.clear(); A.queueWindows.clear(); };
     function ratingIndex(players, ratings) {
@@ -240,7 +241,10 @@
             if (!second) continue;
             used.add(first); used.add(second);
             if (pairs.length === 0) { starts.delete(first.player.id); starts.delete(second.player.id); }
-            pairs.push(assignColors(first, second, options.balance));
+            const pair = assignColors(first, second, options.balance);
+            A.pairingInfo.set(pair, { waitMs: Math.max(0,now-first.start),
+                range: Number.isFinite(first.range) ? first.range : null });
+            pairs.push(pair);
             if (pairs.length >= limit) break;
         }
         if (key) A.queueWindows.set(key.split("/")[0], !pairs.length && rows.length && Number.isFinite(widest) ? widest : null);

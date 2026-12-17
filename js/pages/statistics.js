@@ -93,10 +93,14 @@
         return { language: reselect, store(reason) { if (reason !== "settings") reselect(); } };
     }
     function globalStats(root) {
+        let group = A.groupSelection;
+        A.groupSelection = null;
+        let tab = 0, period = 30, subpage = 0, generation = 0;
         const tr = A.label;
         root.innerHTML = `<header class="page-title"><h1>${A.icon("chart")}${tr("nav.statistics")}</h1>
             ${A.linkBtn("stats.compare", "#statistics/compare", "", "people")}</header>
             <p class="page-intro">${tr("stats.intro")}</p>
+            ${group?`<div class="note" data-group-info>${tr("groups.scope")} · ${group.size} ${A.btn("player.all","clear-group","small")}</div>`:""}
             ${A.panel("stats.filters", `<div class="form-grid" data-stat-filters>
                 ${A.field("common.arena", `<select name="arena">${A.keyOption("", "common.all", "")}${A.arenaOptions("")}</select>`)}
                 ${A.field("common.tempo", '<select name="tempo"></select>')}
@@ -116,12 +120,13 @@
                     ${A.finishedTerminations.map(key => A.keyOption(key, "end." + key, "")).join("")}</select>`)}
             </div>`, { icon: "tools" })}
             ${A.panel("report.title", `<div class="stack">
-                <div data-comparison></div>
-                <p class="subtle">${tr("report.note")}</p>
+                <nav class="lab-tabs">${A.statViews.map((key,i)=>`<button class="btn small" type="button" data-action="lab-tab" data-tab="${i}">${tr(key)}</button>`).join("")}</nav>
+                <div class="stack" data-explore aria-live="polite"></div>
                 <div class="actions" data-exports>${A.btn("report.xlsx","export-xlsx","primary","download")}
                     ${A.btn("report.games","export-games")}
                     ${A.btn("report.players","export-players")}${A.btn("report.html","export-report")}</div>
                 <p class="subtle">${tr("report.help")}</p></div>`, { icon: "chart" })}
+            <div class="stack" data-overview>
             <div class="columns">
                 ${A.panel("stats.summary", '<div data-stats-summary></div>', { icon: "chart" })}
                 ${A.panel("arena.styles", '<div data-stats-styles></div>', { icon: "people", flush: true })}
@@ -130,13 +135,26 @@
             ${A.panel("stats.endingMatches", '<div data-ending-matches></div>', { id: "stats-ending-matches", icon: "archive", flush: true })}
             ${A.panel("rating.history", `<div class="stack">
                 <canvas width="740" height="180" role="img" class="chart" data-stat-chart data-aria="rating.history"></canvas>
-                <div data-stat-legend></div></div>`, { icon: "chart" })}`;
+                <div data-stat-legend></div></div>`, { icon: "chart" })}</div>`;
         const el = selector => A.query(root, selector);
         const field = name => el('[name="' + name + '"]');
         const val = name => field(name).value;
         const endingPanel = el("#stats-ending-matches"), endingHeading = A.query(endingPanel, "h2");
         endingHeading.tabIndex = -1;
         let endingPage = 0, selection;
+        function explore() {
+            const panel = el("[data-explore]");
+            for (const button of A.list(root,"[data-tab]")) button.setAttribute("aria-pressed",Number(button.dataset.tab)===tab);
+            panel.innerHTML = A.explore(tab,selection,period,subpage);
+            if ([1,3,6].includes(tab)) {
+                const d=selection.data;
+                const length=tab===1?selection.groups.players.length:tab===3?d.openings.size:d.events.size;
+                const prev=el("[data-explore] [data-action=previous]"), next=el("[data-explore] [data-action=next]");
+                if (prev) prev.disabled=subpage===0;
+                if (next) next.disabled=(subpage+1)*32>=length;
+            }
+            el("[data-overview]").hidden = tab!==0;
+        }
         function choices() {
             const arena = val("arena"), tempo = val("tempo"), revision = val("revision");
             const possible = (arena ? A.arenas[arena].controls : Object.values(A.arenas).flatMap(item => item.controls))
@@ -150,6 +168,26 @@
             field("revision").innerHTML = A.keyOption("", "common.all", revision) + revisions.map(x => A.option(x, A.num(x), revision)).join("");
         }
         function render() {
+            const token = ++generation;
+            if (A.store.data.matches.length < 300) return calculate();
+            el("[data-explore]").innerHTML='<div class="loading-bars" role="status">'+tr("lab.loading")+'</div>';
+            el("[data-overview]").hidden=true;
+            for (const button of A.list(root,"[data-exports] button")) button.disabled=true;
+            selection=null;
+            requestAnimationFrame(async ()=>{
+                const matches=A.store.data.matches;
+                let start=performance.now();
+                for (const match of matches) {
+                    if (match.status==="finished") A.moveTotals(match);
+                    if (performance.now()-start<8) continue;
+                    await new Promise(resolve=>setTimeout(resolve,0));
+                    if (!root.isConnected || token!==generation) return;
+                    start=performance.now();
+                }
+                if (root.isConnected && token===generation) calculate();
+            });
+        }
+        function calculate() {
             const filters = Object.fromEntries(["arena", "tempo", "player", "revision", "style", "color", "from", "to", "mode", "source", "target", "termination"]
                 .map(name => [name, val(name)]));
             const start = filters.from ? new Date(filters.from + "T00:00:00").getTime() : -Infinity;
@@ -164,18 +202,24 @@
                     (filters.mode && match.rated !== (filters.mode === "rated")) ||
                     Date.parse(match.endedAt) < start || Date.parse(match.endedAt) > end) return false;
                 const sides = [["w", match.white], ["b", match.black]].filter(([color, side]) =>
-                    (!filters.color || color === filters.color) && (!filters.player || side.playerId === filters.player) &&
+                    (!group || group.has(side.playerId)) && (!filters.color || color === filters.color) && (!filters.player || side.playerId === filters.player) &&
                     (!filters.revision || side.revision === Number(filters.revision)) && (!filters.style || side.personality.preset === filters.style));
                 if (!sides.length) return false;
                 selectedSides.set(match.id, sides);
                 return true;
             });
             const groups = A.reportGroups(matches, selectedSides, A.store.ratings.changes);
-            selection = { groups, matches, filters };
-            el("[data-comparison]").innerHTML = matches.length ? A.table(A.comparisonKeys,
-                groups.comparison.map(row => row.map((v,i) => i ? A.num(v,2) : A.escape(v)))) : A.empty("empty.filter");
+            matches.sort(A.byFinish);
+            groups.players.sort((a,b)=>b.games-a.games);
+            selection = { groups, matches, filters, group, selectedSides, player, data:A.clubNumbers(matches,A.store.ratings.changes,selectedSides) };
+            subpage=0;
+            explore();
             for (const button of A.list(root, "[data-exports] button")) button.disabled = !matches.length;
-            const customPerspective = filters.player || filters.color || filters.style || filters.revision;
+            if (tab===0) overview();
+        }
+        function overview() {
+            const {matches,filters,selectedSides,player}=selection;
+            const customPerspective = group || filters.player || filters.color || filters.style || filters.revision;
             const stats = customPerspective ? A.statsFor(matches, match => selectedSides.get(match.id)[0][0]) : A.statsAll(matches);
             const insights = A.gameInsights(matches, match => selectedSides.get(match.id)[0][0]);
             const peaks = matches.flatMap(match => selectedSides.get(match.id).map(([color]) =>
@@ -237,23 +281,34 @@
             endingPage = 0;
             render();
         });
-        A.onAction(root, (action, node) => {
+        A.onAction(root, async (action, node) => {
+            if (action==="clear-group") { group=null; el("[data-group-info]").hidden=true; render(); return; }
+            if (action==="lab-tab") { tab=Number(node.dataset.tab); subpage=0; if (selection) { explore(); if (!tab) overview(); } return; }
+            if (!selection) return;
+            if (action==="period") { period=Number(node.dataset.days); explore(); return; }
+            if (node.closest("[data-explore]") && ["previous","next"].includes(action)) {
+                subpage+=action==="next"?1:-1; explore(); return;
+            }
             if (action.startsWith("export-") && selection.matches.length) {
                 const { groups, matches, filters } = selection;
                 const prefix = "Chess-Arena-" + new Date().toISOString().slice(0,10) + "-";
                 if (action === "export-xlsx") {
-                    const workbook = A.workbook([
+                    const sheets = [
                         [A.t("stats.summary"), [A.comparisonKeys.map(k => A.t(k)), ...groups.comparison]],
                         [A.t("nav.players"), A.playerRows(groups.players)],
-                        [A.t("stats.games"), A.gameRows(matches, A.store.ratings.changes)]
-                    ]);
-                    A.download(prefix + "stats.xlsx", workbook, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+                        [A.t("stats.games"), A.gameRows(matches, A.store.ratings.changes)], ...A.extraSheets(selection.data)
+                    ];
+                    node.disabled=true;
+                    try { await A.downloadWorkbook(prefix+"stats.xlsx",sheets); }
+                    catch (error) { A.notice(A.errorText(error),"warn"); }
+                    finally { node.disabled=!selection?.matches.length; }
                 } else if (action === "export-report") {
                     const labels = Object.keys(filters).filter(k => filters[k]).map(k => {
                         const input = field(k);
                         return input.closest("label").querySelector("span").textContent + " · " +
                             (input.selectedOptions?.[0]?.textContent || input.value);
                     });
+                    if (group) labels.push(A.t("groups.scope")+" · "+group.size);
                     A.download(prefix + "report.html", A.reportHTML(groups, labels), "text/html;charset=utf-8");
                 } else {
                     const games = action === "export-games";
@@ -266,7 +321,7 @@
                 filter.value = filter.value === node.dataset.ending ? "" : node.dataset.ending;
                 endingPage = 0;
                 render();
-                if (filter.value) endingHeading.focus();
+                if (filter.value && !endingPanel.hidden) endingHeading.focus();
                 else filter.focus();
             }
             if (["previous", "next"].includes(action) && node.closest("[data-ending-matches]")) {

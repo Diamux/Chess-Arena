@@ -47,7 +47,7 @@
             const pager = A.paginate(filtered, page);
             page = pager.active;
             const rows = pager.rows.map(({ rating, rank, player }) => [
-                A.num(rank), `<span class="person">${A.avatar(player?.avatar || rating.profile.avatar, 24)}
+                A.num(rank), `<span class="person">${A.avatar(player ? player.avatar : rating.profile.avatar, 24, player?.color || rating.profile.color)}
                     ${A.profileLink(player?.name || rating.profile.name, rating.profile.playerId)}</span>`,
                 A.num(rating.profile.revision), A.txt("style." + rating.profile.personality.preset),
                 "<strong>" + A.escape(A.ratingText(rating)) + "</strong>", A.num(Math.round(rating.peak)),

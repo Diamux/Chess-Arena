@@ -7,7 +7,7 @@
 
     function contestant(slot, node, index) {
         const winner = Boolean(slot.side && node.winner === slot.side);
-        const name = slot.side ? A.profileLink(slot.side.name, slot.side.playerId) : "";
+        const name = slot.side ? A.dot(slot.side)+A.profileLink(slot.side.name, slot.side.playerId) : "";
         const origin = slot.from && (!slot.ready || slot.side) ? `<button class="filter-link bracket-source" type="button" data-bracket-source="${slot.from.index}">
             ${A.txt(slot.drop ? "tournament.fromLoser" : "tournament.fromWinner", { match: label(slot.from) })}</button>` : "";
         return `<div class="bracket-player${winner ? " advanced" : ""}">

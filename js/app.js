@@ -88,7 +88,7 @@
             A.panel("shell.myArena", `<nav class="tree" data-aria="shell.sidebar">
                 ${treeLink("#home", "nav.home", "house")}
                 ${fold("arenas", "nav.arenas", arenas)}
-                ${fold("players", "shell.myPlayers", treeLink("#players", "player.all", "people") + categories)}
+                ${fold("players", "shell.myPlayers", A.folderTree(categories,current.id))}
                 ${treeLink("#live", "nav.live", "play")}
                 ${treeLink("#queues", "nav.queues", "people")}
                 ${treeLink("#tournaments", "nav.tournaments", "cup")}
@@ -105,10 +105,12 @@
             if (!item.isConnected || item.open === A.store.data.settings.folders[item.dataset.folder]) return;
             void A.store.settings({ folders: { ...A.store.data.settings.folders, [item.dataset.folder]: item.open } });
         });
+        A.bindFolders(sidebar);
         A.localize(sidebar);
         updateSidebarCounts();
     }
     function updateSidebarCounts() {
+        A.countFolders(sidebar);
         const live = A.liveMatches().length, shortcut = A.query(sidebar, ".live-shortcut");
         const counts = [A.players().filter(player => !player.archived).length, A.completed(A.store.data.matches).length,
             A.store.ratings.changes.size];
@@ -121,13 +123,13 @@
         if (page === "home") { crumbs.innerHTML = A.icon("house") + tr("nav.home"); return; }
         let name = "", base = primary(current);
         if ((page === "arenas" || page === "leaderboard") && A.own(A.arenas, id)) name = A.arenaName(id);
-        else if (page === "players") name = id.startsWith("cat-") ? A.categoryName(id.slice(4)) : A.playerById(id)?.name || "";
+        else if (page === "players") name = id.startsWith("smart-") ? A.folderName(id.slice(6)) : id.startsWith("cat-") ? A.categoryName(id.slice(4)) : A.playerById(id)?.name || "";
         else if (page === "history" && id) name = A.t("history.replay");
         else if (page === "battle") name = A.t(base === "live" ? "battle.title" : "setup.title");
         else if (page === "tournaments" && id) name = id === "new" ? A.t("tournament.new") : A.tournamentById(id)?.name || "";
         else if (page === "queues" && id) name = id === "new" ? A.t("queue.new") : A.queueName(A.queueById(id));
         else if (page === "statistics" && id === "compare") name = A.t("stats.compare");
-        else if (page === "help" && id) name = A.t(id === "licenses" ? "help.licenses" : "help.about");
+        else if (page === "help" && id) name = A.t(id === "changes" ? "changes.title" : id === "licenses" ? "help.licenses" : "help.about");
         crumbs.innerHTML = `${A.icon("house")}<a href="#home">${tr("nav.home")}</a>${A.icon("chevron")}
             ${name ? `<a href="#${base}">${tr("nav." + base)}</a>${A.icon("chevron")}<span>${A.escape(name)}</span>` : tr("nav." + base)}`;
     }

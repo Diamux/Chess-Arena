@@ -72,6 +72,7 @@
         return {
             schemaVersion: A.schemaVersion, id: id(raw.id), revision,
             name: word(raw.name, 48), description: word(raw.description, 1200, true), avatar: avatar(raw.avatar),
+            ...(raw.favorite != null && flag(raw.favorite) ? { favorite: true } : {}),
             category: id(raw.category), color: color(raw.color ?? A.profileColors[0]), archived: flag(raw.archived ?? false),
             createdAt: date(raw.createdAt), updatedAt: date(raw.updatedAt),
             ...config(raw), revisions: revisions.sort((a, b) => a.revision - b.revision)
@@ -159,6 +160,7 @@
             ...(raw.entry ? { entry: A.checkedEntry(raw.entry), qualified: array(raw.qualified,1024).map(row => ({
                 playerId: id(row.playerId), elo: row.elo === null ? null : value(row.elo,-10000,10000),
                 games: value(row.games,0,10000000), rank: value(row.rank,0,100000) })) } : {}),
+            ...(raw.startRatings != null ? {startRatings:array(raw.startRatings,roster.length).map(n=>n==null?null:value(n,-10000,10000))} : {}),
             format, legs: value(raw.legs, 1, 4),
             ...(A.hasSwissRounds(format) ? { rounds: value(raw.rounds, 1, A.swissRoundLimit(roster.length)) } : {}),
             ...(series ? { series: Object.fromEntries(Object.keys(A.defaults.series).map(key =>
@@ -354,6 +356,18 @@
             match.queueId = id(raw.queueId);
         }
         if (raw.compact === true && match.event && moves.every(m=>!m.why && !m.info && !m.variations.length)) match.compact = true;
+        if (match.compact && raw.styleTotals) {
+            match.styleTotals = {};
+            for (const color of ["w","b"]) {
+                const row = object(raw.styleTotals[color]);
+                const samples = value(row.samples,0,moves.length), changes = value(row.changes,0,samples);
+                match.styleTotals[color] = { samples, changes, lossesCp:value(row.lossesCp,0,changes), loss:measured(row.loss) ?? 0 };
+            }
+        }
+        if (raw.pairing != null && match.source==="autoplay") {
+            match.pairing = {waitMs:value(raw.pairing.waitMs,0,Number.MAX_SAFE_INTEGER),
+                range:raw.pairing.range==null?null:value(raw.pairing.range,0,3000)};
+        }
         if (raw.runtime != null) {
             object(raw.runtime);
             const backend = choice(raw.runtime.backend, ["portable", "threaded"]);

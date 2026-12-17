@@ -1,4 +1,4 @@
-(function (A) {
+(function installWorkbook(A) {
     "use strict";
     // A small, uncompressed ZIP for the fixed set of workbook parts.
     const encoder = new TextEncoder();
@@ -37,8 +37,8 @@
     const ns = "http://schemas.openxmlformats.org/";
     const main = ns + "spreadsheetml/2006/main";
     const rel = ns + "officeDocument/2006/relationships";
-    const xml = text => A.escape(String(text).replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\ufffe\uffff]/g, "")
-        .replace(/_x[\da-f]{4}_/gi, token => "_x005F" + token.slice(1)));
+    const xml = text => String(text).replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll('"',"&quot;").replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\ufffe\uffff]/g, "")
+        .replace(/_x[\da-f]{4}_/gi, token => "_x005F" + token.slice(1));
     function worksheet(rows) {
         const columns = rows[0].map((_, i) => (i >= 26 ? "A" : "") + String.fromCharCode(65 + i%26));
         const chunks = [];
@@ -72,5 +72,23 @@
             sheets.map(([name],i) => `<sheet name="${xml(name)}" sheetId="${i+1}" r:id="rId${i+1}"/>`).join("") + "</sheets></workbook>");
         sheets.forEach(([,rows],i) => files.push(["xl/worksheets/sheet"+(i+1)+".xml", worksheet(rows)]));
         return zip(files);
+    };
+    A.downloadWorkbook = async (name,sheets) => {
+        let workbook, worker, url;
+        if (sheets.some(([,rows])=>rows.length>300) && typeof Worker!=="undefined") {
+            try {
+                const code = "const A={};("+installWorkbook.toString()+
+                    ")(A);self.onmessage=e=>self.postMessage(A.workbook(e.data));";
+                url=URL.createObjectURL(new Blob([code],{type:"text/javascript"}));
+                worker=new Worker(url);
+                workbook=await new Promise((resolve,reject)=>{
+                    worker.onmessage=e=>resolve(e.data);
+                    worker.onerror=reject;
+                    worker.postMessage(sheets);
+                });
+            } catch { /* Local policy may disallow blob workers. */ }
+            finally { worker?.terminate(); if (url) URL.revokeObjectURL(url); }
+        }
+        A.download(name,workbook || A.workbook(sheets),"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
     };
 })(Arena);

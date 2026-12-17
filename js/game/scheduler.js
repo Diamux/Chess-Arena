@@ -118,7 +118,7 @@
                         if (!pair) continue;
                         plan = { ...mode, rated: config.rated,
                             white: A.snapshot(pair[0]), black: A.snapshot(pair[1]), source: "autoplay", queueId: config.id,
-                            target50: Boolean(config.matchmaking?.target50) };
+                            pairing:A.pairingInfo.get(pair), target50: Boolean(config.matchmaking?.target50) };
                         break;
                     }
                 }

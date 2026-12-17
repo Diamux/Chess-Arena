@@ -68,16 +68,9 @@
             out.winStreak = Math.max(out.winStreak, streak);
             out.unbeaten = Math.max(out.unbeaten, unbeaten);
             plies += match.moves.length;
-            for (const move of match.moves) {
-                if (move.color !== color && selectColor !== allSides) continue;
-                if (Number.isFinite(move.analysisMs)) {
-                    analysisMs += move.analysisMs;
-                    timed++;
-                }
-                if (Number.isFinite(move.info?.nodes)) {
-                    nodes += move.info.nodes;
-                    analyzed++;
-                }
+            const totals=A.moveTotals(match);
+            for (const row of selectColor===allSides ? [totals.w,totals.b] : [totals[color]]) {
+                analysisMs+=row.ms; timed+=row.timed; nodes+=row.nodes; analyzed+=row.analyzed;
             }
         }
         if (out.games) out.averagePlies = plies / out.games;
@@ -106,19 +99,16 @@
             add(sources, A.gameSource(match), outcome);
             add(endings, match.termination, outcome);
             if (match.initialFen === A.startFen && match.moves.length >= 4) {
-                const [a, b, c, d] = match.moves.slice(0, 4).map(move => move.san);
-                add(openings, `1. ${a} ${b} 2. ${c} ${d}`, outcome);
+                add(openings, A.opening(match), outcome);
             }
             if (recent.length < 10) recent.push({ match, outcome });
             const elapsed = Date.parse(match.endedAt) - Date.parse(match.startedAt);
             if (Number.isFinite(elapsed) && elapsed >= 0) { duration += elapsed; timedGames++; }
-            for (const move of match.moves) {
-                if (move.color !== color || !move.why?.best) continue;
-                reasoned++;
-                if (move.uci === move.why.best) continue;
-                styleChanges++;
-                if (Number.isFinite(move.why.loss)) { styleLoss += move.why.loss; styleSamples++; }
-            }
+            const sample=A.moveTotals(match)[color];
+            reasoned+=sample.samples;
+            styleChanges+=sample.changes;
+            styleLoss+=sample.loss;
+            styleSamples+=sample.lossesCp;
             for (const [index, row] of (match.review?.rows || []).entries()) {
                 if (!row?.grade || match.moves[index]?.color !== color) continue;
                 grades.set(row.grade, (grades.get(row.grade) || 0) + 1);

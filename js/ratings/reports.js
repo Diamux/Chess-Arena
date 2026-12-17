@@ -52,14 +52,14 @@
         const sideCells = (side, change) => [side.name, side.playerId, side.revision, A.styleName(side.personality.preset),
             round(change?.before), round(change?.after), round(change?.delta)];
         return [[...headings("report.match report.start report.end common.arena common.tempo common.mode live.source report.queue report.event club.target50 history.result stats.termination report.plies report.seconds report.gap"),
-            ...["common.white","common.black"].flatMap(color => sideKeys.map(k => A.t(color) + " / " + k))],
+            ...["common.white","common.black"].flatMap(color => sideKeys.map(k => A.t(color) + " / " + k)), ...headings("lab.waitSeconds lab.range stats.openings")],
             ...matches.map(m => {
                 const change = changes.get(m.id);
                 return [m.id, m.startedAt, m.endedAt, A.arenaName(m.arenaId), A.controlLabel(m.control),
                     A.t(m.rated ? "mode.rated" : "mode.friendly"), A.t("live." + A.gameSource(m)), A.queueIdFor(m),
                     m.event?.tournamentId, stateName(A.targetState(m)), m.result, A.t("end." + m.termination), m.moves.length,
                     round((Date.parse(m.endedAt)-Date.parse(m.startedAt))/1000), round(gap(change)),
-                    ...sideCells(m.white, change?.w), ...sideCells(m.black, change?.b)];
+                    ...sideCells(m.white, change?.w), ...sideCells(m.black, change?.b), round(m.pairing?.waitMs/1000), m.pairing?.range, A.opening(m)];
             })];
     };
     A.csv = rows => {

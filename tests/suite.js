@@ -760,6 +760,65 @@
         check(!index.pools.rapid.get("bot0/1").provisional);
         check(A.same([...index.changes],[...A.getRatingIndex(list).changes]));
     });
+    test("Profile accents and favorites survive validation without changing the engine revision", () => {
+        const p=A.makePlayer("Club");
+        check(A.profileColors.length===12 && !A.checkedPlayer(p).favorite);
+        for (const color of A.profileColors) {
+            const saved=A.checkedPlayer({...p,avatar:null,color,favorite:true});
+            check(saved.favorite && saved.revision===1 && A.avatar(null,28,saved.color).includes(color));
+        }
+        check(!A.avatar("bN",24,"red;display:none").includes("display:none"));
+        expectError(()=>A.checkedPlayer({...p,color:"red"}),"error.data");
+    });
+    test("Opening recognition distinguishes lines after the fourth ply", () => {
+        const classify = line => A.opening({initialFen:A.startFen,moves:line.split(" ").map(san=>({san}))});
+        check(classify("e4 e5 Nf3 Nc6 Bb5")==A.t("book.ruy"));
+        check(classify("e4 e5 Nf3 Nc6 Bc4")==A.t("book.italian"));
+        check(classify("d4 Nf6 Nf3 d5 Bf4")==A.t("book.london"));
+        check(classify("e4 c5")==A.t("book.sicilian"));
+    });
+    test("Compact games keep scored move choices and SAN-derived details", () => {
+        const m={status:"finished", moves:[{color:"w",san:"exd8=Q+",uci:"e7d8q",why:{best:"e7e8q",loss:20}},
+            {color:"b",san:"O-O",analysisMs:21}]};
+        const styleTotals=A.compactStyles(m);
+        const t=A.moveTotals({...m,styleTotals,moves:m.moves.map(({why,...move})=>move)});
+        check(t.w.promotions===1 && t.w.takes===1 && t.w.checks===1 && t.b.castle===1);
+        check(t.w.changes===1 && t.w.loss===20 && t.b.ms===21);
+    });
+    test("Queue metadata captures the actual window and the waiting time", () => {
+        const players=["a","b"].map(id=>({id,revision:1}));
+        const pool=new Map([["a/1",{current:1400}],["b/1",{current:1460}]]);
+        const pair=t=>A.queuePairs(players,new Set(),A.autoplayHistory([],"rapid"),pool,0,t,A.matchDefaults,"meta").pair;
+        check(!pair(1));
+        const meta=A.pairingInfo.get(pair(10001));
+        check(meta.range===100 && meta.waitMs===10000);
+    });
+    test("Style matrix, upset and time data respect the selected sides", () => {
+        const event=testEvent("round-robin",2);
+        event.roster.forEach((s,i)=>s.personality=A.presets[i?"defensive":"aggressive"]);
+        const m={...resultFor(event,A.tournamentFixture(event,0),"1-0"),moves:[],pairing:{waitMs:3000,range:100}};
+        const changes=new Map([[m.id,{w:{before:1200,delta:20},b:{before:1400,delta:-20}}]]);
+        const data=A.clubNumbers([m],changes,new Map([[m.id,[["w",m.white]]]]));
+        check(data.records.upset.n===200 && data.totals.waits===3000);
+        check(data.styles.size===1 && data.matrix.get(m.white.personality.preset).get(m.black.personality.preset).wins===1);
+        check(A.clubNumbers([{...m,pairing:undefined}],changes).totals.waitSamples===0);
+    });
+    test("Nine tournament sheets count official games, preserve awards and omit unfinished payouts", () => {
+        for (const format of ["round-robin","swiss","single-elimination","double-elimination","swiss-playoff"]) {
+            const event={...testEvent(format,8),name:"Test",prize:{pool:1000,split:"winner"}};
+            event.roster.forEach(s=>s.personality=A.presets.balanced);
+            const {progress,results}=runEvent(event);
+            results.forEach(m=>m.moves=[]);
+            const before=A.eventReport(event,A.tournamentProgress(event,[]),new Map());
+            check(!before.honors.length && !before.awards.length);
+            const report=A.eventReport(event,progress,new Map());
+            const sheets=A.eventSheets(event,report,new Map());
+            check(sheets.length===9 && sheets[3][1].length===results.length+1);
+            check(report.awards.reduce((s,r)=>s+r.earnings,0)===1000);
+            check(report.honors.some(([k])=>k==="lab.mvp"));
+            check(sheets.every(([title,rows])=>title.length<=31 && rows.every(r=>r.length===rows[0].length)));
+        }
+    });
     async function run() {
         const list = document.getElementById("results"), summary = document.getElementById("summary");
         let passed = 0;

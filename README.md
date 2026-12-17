@@ -1,6 +1,15 @@
-# Chess Arena · SzachArena 2.12.1
+# Chess Arena · SzachArena 2.13.0
 
 A local chess club for autonomous Stockfish matches, tournaments and casual practice. The interface supports Polish and English.
+
+## New in 2.13.0
+
+- Choose a profile color or assign a palette, avatar and manual group in bulk. Appearance and favorite status do not change Elo. History keeps the colors recorded at game time.
+- Use the left sidebar to filter active players by style, favorites, live status or current revision Elo. Choose the arena in the Elo folder. Manual categories remain separate. Group commands apply to the entire filtered list, including other pages. A queue or tournament starts with a snapshot of eligible IDs.
+- The small question marks explain engine and pairing settings. Hover, focus or tap. Press Escape to close. Use the footer for the bilingual changelog.
+- Open a tournament and select Statistics for an Excel workbook with nine sheets, game CSV or printable HTML. Only the first valid completed game per fixture counts. Awards use official placements. Dark horse compares seed and finish only for ordered seeded fields. The fastest mate counts plies. Honors have no effect on payouts.
+- Activity uses local calendar dates. Opening recognition uses a small move-order dictionary. Unknown lines show up to four plies. Player form uses points including half a point for draws. Opponent comparisons require at least three meetings. Ratings, pairing waits and engine samples may be unavailable in older or imported games.
+- The documentation links open static HTML in new tabs. Downloads are separate. Maintainers can refresh these pages with `node tools/docs.cjs` after editing documentation. Running the site needs no build or server.
 
 ## Start offline
 
@@ -9,9 +18,9 @@ A local chess club for autonomous Stockfish matches, tournaments and casual prac
 3. Choose PL or EN. Start a quick match or open Players to create a group of bots.
 4. To play as White, select **Play the computer**. Set a local display name in Settings or play as a guest. Practice uses Stockfish skill 6. Leaving the page ends this unrated, unsaved game.
 
-## Upgrade from 2.9–2.11
+## Upgrade from 2.9–2.12.1
 
-Export a full JSON backup in the old version **before** moving folders. Open the new version and restore it from Settings. Check your counts before deleting any old installation. Versions 2.10 through 2.12 share a storage key. The app uses a separate key from 2.9 and never opens an old IndexedDB archive. Restored queues start paused. Imported engine profiles retain their previous limits. Choose automatic clock management for each old bot that still has depth 9. Editing the engine creates a new rated revision.
+Export a full JSON backup in the old version **before** moving folders. Open the new version and restore it from Settings. Check your counts before deleting any old installation. Versions 2.10 through 2.13 share a storage key. The app uses a separate key from 2.9 and never opens an old IndexedDB archive. Restored queues start paused. Imported engine profiles retain their previous limits. Choose automatic clock management for each old bot that still has depth 9. Editing the engine creates a new rated revision.
 
 ## Run a club
 
@@ -43,7 +52,7 @@ The queue card shows its current setting. History, live games, replays and expor
 
 Use **Statistics → Compare and export**. All formats use the current filters and finished games only. The game table includes both opponents. Player summaries count only sides matching the filters.
 
-- Excel (.xlsx) includes a comparison, player summaries and 29 columns of game data. Each sheet has a frozen header and filters. Import the workbook into Google Sheets if desired.
+- Excel (.xlsx) includes a comparison, player summaries, openings, play styles and 32 columns of game data. Each sheet has a frozen header and filters. Import the workbook into Google Sheets if desired.
 - CSV exports a single game or player table in UTF-8. Polish uses semicolons and decimal commas. English uses commas and decimal points.
 - HTML produces a printable summary with the selected filters. Open it locally to print to PDF or copy the tables into Google Docs.
 

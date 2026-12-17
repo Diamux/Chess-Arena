@@ -23,7 +23,7 @@
             ${input("hashMB", "engine.hash", ...getEngineRange("Hash", [1, 128]))}
             <p class="note warn" data-single-line hidden>${A.label("club.oneLine")}</p>
             ${input("multiPV", "engine.multiPV", ...getEngineRange("MultiPV", [1, 12]))}
-            ${options.small ? "" : '<label class="toggle"><input type="checkbox" disabled>' + A.label("engine.ponder") + '</label>'}
+            ${options.small ? "" : A.note("tips.ponder")}
         </div>`;
     };
     A.bindEngineFields = form => {
@@ -223,7 +223,7 @@
                 const configuration = elements.overrides?.checked && !ranked
                     ? A.engineFromForm(form, item.engine, color[0] === "w" ? "w" : "b")
                     : item.engine;
-                preview.innerHTML = `<span class="person">${A.avatar(item.avatar, 22)}<strong>${A.txt("style." + item.personality.preset)}</strong></span>
+                preview.innerHTML = `<span class="person">${A.avatar(item.avatar, 22, item.color)}<strong>${A.txt("style." + item.personality.preset)}</strong></span>
                     <div>${A.txt("engine.strength")} ${A.escape(A.strength(configuration, true))} · ${A.txt("rating.arenaElo")} ${A.escape(A.ratingText(rating))}</div>
                     <div>${A.txt("engine.summary", { threads: A.preferredThreads(A.store.data.settings), hash: configuration.hashMB,
                         pv: configuration.multiPV })}</div>

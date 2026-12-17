@@ -10,7 +10,7 @@
             const light = color === "w";
             return `<div class="tile-player ${light ? "white" : "black"}" data-tile-color="${color}">
                 <span class="tile-color">${tr(light ? "common.white" : "common.black")}</span>
-                <strong>${A.escape(snapshot.name)} <span class="turn-badge" data-tile-turn hidden>${tr("battle.onTurn")}</span></strong>
+                <strong>${A.dot(snapshot)}${A.escape(snapshot.name)} <span class="turn-badge" data-tile-turn hidden>${tr("battle.onTurn")}</span></strong>
                 <span class="tile-clock">∞</span>
             </div>`;
         };

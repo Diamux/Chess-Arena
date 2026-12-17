@@ -116,6 +116,7 @@
             if (plan.source === "autoplay") {
                 this.record.source = plan.source;
                 this.record.queueId = plan.queueId;
+                if (plan.pairing) this.record.pairing = plan.pairing;
                 this.record.target50 = Boolean(plan.target50);
             }
             const hashMB = Math.min(white.engine.hashMB, black.engine.hashMB, A.sharedHashLimit());

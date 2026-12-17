@@ -4,7 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="description" content="SzachArena.pl. Lokalne pojedynki silników szachowych.">
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' file: 'wasm-unsafe-eval'; style-src 'self' file: 'unsafe-inline'; img-src 'self' file: data:; media-src 'self' file:; worker-src 'self' blob:; connect-src 'none'; form-action 'none'; base-uri 'none'; form-action 'none'">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' file: 'wasm-unsafe-eval'; style-src 'self' file: 'unsafe-inline'; img-src 'self' file: data:; media-src 'self' file:; worker-src 'self' blob:; connect-src 'none'; form-action 'none'; base-uri 'none'">
     <title>SzachArena.pl</title>
     <link rel="icon" href="assets/pieces/wN.png">
     <link rel="stylesheet" href="css/layout.css">
@@ -24,6 +24,7 @@
     <script defer src="js/game/chess-clock.js"></script>
     <script defer src="js/ratings/ratings.js"></script>
     <script defer src="js/ratings/reports.js"></script>
+    <script defer src="js/ratings/insights.js"></script>
     <script defer src="js/ratings/workbook.js"></script>
     <script defer src="js/game/tournament-prizes.js"></script>
     <script defer src="js/storage/validators.js"></script>
@@ -61,6 +62,9 @@
     <script defer src="js/pages/statistics.js"></script>
     <script defer src="js/pages/settings.js"></script>
     <script defer src="js/pages/help.js"></script>
+    <script defer src="js/ui/analytics.js"></script>
+    <script defer src="js/ui/event-report.js"></script>
+    <script defer src="js/ui/club.js"></script>
     <script defer src="js/app.js"></script>
 </head>
 <body>
@@ -92,8 +96,8 @@
             <main id="content" tabindex="-1"><div class="loading-rows" aria-hidden="true"></div></main>
         </div>
         <footer class="footer">
-            <span><strong>SzachArena.pl</strong> <span class="version"></span> <span class="footer-gap">·</span> <span data-t="shell.offline"></span></span>
-            <span><a href="#help" data-t="nav.help"></a> <span class="footer-gap">|</span> <a href="#help/licenses" data-t="help.licenses"></a> <span class="footer-gap">|</span> <a href="#help/about" data-t="help.about"></a></span>
+            <span><strong>SzachArena.pl</strong> <a class="version" href="#help/changes"></a> <span class="footer-gap">·</span> <span data-t="shell.offline"></span></span>
+            <span><a href="#help" data-t="nav.help"></a> <span class="footer-gap">|</span> <a href="#help/licenses" data-t="help.licenses"></a> <span class="footer-gap">|</span> <a href="#help/about" data-t="help.about"></a> <span class="footer-gap">|</span> <a href="#help/changes" data-t="changes.title"></a></span>
         </footer>
     </div>
     <div id="notices" class="notices" role="status" aria-live="polite"></div>

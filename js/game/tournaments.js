@@ -244,6 +244,10 @@
         if (seeding === "random") A.shuffleRoster(roster);
         const event = A.checkedTournament({
             entry, qualified, seeding,
+            startRatings: roster.map(side => {
+                const rating=A.store.ratings.pools[arenaId]?.get(A.ratingKey(side));
+                return rating ? Math.round(rating.current) : null;
+            }),
             id: A.id(), createdAt: new Date().toISOString(), name, arenaId, control, format, legs, rounds, series, prize, parallel, rated,
             roster, phase: "running", pauseReason: null, thirdPlace: format === "single-elimination" && ids.length >= 4
         });

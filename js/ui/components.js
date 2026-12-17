@@ -50,8 +50,17 @@
     };
     A.speedOptions = selected => A.speeds.map(speed => speed === 100
         ? A.keyOption(speed, "battle.maximum", selected) : A.option(speed, A.num(speed, 2) + "×", selected)).join("");
-    A.avatar = (value, size = 28, color = "") => value ? `<img class="avatar" src="assets/pieces/${A.escape(value)}.png" width="${size}" height="${size}" alt=""${color ? ' style="border-color:' + A.escape(color) + '"' : ""}>` :
-        `<span class="avatar avatar-empty" style="width:${size}px;height:${size}px">${A.icon("people")}</span>`;
+    A.tint = color => A.profileColors.includes(color) ? color : A.profileColors[0];
+    A.dot = side => `<i class="team-dot" aria-hidden="true" style="--team:${A.tint(side.color)}"></i>`;
+    A.avatar = (value, size = 28, color = "") => {
+        const style = `width:${size}px;height:${size}px;${color ? "--team:"+A.tint(color) : ""}`;
+        return value ? `<img class="avatar" src="assets/pieces/${A.escape(value)}.png" style="${style}" alt="">` :
+            `<span class="avatar avatar-empty" style="${style}">${A.icon("people")}</span>`;
+    };
+    A.colorOptions = current => A.profileColors.map((c,i) => A.keyOption(c,"color."+i,current)).join("");
+    A.swatches = (name, selected, multi=false) => `<div class="swatches">${A.profileColors.map((c,i) =>
+        `<label style="--team:${c}" data-title="color.${i}"><input type="${multi?"checkbox":"radio"}" name="${name}" value="${c}"
+            data-aria="color.${i}" ${multi || c===selected ? "checked" : ""}><span></span></label>`).join("")}</div>`;
     const buttonIcon = action => {
         if (action.startsWith("delete-")) return "trash";
         if (action.startsWith("stop-")) return "stop";
@@ -150,7 +159,13 @@
     A.profileLink = (name, id) => id ? `<a href="${A.route("players", id)}">${A.escape(name)}</a>` : A.escape(name);
     A.placementLabel = (place, lastPlace) => A.txt(lastPlace > place ? "prize.tiedRange" : "prize.place",
         { place: A.num(place), last: A.num(lastPlace) });
-    A.matchLink = record => `<a class="match-link" href="${A.route(A.matchById(record.id)?.live ? "battle" : "history", record.id)}">${A.escape(record.white.name)} <b>–</b> ${A.escape(record.black.name)}</a>`;
+    function fixtureStage(fixture) {
+        if (fixture?.bracket === "bronze") return A.t("tournament.bracket.bronze");
+        return fixture?.bracket ? A.t("tournament.bracket." + fixture.bracket) + " · " + A.num(fixture.round) :
+            A.num(fixture?.round ?? null);
+    }
+    A.fixtureStage = fixtureStage;
+    A.matchLink = record => `<a class="match-link" href="${A.route(A.matchById(record.id)?.live ? "battle" : "history", record.id)}">${A.dot(record.white)}${A.escape(record.white.name)} <b>–</b> ${A.dot(record.black)}${A.escape(record.black.name)}</a>`;
     A.sourceFilter = () => A.field("live.source", `<select name="source">${A.keyOption("", "common.all", "")}
         ${["manual", "autoplay", "tournament"].map(key => A.keyOption(key, "live." + key, "")).join("")}</select>`);
     A.stateLabel = match => A.t("phase." + (match.status === "in_progress" && !A.matchById(match.id)?.live

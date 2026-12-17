@@ -232,6 +232,8 @@
                     A.fixtureKey(row) === A.fixtureKey(match))) return;
                 if (match.event && db.tournaments.find(t=>t.id===match.event.tournamentId)?.roster.length > 32) {
                     match.compact = true;
+                    const totals = A.compactStyles(match);
+                    if (totals) match.styleTotals = totals;
                     for (const move of match.moves) {
                         move.info = move.why = null;
                         move.variations = [];

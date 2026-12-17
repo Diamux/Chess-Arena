@@ -23,7 +23,6 @@
     const stylePicker = selected => A.styleOptions(selected, false, true);
     const avatarOptions = current => A.keyOption("", "player.noAvatar", current || "") + A.avatars.map(code =>
         A.option(code, A.t("piece." + code[1].toLowerCase()) + " · " + A.t(code[0] === "w" ? "common.white" : "common.black"), current)).join("");
-    const colorOptions = current => A.profileColors.map((color, i) => A.keyOption(color, "color." + i, current)).join("");
     function formMarkup(player, heading) {
         return `<form id="creator-form" class="stack">
             <div class="columns creator-top">
@@ -34,7 +33,8 @@
                         <div class="form-grid">
                         ${A.field("player.avatar", `<select name="avatar">${avatarOptions(player.avatar)}</select>`)}
                         ${A.field("player.category", `<select name="category">${categoryOptions(player.category)}</select>`)}
-                        ${A.field("player.color", `<select name="color">${colorOptions(player.color)}</select>`)}</div>
+                        ${A.toggle("favorite","groups.star",player.favorite)}</div>
+                        <fieldset class="fieldset"><legend>${tr("player.color")}</legend>${A.swatches("color",player.color)}</fieldset>
                         </div>`, { icon: "people" })}
                     ${A.panel("creator.engine", `<div class="stack">${A.engineFields(A.effectiveEngine(player.engine))}
                         ${A.note("engine.singleThread")}</div>`, { icon: "cog" })}
@@ -88,6 +88,7 @@
             const name = elements.name.value.trim() || A.t("creator.unnamed");
             const rows = [["common.style", A.styleName(personality.preset)],
                 ["creator.lossLimit", A.num(personality.maxEvaluationLossCp)], ...A.configurationList(engine)];
+            A.query(root, "[data-preview]").style.setProperty("--team", A.tint(elements.color.value));
             A.query(root, "[data-preview]").innerHTML = `<div class="person">${A.avatar(elements.avatar.value, 40, elements.color.value)}
                 <strong>${A.escape(name)}</strong></div>${A.detailList(rows)}
                 <p class="subtle">${tr(personality.preset === "perfect" ? "creator.perfectHint" : "creator.ratingHint")}</p>`;
@@ -148,7 +149,7 @@
             button.disabled = true;
             try {
                 const draft = { ...player, name: elements.name.value, description: elements.description.value,
-                    avatar: elements.avatar.value || null, category: elements.category.value, color: elements.color.value,
+                    avatar: elements.avatar.value || null, category: elements.category.value, color: elements.color.value, favorite: elements.favorite.checked,
                     engine: A.engineFromForm(form, player.engine), personality: readPersonality(), updatedAt: new Date().toISOString()
                 };
                 const saved = await A.savePlayer(draft, original);

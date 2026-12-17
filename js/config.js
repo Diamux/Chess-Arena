@@ -45,10 +45,10 @@
     }
     const tableLimit = (settings, hardware) => Math.min(hardware.tables, settings.tables || hardware.automatic);
     window.Arena = {
-        version: "2.12.1", schemaVersion: 2, engineBuild: "Stockfish 17.1 Lite WASM", startFen, arenas, defaults,
+        version: "2.13.0", schemaVersion: 2, engineBuild: "Stockfish 17.1 Lite WASM", startFen, arenas, defaults,
         speeds: [0.25, 0.5, 1, 2, 5, 10, 100],
         avatars: ["wN", "bN", "wK", "bK", "wQ", "bQ", "wR", "bR", "wB", "bB", "wP", "bP"],
-        profileColors: ["#597a32", "#436b8c", "#8d5433", "#793e56", "#635c92", "#505a5e"],
+        profileColors: ["#597a32", "#436b8c", "#8d5433", "#793e56", "#635c92", "#505a5e", "#236b64", "#9b6b18", "#993d35", "#485577", "#695343", "#48683f"],
         ratedArenas: Object.keys(arenas).filter(id => arenas[id].ranked),
         maxPlies: 600, maxImportBytes: 256 * 1024 * 1024,
         hardwareCapacity, hardware: hardwareCapacity(navigator.hardwareConcurrency, navigator.deviceMemory),

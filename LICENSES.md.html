@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LICENSES.md · SzachArena</title><link rel="stylesheet" href="css/layout.css">
+<link rel="stylesheet" href="css/components.css">
+<style>main{width:min(840px,96%);margin:18px auto;background:#fffef9;padding:clamp(12px,4vw,36px);border:1px solid #93a981;line-height:1.55;overflow-wrap:anywhere}pre{white-space:pre-wrap}h2{border-bottom:1px solid #cad6bc;color:#36532c;margin-top:1.5em}nav{margin-bottom:20px;border-bottom:1px solid #cad6bc;padding-bottom:10px}</style>
+</head><body><main><nav><a href="index.html#help/licenses">SzachArena</a> · <a href="LICENSES.md" download>Download LICENSES.md</a></nav>
+<h1>Chess Arena component notices</h1>
+<h2>Stockfish 17.1 Lite WASM</h2>
+<p>Stockfish by T. Romstad, M. Costalba, J. Kiiski and <a href="licenses/Stockfish-AUTHORS.txt">contributors</a>. Stockfish.js 17.1 © 2025 Chess.com, LLC. Lite NNUE network by Linmiao Xu (linrock). Distributed under <a href="licenses/Stockfish-GPL-3.0.txt.html">GNU GPL v3</a>.</p>
+<p>The portable wrapper embeds the single-threaded WASM module as Base64 and supplies instantiateWasm to Emscripten. The original source package includes build files, the network and the offline packaging script.</p>
+<p>- <a href="vendor/stockfish/stockfish-17.1-lite-source.tar.gz">Corresponding source</a></p>
+<p>- <a href="https://github.com/nmrugg/stockfish.js/tree/602fd7e1a571a2be71f242942db90483731f2a1f">Stockfish.js revision</a></p>
+<p>- <a href="https://tests.stockfishchess.org/api/nn/nn-9067e33176e8.nnue">NNUE network</a></p>
+<p>Optional rebuild with Emscripten 3.1.7 from the extracted source tree</p>
+<p>1. Verify the SHA-256 digest of src/nn-9067e33176e8.nnue against 9067e33176e8c5edb7aa8db6a3aedd012f84a1f39872e86357c6c2d0993f314d.</p>
+<p>2. Run <code>node build.js --lite --single-threaded --no-split --do-not-verify-nets</code>.</p>
+<p>3. Supply the resulting paths to <code>python3 pack-offline.py JS WASM stockfish-offline.js</code>. This step is for source maintainers only.</p>
+<h2>chess.js 1.4.0</h2>
+<p>Copyright (c) 2025 Jeff Hlywa and contributors. The CommonJS distribution is wrapped as a classic browser script without a source map reference. <a href="licenses/chess.js.txt.html">BSD 2-Clause</a> · <a href="https://github.com/jhlywa/chess.js/tree/v1.4.0">Source</a></p>
+<h2>Artwork and audio</h2>
+<p>Standard chess pieces by Colin M. L. Burnett (Cburnett), supplied as PNGs in Stockfish.js examples. The header composes these pieces in CSS and the sepia setting applies a browser filter. <a href="https://commons.wikimedia.org/wiki/Category:SVG_chess_pieces/Standard">Pieces</a> · <a href="https://creativecommons.org/licenses/by-sa/3.0/">CC BY-SA 3.0</a></p>
+<p>Interface icons, board decoration and WAV sounds were created for this project.</p></main></body></html>
