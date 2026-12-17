@@ -5,7 +5,7 @@ Arena.i18n.register("en", "en-US", {
     "target.off": "50% target off",
     "target.unknown": "50% target unknown",
     "target.na": "Outside queues",
-    "target.help": "After 5 queue games, high scorers tend to face stronger opponents and low scorers weaker ones. Uses up to 20 recent queue games per revision and arena. Draws count half. Enables Elo matching and disables random selection. Results are not guaranteed.",
+    "target.help": "After 5 queue games, the queue slightly favors stronger opponents for high scorers and weaker ones for low scorers. Results are not guaranteed. Uses up to 20 recent queue games per revision and arena. Draws count half. Enables Elo matching and disables random selection. The preference shifts by at most 30 Elo. The gap cannot exceed 100 Elo. With at least 3 bots, opposite rating bands never meet. Unmatched bots wait.",
     "report.title": "Compare and export",
     "report.note": "Score includes half a point per draw. Distance from 50% is the mean absolute deviation across profiles with at least 5 filtered games. Each player revision and arena counts separately. Elo gaps use pre-game ratings for games included in the rating history.",
     "report.help": "Exports include completed games matching the filters. Open Excel and CSV files in Google Sheets too. Print the HTML report or copy it into Google Docs.",

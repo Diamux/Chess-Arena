@@ -41,6 +41,18 @@
         const games = A.liveMatches().filter(match => A.queueIdFor(match.record)).length;
         return A.t("queue.summary", { count: A.num(enabled), games: A.num(games) });
     };
+    // Use the entire queue, including busy players. Never split equal ratings by player ID.
+    function bands(sorted) {
+        const n = sorted.length, size = Math.max(1, Math.floor(n / 4));
+        const low = sorted[size-1]?.rating, high = sorted[n-size]?.rating;
+        if (n < 3) return () => 0;
+        if (low === high) {
+            const min = sorted[0].rating, max = sorted[n-1].rating;
+            return elo => min === max ? 0 : elo === min ? -1 : elo === max ? 1 : 0;
+        }
+        return elo => elo <= low ? -1 : elo >= high ? 1 : 0;
+    }
+    const ceiling = options => options.target50 ? Math.min(options.maximum, 100) : options.maximum;
     A.verifyAutoplayPlan = plan => {
         const config = A.queueById(plan.queueId);
         if (!config?.enabled) A.fail("autoplay.configError");
@@ -50,7 +62,12 @@
         if (config.matchmaking?.byElo) {
             const pool = A.store.ratings.pools[plan.arenaId];
             const elo = side => pool.get(A.ratingKey(side))?.current ?? 1500;
-            if (Math.abs(elo(plan.white)-elo(plan.black)) > config.matchmaking.maximum) A.fail("autoplay.configError");
+            const w = elo(plan.white), b = elo(plan.black);
+            if (Math.abs(w-b) > ceiling(config.matchmaking)) A.fail("autoplay.configError");
+            if (config.matchmaking.target50) {
+                const band = ratingIndex(A.autoplayPlayers(config), pool).band;
+                if (band(w) * band(b) === -1) A.fail("autoplay.configError");
+            }
         }
         if (!allowed.has(plan.white.playerId) || !allowed.has(plan.black.playerId) ||
             !mode || plan.rated !== config.rated || plan.initialFen !== A.startFen) A.fail("autoplay.configError");
@@ -153,20 +170,24 @@
 
     // Four neutral results temper short streaks. Positive form seeks stronger opponents.
     A.formOffset = scores => !scores || scores.length < 5 ? 0 :
-        160 * scores.reduce((sum, score) => sum + score - 0.5, 0) / (scores.length + 4);
+        80 * scores.reduce((sum, score) => sum + score - 0.5, 0) / (scores.length + 4);
     const indexes = new WeakMap(), waiting = new Map();
     A.queueWindows = new Map();
     A.clearQueueWindows = () => { waiting.clear(); A.queueWindows.clear(); };
-    A.queuePairs = (players, busy, history, ratings, restMs, now, options = A.matchDefaults, key = "", limit = 1) => {
+    function ratingIndex(players, ratings) {
         let index = indexes.get(ratings);
         if (!index || index.players !== players || index.version !== ratings.version) {
             const sorted = players.map(player => {
                 const entry = ratings.get(profileKey(player));
                 return { player, rating: entry?.current ?? 1500, rookie: !entry || entry.ratedGames < 10 };
             }).sort((a,b) => a.rating - b.rating);
-            index = { sorted, players, version: ratings.version };
+            index = { sorted, players, band: bands(sorted), version: ratings.version };
             indexes.set(ratings, index);
         }
+        return index;
+    }
+    A.queuePairs = (players, busy, history, ratings, restMs, now, options = A.matchDefaults, key = "", limit = 1) => {
+        const index = ratingIndex(players, ratings), maximum = ceiling(options);
         const { activity, form, meetings } = history;
         const starts = waiting.get(key) || new Map();
         if (key) waiting.set(key, starts);
@@ -181,12 +202,12 @@
             }
             const start = Math.max(starts.get(id) ?? now, at + restMs);
             starts.set(id, start);
-            let range = options.byElo ? options.initial : Infinity;
+            let range = options.byElo ? Math.min(options.initial, maximum) : Infinity;
             if (options.byElo && options.expand) {
                 for (const time of [10000,30000,60000,120000]) {
-                    if (range >= options.maximum) break;
+                    if (range >= maximum) break;
                     if (now < start + time) { wake = Math.min(wake, start + time); break; }
-                    range = time === 120000 ? options.maximum : Math.min(options.maximum, range + 50);
+                    range = time === 120000 ? maximum : Math.min(maximum, range + 50);
                 }
             }
             widest = Math.max(widest, range);
@@ -203,9 +224,10 @@
                     const row = rows[i], gap = Math.abs(row.rating-first.rating);
                     if (gap > first.range) break;
                     if (used.has(row)) continue;
+                    if (options.target50 && index.band(first.rating) * index.band(row.rating) === -1) continue;
                     const repeated = first.form.lastOpponent === row.player.id || row.form.lastOpponent === first.player.id;
                     const played = meetings.get(pairingKey(first.player.id,row.player.id)) || 0;
-                    const desired = A.clamp(first.offset - row.offset, -100, 100);
+                    const desired = A.clamp(first.offset - row.offset, -30, 30);
                     const distance = options.target50 ? Math.abs(row.rating - first.rating - desired) :
                         (options.byElo ? gap : 0);
                     const cost = options.random ? Math.random() :

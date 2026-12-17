@@ -1,0 +1,6 @@
+# Keep bundled distributions byte-identical to their recorded checksums.
+vendor/** -text linguist-vendored
+licenses/** -text linguist-vendored
+*.png binary
+*.wav binary
+*.gz binary

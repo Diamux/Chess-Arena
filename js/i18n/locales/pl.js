@@ -5,7 +5,7 @@ Arena.i18n.register("pl", "pl-PL", {
     "target.off": "Cel 50% wyłączony",
     "target.unknown": "Cel 50% · brak danych",
     "target.na": "Poza kolejką",
-    "target.help": "Po 5 partiach w kolejce bot z wysokim wynikiem częściej trafia na mocniejszego rywala, a bot z niskim na słabszego. Liczy się do 20 ostatnich partii tej wersji bota na arenie. Remis daje pół punktu. Tryb wymaga doboru według Elo i wyłącza losowanie. Nie gwarantuje wyniku.",
+    "target.help": "Po 5 partiach kolejka lekko preferuje mocniejszego rywala dla bota z wysokim wynikiem i słabszego dla bota z niskim. Nie gwarantuje wyniku. Liczy się do 20 ostatnich partii tej wersji bota na arenie. Remis daje pół punktu. Tryb wymaga doboru według Elo i wyłącza losowanie. Korekta do 30 Elo, maksymalna różnica 100 Elo. Przy co najmniej 3 botach skrajne grupy rankingu kolejki nie grają ze sobą. Brak rywala oznacza oczekiwanie.",
     "report.title": "Porównanie i eksport",
     "report.note": "Wynik punktowy to wygrane i połowa remisów podzielone przez liczbę partii. Odchylenie od 50% to średnia bezwzględna różnica dla profili z co najmniej 5 partiami po filtrowaniu. Każda wersja gracza na danej arenie liczy się osobno. Różnicę Elo liczymy przed partią, tylko dla gier ze zmianą rankingu.",
     "report.help": "Eksport obejmuje zakończone partie zgodne z filtrami. Pliki Excel i CSV otworzysz też w Arkuszach Google. Raport HTML możesz wydrukować lub skopiować do Dokumentów Google.",

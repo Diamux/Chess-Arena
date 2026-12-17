@@ -1,4 +1,4 @@
-# Chess Arena · SzachArena 2.12.0
+# Chess Arena · SzachArena 2.12.1
 
 A local chess club for autonomous Stockfish matches, tournaments and casual practice. The interface supports Polish and English.
 
@@ -31,7 +31,11 @@ Use MultiPV of at least two to give a personality several candidate moves. Stock
 
 Enable **50% score target** in a queue's pairing settings. It is off by default. It requires Elo matching and switches off random selection. The scheduler adjusts opponent preferences automatically as games finish. It leaves the engine, openings, clocks, results and rating formula unchanged. Tournament and manual pairings are unaffected.
 
-Each bot revision uses up to 20 recent completed local queue games on the same arena, including games from other queues. At least five games are needed for that bot to contribute a preference. A win scores 1, a draw 0.5 and a loss 0. The offset in Elo points is 160 times the sum of scores above or below 0.5, divided by the number of games plus four. For each candidate, subtract their offset from the waiting player's and clamp the desired gap to ±100 Elo. The queue still respects the active rating window, recent opponents and provisional ratings. A limited field can leave no alternative. There is no guaranteed win rate.
+With the target enabled, the active window has an absolute ceiling of 100 Elo, even if the configured maximum is higher. Lower user limits still apply. In queues of three or more players, the upper and lower quarters of the eligible roster cannot meet. Each band contains at least one player and includes ties at its boundary. If the boundaries coincide, only the distinct highest and lowest ratings are separated. Busy players count towards these boundaries. When no eligible opponent is available the bot waits. Two-player queues still enforce the Elo ceiling.
+
+Each bot revision uses up to 20 recent completed local queue games on the same arena, including games from other queues. At least five games are needed for that bot to contribute a preference. A win scores 1, a draw 0.5 and a loss 0. The offset in Elo points is 80 times the sum of scores above or below 0.5, divided by the number of games plus four. For each candidate, subtract their offset from the waiting player's and clamp the desired gap to ±30 Elo. The queue still respects the active rating window, recent opponents and provisional ratings. A limited field can leave no alternative. There is no guaranteed win rate.
+
+In the [Stockfish comparison](tests/matchmaking/README.md), the switch changed pairings but did not consistently bring scores closer to 50%. Leave it off for standard competitive play.
 
 The queue card shows its current setting. History, live games, replays and exports use the setting at game start. Older queue records are marked unknown. Manual games and tournaments are grouped outside queues.
 
@@ -62,3 +66,7 @@ The application uses localStorage with a single save per installation. Large sav
 ## Verification
 
 Open tests/index.html to run the regression suite. It exercises clocks, rules, queues, ratings, tournament formats, review and the bundled engine. Check the home page and practice mode manually after browser updates. The bundled dependencies are listed in [LICENSES.md](LICENSES.md). Run `sha256sum -c SHA256SUMS` from the extracted directory to check vendor file integrity. No package manager, CDN or remote analytics is used.
+
+## License
+
+The original Chess Arena code is licensed under the [GNU General Public License, version 3 only](LICENSE) (GPL-3.0-only). The application is provided without warranty. Bundled Stockfish, chess.js and the chess piece images retain their own licenses. See [component notices and corresponding source](LICENSES.md) for attribution and redistribution details.

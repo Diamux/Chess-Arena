@@ -679,6 +679,27 @@
             }
         } finally { A.i18n.setLanguage(old); }
     });
+    test("Target rejects opposite rating bands even with only two available players", () => {
+        for (const values of [[1500,1510,1520], [1499,1500,1500,1500,1500,1500,1500,1501],
+            Array.from({length:1024}, (_,i) => 1500 + i/100)]) {
+            const players = values.map((v,i)=>({id:"p"+i,revision:1}));
+            const busy = new Set(players.slice(1,-1).map(p=>p.id));
+            const ratings = new Map(players.map((p,i)=>[p.id+"/1",{current:values[i]}]));
+            const pair = target50 => A.queuePairs(players,busy,A.autoplayHistory([],"rapid"),ratings,0,500,
+                {...A.matchDefaults,target50}).pair;
+            check(pair(false) && !pair(true));
+        }
+    });
+    test("Target ceiling survives long waits and loose settings, tied players remain eligible", () => {
+        const players = ["a","b"].map(id=>({id,revision:1}));
+        for (const gap of [0,100,101]) {
+            const ratings = new Map([["a/1",{current:1500}],["b/1",{current:1500+gap}]]);
+            const pair = now => A.queuePairs(players,new Set(),A.autoplayHistory([],"rapid"),ratings,0,now,
+                {...A.matchDefaults,target50:true,maximum:3000},"hard"+gap).pair;
+            check(Boolean(pair(1)) === (gap===0));
+            check(Boolean(pair(150001)) === (gap<=100));
+        }
+    });
     test("Windows expand on schedule without ever crossing the cap", () => {
         const players = ["a","b"].map(id=>({id,revision:1}));
         const history = A.autoplayHistory([],"rapid");
