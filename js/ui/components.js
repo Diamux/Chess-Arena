@@ -16,6 +16,14 @@
         clock: '<circle cx="8" cy="8" r="6"/><path d="M8 4v4l3 1"/>',
         infinity: '<path d="M8 8c-2-2.8-2.8-3.4-4-3.4A3.1 3.1 0 0 0 4 11c1.2 0 2-.7 4-3s2.8-3.4 4-3.4a3.1 3.1 0 0 1 0 6.4c-1.2 0-2-.7-4-3Z"/>',
         tools: '<path d="M3 2a4 4 0 0 0 5 5l5 6-2 2-6-6a4 4 0 0 1-4-5l3 2 2-2Z"/>',
+        pause: '<path d="M4 3h2v10H4zM10 3h2v10h-2z" fill="currentColor"/>',
+        stop: '<path d="M3 3h10v10H3z" fill="currentColor"/>',
+        first: '<path d="M3 2v12M13 3 6 8l7 5z"/>',
+        latest: '<path d="M13 2v12M3 3l7 5-7 5z"/>',
+        back: '<path d="M11 3 5 8l6 5"/>',
+        forward: '<path d="M5 3l6 5-6 5"/>',
+        restart: '<path d="M2 3v5h5M2 8a6 6 0 1 1 2 4"/>',
+        trash: '<path d="M2 4h12M6 4V2h4v2M4 4l1 10h6l1-10M8 7v4"/>',
         play: '<path d="M5 2v12l9-6Z" fill="currentColor"/>',
         add: '<path d="M2 8h12M8 2v12"/>',
         chevron: '<path d="m6 4 4 4-4 4"/>',
@@ -44,7 +52,14 @@
         ? A.keyOption(speed, "battle.maximum", selected) : A.option(speed, A.num(speed, 2) + "×", selected)).join("");
     A.avatar = (value, size = 28, color = "") => value ? `<img class="avatar" src="assets/pieces/${A.escape(value)}.png" width="${size}" height="${size}" alt=""${color ? ' style="border-color:' + A.escape(color) + '"' : ""}>` :
         `<span class="avatar avatar-empty" style="width:${size}px;height:${size}px">${A.icon("people")}</span>`;
-    A.btn = (key, action, tone = "", icon) => `<button type="button" class="btn ${tone}" data-action="${action}">${icon ? A.icon(icon) : ""}${A.label(key)}</button>`;
+    const buttonIcon = action => {
+        if (action.startsWith("delete-")) return "trash";
+        if (action.startsWith("stop-")) return "stop";
+        if (action.includes("pause")) return "pause";
+        return ({ step: "latest", flip: "swap", save: "status", previous: "back", next: "forward" })[action] ||
+            (["first", "back", "forward", "latest", "restart", "stop"].includes(action) ? action : "");
+    };
+    A.btn = (key, action, tone = "", icon = buttonIcon(action)) => `<button type="button" class="btn ${tone}" data-action="${action}">${icon ? A.icon(icon) : ""}${A.label(key)}</button>`;
     A.linkBtn = (key, href, tone = "", icon) => `<a class="btn ${tone}" href="${A.escape(href)}">${icon ? A.icon(icon) : ""}${A.label(key)}</a>`;
     A.panel = (title, body, options = {}) => `<section class="panel ${options.className || ""}"${options.id ? ' id="' + options.id + '"' : ""}>
         <header class="panel-head"><h2>${options.icon ? A.icon(options.icon) : ""}${options.titleHtml || A.label(title)}</h2>${options.extra || ""}</header>

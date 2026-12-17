@@ -64,6 +64,8 @@
         const board = game.board().flat();
         const active = side(board, color), passive = side(board, A.opponent(color));
         return {
+            phase: board.reduce((n, p) => n + ({ q: 4, r: 2, b: 1, n: 1 }[p?.type] || 0), 0),
+            kingCenter: -Math.abs(active.kingSquare % 8 - 3.5) - Math.abs(Math.floor(active.kingSquare / 8) - 3.5),
             material: active.material - passive.material, defense: -pressure(passive, active),
             attack: pressure(active, passive), center: center.reduce((n, i) => n + active.attacked[i] - 0.5 * passive.attacked[i], 0),
             activity: active.activity + active.mobility * 0.35,

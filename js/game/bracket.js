@@ -10,7 +10,7 @@
     function adjacent(slots) {
         return Array.from({ length: slots.length / 2 }, (_, index) => slots.slice(2 * index, 2 * index + 2));
     }
-    function template(sides, double, thirdPlace) {
+    function template(sides, double, thirdPlace, near) {
         const nodes = [], winners = [];
         const add = (group, stage, slots, number) => {
             const node = { index: nodes.length, group, stage, slots, number };
@@ -18,7 +18,12 @@
             return node;
         };
         const width = 2 ** Math.ceil(Math.log2(sides.length));
-        let slots = seedOrder(width).map(seed => ({ seed, side: sides[seed - 1] || null }));
+        const order = seedOrder(width);
+        if (near) {
+            let next = 1;
+            for (let i=0;i<width;i++) if (order[i] <= sides.length) order[i] = next++;
+        }
+        let slots = order.map(seed => ({ seed, side: sides[seed - 1] || null }));
         while (slots.length > 1) {
             const stage = winners.length + 1;
             const wave = adjacent(slots).map((pair, i) => add("winners", stage, pair, i + 1));
@@ -45,8 +50,8 @@
         const reset = add("final", 2, finalSlots, 1);
         return { nodes, crown: final, reset, winnerRounds };
     }
-    A.resolveBracket = (sides, double, offset, take, series, thirdPlace) => {
-        const structure = template(sides, double, thirdPlace), states = [], waiting = [];
+    A.resolveBracket = (sides, double, offset, take, series, thirdPlace, near) => {
+        const structure = template(sides, double, thirdPlace, near), states = [], waiting = [];
         // Fixture IDs reserve the full series and one tiebreak for every node.
         const span = series ? 8 : 2;
         const seeds = new Map(sides.map((side, index) => [side.playerId, index + 1]));

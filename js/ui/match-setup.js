@@ -21,6 +21,7 @@
             <div data-search="movetime">${input("moveTimeMs", "engine.moveTime", ...A.searchRanges.movetime)}</div>
             <div data-search="nodes">${input("nodeLimit", "engine.nodes", ...A.searchRanges.nodes)}</div>
             ${input("hashMB", "engine.hash", ...getEngineRange("Hash", [1, 128]))}
+            <p class="note warn" data-single-line hidden>${A.label("club.oneLine")}</p>
             ${input("multiPV", "engine.multiPV", ...getEngineRange("MultiPV", [1, 12]))}
             ${options.small ? "" : '<label class="toggle"><input type="checkbox" disabled>' + A.label("engine.ponder") + '</label>'}
         </div>`;
@@ -34,6 +35,7 @@
                         box.hidden = box.dataset[attribute] !== selected;
                     }
                 };
+                A.query(group, "[data-single-line]").hidden = Number(form.elements[prefix + "multiPV"].value) !== 1;
                 updateMode("strength", getSelected(form, prefix + "strengthMode"));
                 updateMode("search", getSelected(form, prefix + "searchMode"));
             }

@@ -50,7 +50,7 @@
         return A.t("tournament.roundLabel", { round: A.num(stage) });
     }
 
-    function markup(bracket, live) {
+    function markup(bracket, live, lazy) {
         return groups.map(group => {
             const nodes = bracket.nodes.filter(node => node.group === group && !node.skipped && (!node.done || node.winner));
             if (!nodes.length) return "";
@@ -59,7 +59,7 @@
                 aria-label="${A.txt("tournament.bracket." + group)}">${stages.map(stage => {
                     const round = nodes.filter(node => node.stage === stage);
                     return `<section class="bracket-stage" data-bracket-stage="${stage}"><h3>${A.escape(stageHeading(group, round, stages))}</h3>
-                        <div class="bracket-round-matches">${round.map(node => card(node, live)).join("")}</div></section>`;
+                        <div class="bracket-round-matches">${lazy ? "" : round.map(node => card(node, live)).join("")}</div></section>`;
                 }).join("")}</div>`;
         }).join("");
     }
@@ -75,10 +75,10 @@
         </div>
         <div class="bracket-scroll-controls" data-bracket-scroll-controls hidden>
             <button type="button" class="btn small bracket-arrow" data-bracket-step="-1" data-aria="tournament.bracket.left"
-                data-title="tournament.bracket.left">‹</button>
+                data-title="tournament.bracket.left">${A.icon("back")}</button>
             <input type="range" min="0" max="100" value="0" data-bracket-position data-aria="tournament.bracket.scroll">
             <button type="button" class="btn small bracket-arrow" data-bracket-step="1" data-aria="tournament.bracket.right"
-                data-title="tournament.bracket.right">›</button>
+                data-title="tournament.bracket.right">${A.icon("forward")}</button>
         </div>
     </div><div data-event-bracket></div>`;
 
@@ -90,7 +90,7 @@
         const buttons = A.list(groupPicker, "[data-bracket-group]"), range = el("[data-bracket-position]");
         const steps = A.list(scrollControls, "[data-bracket-step]");
         const positions = new Map(), rounds = new Map();
-        let group = "winners", lastMarkup;
+        let group = "winners", lastMarkup, lazy, current, games;
         const activeLane = () => A.query(canvas, "[data-bracket-lane]:not([hidden])");
         const scrollMax = lane => lane.scrollWidth - lane.clientWidth;
         function sync() {
@@ -113,17 +113,26 @@
             const stages = lane ? A.list(lane, "[data-bracket-stage]") : [];
             let round = rounds.get(group) || "";
             if (!stages.some(stage => stage.dataset.bracketStage === round)) round = "";
+            if (lazy && !round) {
+                round = stages[0]?.dataset.bracketStage;
+                rounds.set(group,round);
+            }
             roundPicker.hidden = stages.length < 2;
             if (lane) {
                 if (!roundPicker.hidden) {
                     roundList.setAttribute("aria-controls", lane.id);
-                    const choices = A.option("", A.t("tournament.bracket.allRounds"), round) + stages.map(stage =>
+                    const choices = (lazy ? "" : A.option("", A.t("tournament.bracket.allRounds"), round)) + stages.map(stage =>
                         A.option(stage.dataset.bracketStage, A.query(stage, "h3").textContent, round)).join("");
                     if (roundList.innerHTML !== choices) roundList.innerHTML = choices;
                     roundList.value = round;
                 }
                 lane.toggleAttribute("data-single-round", Boolean(round));
                 for (const stage of stages) stage.hidden = Boolean(round && stage.dataset.bracketStage !== round);
+                if (lazy) for (const stage of stages) {
+                    const list = A.query(stage, ".bracket-round-matches");
+                    list.innerHTML = stage.hidden ? "" : current.nodes.filter(n => n.group === group &&
+                        n.stage === Number(round) && !n.skipped && (!n.done || n.winner)).map(n=>card(n,games)).join("");
+                }
                 lane.scrollLeft = round ? 0 : (positions.get(group) ?? 0);
             }
             sync();
@@ -155,12 +164,18 @@
         canvas.addEventListener("click", event => {
             const button = event.target.closest("[data-bracket-source]");
             if (!button) return;
+            if (lazy) {
+                const source = current.nodes.find(n=>n.index === Number(button.dataset.bracketSource));
+                if (!source) return;
+                rounds.set(source.group,String(source.stage));
+                select(source.group);
+            }
             const card = A.query(canvas, `[data-bracket-node="${button.dataset.bracketSource}"]`);
             if (!card) return;
             const lane = card.closest("[data-bracket-lane]");
             const selected = rounds.get(lane.dataset.bracketLane);
             if (selected) rounds.set(lane.dataset.bracketLane, card.closest("[data-bracket-stage]").dataset.bracketStage);
-            select(lane.dataset.bracketLane);
+            if (!lazy) select(lane.dataset.bracketLane);
             card.focus({ preventScroll: true });
             card.scrollIntoView({ block: "center", inline: "nearest" });
         });
@@ -180,8 +195,11 @@
         observer.observe(canvas);
         return {
             show(bracket, live) {
-                const next = bracket ? markup(bracket, live) : A.empty("tournament.playoffPending");
-                if (next === lastMarkup) return;
+                current = bracket;
+                games = live;
+                lazy = bracket?.nodes.length > 128;
+                const next = bracket ? markup(bracket, live, lazy) : A.empty("tournament.playoffPending");
+                if (!lazy && next === lastMarkup) return;
                 lastMarkup = next;
                 const focused = document.activeElement;
                 const restoreFocus = activeLane()?.contains(focused);

@@ -31,7 +31,7 @@
       "items": {
         "$ref": "match.schema.json"
       },
-      "maxItems": 4000
+      "maxItems": 50000
     },
     "categories": {
       "type": "array",
@@ -173,7 +173,7 @@
           "roster": {
             "type": "array",
             "minItems": 2,
-            "maxItems": 32,
+            "maxItems": 1024,
             "items": {
               "$ref": "match.schema.json#/properties/white",
               "properties": {
@@ -196,7 +196,7 @@
           "rounds": {
             "type": "integer",
             "minimum": 1,
-            "maximum": 9
+            "maximum": 15
           },
           "series": {
             "type": "object",
@@ -213,7 +213,7 @@
             "required": ["pool", "split"],
             "properties": {
               "pool": {"type": "integer", "minimum": 1, "maximum": 1000000000},
-              "split": {"enum": ["balanced", "performance", "equal", "all", "winner", "podium"]}
+              "split": {"enum": ["professional", "major", "custom", "balanced", "performance", "equal", "all", "winner", "podium"]}
             }
           },
           "legs": {

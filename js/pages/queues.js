@@ -43,7 +43,7 @@
                 <h2><a href="${queueLink(queue.id)}">${A.escape(A.queueName(queue))}</a></h2>
                 <div>${A.escape(controlText(queue))} · ${tr(queue.rated ? "mode.rated" : "mode.friendly")}</div>
                 <p class="subtle" data-queue-status></p><strong data-queue-tables></strong>
-                <div class="actions">${A.btn(toggleLabel(queue), "toggle-queue", queue.enabled ? "" : "primary", queue.enabled ? null : "play")}
+                <div class="actions">${A.btn(toggleLabel(queue), "toggle-queue", queue.enabled ? "" : "primary", queue.enabled ? "pause" : "play")}
                     ${stopButton()}
                     ${A.linkBtn("queue.details", queueLink(queue.id), "", "cog")}</div>
             </article>`).join("");
@@ -81,6 +81,7 @@
         A.pendingQueuePlayers = null;
         const config = original || { ...A.defaults.queue, id: A.id(), playerIds: picked || null,
             parallel: A.autoTableLimit(), rotation: A.leagueArenas };
+        const options = config.matchmaking || A.matchDefaults;
         const selected = new Set(config.playerIds || []);
         const rotation = new Set(config.rotation.length ? config.rotation : A.leagueArenas);
         const title = original ? A.escape(A.queueName(original)) : tr("queue.new");
@@ -112,6 +113,12 @@
                             ${A.keyOption("selected", "autoplay.selected", config.playerIds ? "selected" : "all")}</select>`)}
                         ${A.toggle("rated", "tournament.rated", config.rated)}
                     </div>
+                    <fieldset class="fieldset stack"><legend>${tr("club.pairs")}</legend>
+                        <div class="form-grid two">${Object.entries(options).map(([key, val]) =>
+                            typeof val === "boolean" ? A.toggle("mm"+key,"club."+key,val) :
+                            A.numberField("mm"+key,"club."+key,val,0,3000)).join("")}</div>
+                        <p class="subtle">${tr("club.steps")}</p>
+                    </fieldset>
                     <div class="stack" data-roster-box>
                         ${A.field("common.search", '<input name="find" type="search" data-placeholder="player.find">')}
                         <div class="roster-picks" data-roster></div><small data-remaining></small>
@@ -145,6 +152,7 @@
             updateForm();
         }
         function updateForm() {
+            fields.mmmaximum.setCustomValidity(+fields.mminitial.value > +fields.mmmaximum.value ? A.t("club.rangeError") : "");
             const filter = fields.roster.value === "selected";
             const mix = fields.rotationMode.value === "mix";
             el("[data-arena-mix]").hidden = !mix;
@@ -228,6 +236,8 @@
                 if (fields.rotationMode.value === "mix" && !selectedArenas.length) A.fail("queue.mixRequired");
                 const queue = await A.store.saveQueue({ id: config.id, name: fields.name.value, arenaId: fields.arena.value,
                     tempo: fields.tempo.value, rated: fields.rated.checked, rest: Number(fields.rest.value), parallel: Number(fields.parallel.value),
+                    matchmaking: Object.fromEntries(Object.entries(options).map(([key, val]) => [key,
+                        typeof val === "boolean" ? fields["mm"+key].checked : Number(fields["mm"+key].value)])),
                     playerIds: fields.roster.value === "all" ? null : [...selected], rotation: selectedArenas },
                 event.submitter?.value === "start", Boolean(original));
                 if (!root.isConnected) return;

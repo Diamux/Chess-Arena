@@ -54,6 +54,7 @@
         if (!tryLease() || A.engineStatus !== "ready") return;
         pumping = true;
         let nextPlayAt = Infinity;
+        const batches = new Map();
         try {
             for (;;) {
                 const running = runningEvents();
@@ -94,11 +95,26 @@
                         if (scheduled.filter(match => A.queueIdFor(match.record) === config.id).length >= config.parallel) continue;
                         const retryAt = A.autoplayRetryAt(config.id);
                         if (retryAt > now) { nextPlayAt = Math.min(nextPlayAt, retryAt); continue; }
-                        const mode = A.nextQueueMode(config, records);
-                        const { pair, waitUntil } = A.autoplayPair(A.autoplayPlayers(config), busy,
-                            A.openPlayHistory(mode.arenaId), A.store.ratings.pools[mode.arenaId], config.rest * 1000, now,
-                            config.rated && config.rotation.length > 0);
-                        if (waitUntil !== null) nextPlayAt = Math.min(nextPlayAt, waitUntil);
+                        const players = A.autoplayPlayers(config);
+                        const modes = config.rotation.length ? [...config.rotation] : [config.arenaId];
+                        let mode, pair;
+                        while (modes.length) {
+                            mode = A.nextQueueMode(config.rotation.length ? { ...config, rotation: modes } : config, records);
+                            const key = config.id + "/" + mode.arenaId;
+                            const cached = batches.get(key);
+                            if (cached?.state === A.store.data) {
+                                pair = cached.pairs.find(rows=>rows.every(player=>!busy.has(player.id)));
+                                if (pair) break;
+                            }
+                            const slots = Math.min(config.parallel, A.matchSlots(), A.autoTableLimit()-scheduled.length);
+                            const result = A.queuePairs(players, busy, A.openPlayHistory(mode.arenaId),
+                                A.store.ratings.pools[mode.arenaId], config.rest * 1000, now, config.matchmaking, key, slots);
+                            batches.set(key, { state:A.store.data, pairs:result.pairs });
+                            if (result.waitUntil !== null) nextPlayAt = Math.min(nextPlayAt, result.waitUntil);
+                            pair = result.pair;
+                            if (pair) break;
+                            modes.splice(modes.indexOf(mode.arenaId), 1);
+                        }
                         if (!pair) continue;
                         plan = { ...mode, rated: config.rated,
                             white: A.snapshot(pair[0]), black: A.snapshot(pair[1]), source: "autoplay", queueId: config.id };
@@ -129,6 +145,7 @@
 
     A.store.changed.on(reason => {
         if (["queues", "automation-stop", "reset", "import", "external", "history"].includes(reason)) {
+            A.clearQueueWindows();
             for (const id of retries.keys()) if (!A.queueById(id)?.enabled) retries.delete(id);
         }
         if (["tournament", "tournament-delete", "queues", "automation-stop", "settings", "import", "external", "players",

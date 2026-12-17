@@ -102,7 +102,7 @@
             const playoffs = event.format === "swiss-playoff";
             const bracket = A.hasBracket(event.format) && (!swiss || swiss.complete) ? A.resolveBracket(
                 playoffs ? swiss.standings.slice(0, 4).map(row => row.side) : event.roster,
-                event.format !== "single-elimination", swiss?.nextIndex || 0, reader.take, event.series, event.thirdPlace) : null;
+                event.format !== "single-elimination", swiss?.nextIndex || 0, reader.take, event.series, event.thirdPlace, event.seeding === "near") : null;
             const complete = bracket ? bracket.complete : Boolean(!playoffs && swiss?.complete);
             format = {
                 swiss, bracket, complete, waiting: bracket?.waiting || swiss?.waiting || [],
@@ -194,17 +194,56 @@
             if (!A.same(A.effectiveEngine(side.engine), side.engine)) A.fail("error.updateEngine");
         }
     };
-    A.createTournament = async ({ name, arenaId, control, ids, format, legs, rounds, series, prize, parallel, rated }) => {
+    A.shuffleRoster = rows => {
+        for (let i=rows.length-1;i>0;i--) {
+            const j = Math.floor(Math.random()*(i+1));
+            [rows[i],rows[j]] = [rows[j],rows[i]];
+        }
+        return rows;
+    };
+    A.screenRoster = (players, rules, pools, arena) => {
+        const pool = pools[rules?.arena || arena];
+        const rows = players.filter(p => !p.archived).map(player => ({
+            player, rating: pool?.get(player.id + "/" + player.revision)
+        })).sort((a,b) => (b.rating?.current ?? -Infinity) - (a.rating?.current ?? -Infinity) ||
+            a.player.name.localeCompare(b.player.name) || a.player.id.localeCompare(b.player.id));
+        return rows.map(({player,rating:r},i) => {
+            const games = r?.ratedGames || 0, e = player.engine;
+            const rank = r ? i+1 : 0;
+            let reason = "";
+            if (rules) {
+                if (!r && (rules.min || rules.max || rules.top || rules.wins)) reason = "unrated";
+                else if (rules.min && r.current < rules.min || rules.max && r.current > rules.max) reason = "elo";
+                else if (games < Math.max(rules.games, rules.established ? 10 : 0)) reason = "games";
+                else if (rules.top && rank > rules.top) reason = "top";
+                else if (rules.wins && (!games || 100*r.wins < games*rules.wins)) reason = "wins";
+                else if (rules.skill && (e.strengthMode === "elo" || e.strengthMode === "skill" && e.skillLevel < rules.skill)) reason = "skill";
+            }
+            return { player, reason, snapshot: { playerId: player.id, rank, games, elo: r ? Math.round(r.current) : null } };
+        });
+    };
+    A.createTournament = async ({ entry, seeding = "classic", name, arenaId, control, ids, format, legs, rounds, series, prize, parallel, rated }) => {
         const players = ids.map(A.playerById);
         if (players.some(player => !player || player.archived)) A.fail("tournament.playersError");
         if (players.some(player => !A.same(A.effectiveEngine(player.engine), player.engine))) A.fail("error.updateEngine");
+        entry = A.checkedEntry(entry);
+        const selected = new Set(ids);
+        const qualified = A.screenRoster(A.players(),entry,A.store.ratings.pools,arenaId)
+            .filter(row => !row.reason && selected.has(row.player.id)).map(row => row.snapshot);
+        if (qualified.length !== ids.length) A.fail("club.ineligible");
         const roster = players.map(player => A.snapshot(player));
         if (A.hasBracket(format) || A.hasSwissRounds(format)) {
-            const pool = A.store.ratings.pools[arenaId];
+            const pool = A.store.ratings.pools[seeding === "qualified" && entry ? entry.arena : arenaId];
             const score = side => pool?.get(A.ratingKey(side))?.current ?? 1500;
             roster.sort((a, b) => score(b) - score(a) || a.name.localeCompare(b.name) || a.playerId.localeCompare(b.playerId));
         }
+        if (seeding === "qualified" && entry) {
+            const places = new Map(qualified.map((row,i)=>[row.playerId,i]));
+            roster.sort((a,b)=>places.get(a.playerId)-places.get(b.playerId));
+        }
+        if (seeding === "random") A.shuffleRoster(roster);
         const event = A.checkedTournament({
+            entry, qualified, seeding,
             id: A.id(), createdAt: new Date().toISOString(), name, arenaId, control, format, legs, rounds, series, prize, parallel, rated,
             roster, phase: "running", pauseReason: null, thirdPlace: format === "single-elimination" && ids.length >= 4
         });

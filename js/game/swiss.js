@@ -30,6 +30,27 @@
         return search(rows);
     }
     function pairing(rows) {
+        // Bound memory for large fields. Keep the legacy search for previously saved draws.
+        if (rows.length > 32) {
+            const rest = rows.slice(), pairs = [];
+            let bye = null;
+            if (rest.length % 2) {
+                const least = Math.min(...rest.map(row => row.byes));
+                bye = rest.splice(rest.findLastIndex(row => row.byes === least),1)[0];
+            }
+            while (rest.length) {
+                const lead = rest.shift();
+                let pick = 0, best = Infinity;
+                for (let i=0;i<rest.length;i++) {
+                    const row = rest[i], repeats = lead.meetings.get(row.side.playerId) || 0;
+                    const score = repeats*100000 + Math.abs(lead.points-row.points)*1000 + colors(lead,row).cost;
+                    if (score < best) { best = score; pick = i; }
+                    if (!best || !repeats && Math.abs(lead.points-row.points)*1000 > best) break;
+                }
+                pairs.push(colors(lead,rest.splice(pick,1)[0]));
+            }
+            return { bye, pairs };
+        }
         if (rows.length % 2 === 0) return { bye: null, pairs: pairRound(rows, false) || pairRound(rows, true) };
         const ordered = [...rows].reverse().sort((a, b) => a.byes - b.byes);
         for (const bye of ordered.filter(row => row.byes === ordered[0].byes)) {

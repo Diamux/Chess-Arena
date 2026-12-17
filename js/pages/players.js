@@ -103,6 +103,19 @@
             const revGames = games.filter(match => match[A.playerColor(match, player.id) === "w" ? "white" : "black"].revision === revision);
             const rows = [["common.style", A.styleName(config.personality.preset)], ...A.configurationList(config.engine),
                 ["creator.lossLimit", A.num(config.personality.maxEvaluationLossCp)]];
+            let analyzed = 0, changed = 0, loss = 0, checks = 0;
+            for (const match of revGames) {
+                const color = A.playerColor(match, player.id);
+                for (const move of match.moves) {
+                    if (move.color !== color || !move.why || move.why.loss == null) continue;
+                    analyzed++;
+                    changed += Number(move.why.reason === "personality");
+                    checks += Number(/[+#]/.test(move.san));
+                    loss += move.why.loss;
+                }
+            }
+            if (analyzed) rows.push(["club.samples", A.num(analyzed)], ["club.changed", A.percent(changed / analyzed)],
+                ["club.loss", A.num(loss / analyzed, 2)], ["club.checks", A.percent(checks / analyzed)]);
             el("[data-config]").innerHTML = A.detailList(rows);
             const stats = A.statsFor(revGames, match => A.playerColor(match, player.id));
             const insights = A.gameInsights(revGames, match => A.playerColor(match, player.id));

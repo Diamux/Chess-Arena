@@ -27,6 +27,8 @@
         if (count < 2) return A.t("autoplay.needPlayers");
         if (!A.ownsAutomation()) return A.t("autoplay.otherTab");
         if (A.autoplayRetryAt(config.id) > Date.now()) return A.t("autoplay.retrying");
+        const gap = A.queueWindows.get(config.id);
+        if (gap != null) return A.t("club.wait", { gap: A.num(gap) });
         return A.t("autoplay.on", { count: A.num(count) });
     };
     A.queueSummary = () => {
@@ -42,6 +44,11 @@
         const allowed = new Set(A.autoplayPlayers(config).map(player => player.id));
         const mode = config.rotation.length ? config.rotation.includes(plan.arenaId) && A.isOfficialControl(plan.arenaId, plan.control) :
             plan.arenaId === config.arenaId && A.same(plan.control, A.autoplayControl(config));
+        if (config.matchmaking?.byElo) {
+            const pool = A.store.ratings.pools[plan.arenaId];
+            const elo = side => pool.get(A.ratingKey(side))?.current ?? 1500;
+            if (Math.abs(elo(plan.white)-elo(plan.black)) > config.matchmaking.maximum) A.fail("autoplay.configError");
+        }
         if (!allowed.has(plan.white.playerId) || !allowed.has(plan.black.playerId) ||
             !mode || plan.rated !== config.rated || plan.initialFen !== A.startFen) A.fail("autoplay.configError");
         for (const side of [plan.white, plan.black]) {
@@ -134,32 +141,79 @@
         });
     };
 
-    A.autoplayPair = (players, busy, history, ratings, restMs, now, preferUnrated = false) => {
-        const { activity, form, meetings } = history;
-        const queue = players.filter(player => !busy.has(player.id)).map(player => ({
-            player, at: activity.get(player.id) || 0, rating: ratings.get(profileKey(player))?.current ?? 1500,
-            known: ratings.has(profileKey(player)),
-            form: form.get(player.id) || { balance: 0, games: 0 }
-        })).sort((a, b) => a.at - b.at || a.form.games - b.form.games || a.player.id.localeCompare(b.player.id));
-        if (queue.length < 2) return { pair: null, waitUntil: null };
-        if (queue[1].at + restMs > now) return { pair: null, waitUntil: queue[1].at + restMs };
-        const eligible = queue.filter(row => row.at + restMs <= now);
-        const unranked = preferUnrated && eligible.find(row => !row.known);
-        const first = unranked || eligible[0];
-        const gap = row => Math.abs(first.rating - row.rating);
-        const repeated = row => Number(first.form.lastOpponent === row.player.id || row.form.lastOpponent === first.player.id);
-        const played = row => meetings.get(pairingKey(first.player.id, row.player.id)) || 0;
-        const compare = (a, b) => repeated(a) - repeated(b) ||
-            (preferUnrated ? Number(a.known) - Number(b.known) : 0) ||
-            Number(gap(a) > 200) - Number(gap(b) > 200) ||
-            played(a) - played(b) || gap(a) - gap(b) || a.at - b.at || a.player.id.localeCompare(b.player.id);
-        let second;
-        for (const row of eligible) {
-            if (row !== first && (!second || compare(row, second) < 0)) second = row;
+    const indexes = new WeakMap(), waiting = new Map();
+    A.queueWindows = new Map();
+    A.clearQueueWindows = () => { waiting.clear(); A.queueWindows.clear(); };
+    A.queuePairs = (players, busy, history, ratings, restMs, now, options = A.matchDefaults, key = "", limit = 1) => {
+        let index = indexes.get(ratings);
+        if (!index || index.players !== players || index.version !== ratings.version) {
+            const sorted = players.map(player => {
+                const entry = ratings.get(profileKey(player));
+                return { player, rating: entry?.current ?? 1500, rookie: !entry || entry.ratedGames < 10 };
+            }).sort((a,b) => a.rating - b.rating);
+            index = { sorted, players, version: ratings.version };
+            indexes.set(ratings, index);
         }
+        const { activity, form, meetings } = history;
+        const starts = waiting.get(key) || new Map();
+        if (key) waiting.set(key, starts);
+        const rows = [], pairs = [], used = new Set();
+        let wake = Infinity, widest = 0;
+        for (const entry of index.sorted) {
+            const id = entry.player.id, at = activity.get(id) || 0;
+            if (busy.has(id) || at + restMs > now) {
+                starts.delete(id);
+                if (!busy.has(id)) wake = Math.min(wake, at + restMs);
+                continue;
+            }
+            const start = Math.max(starts.get(id) ?? now, at + restMs);
+            starts.set(id, start);
+            let range = options.byElo ? options.initial : Infinity;
+            if (options.byElo && options.expand) {
+                for (const time of [10000,30000,60000,120000]) {
+                    if (range >= options.maximum) break;
+                    if (now < start + time) { wake = Math.min(wake, start + time); break; }
+                    range = time === 120000 ? options.maximum : Math.min(options.maximum, range + 50);
+                }
+            }
+            widest = Math.max(widest, range);
+            rows.push({ ...entry, at, start, range, index: rows.length, form: form.get(id) || { balance: 0, games: 0 } });
+        }
+        const ordered = [...rows].sort((a,b) => a.start-b.start || a.at-b.at ||
+            (options.newcomers && Number(b.rookie)-Number(a.rookie)) || a.form.games-b.form.games || a.player.id.localeCompare(b.player.id));
+        for (const first of ordered) {
+            if (used.has(first)) continue;
+            let second, best = Infinity;
+            for (const direction of [-1,1]) {
+                for (let i=first.index+direction; rows[i]; i+=direction) {
+                    const row = rows[i], gap = Math.abs(row.rating-first.rating);
+                    if (gap > first.range) break;
+                    if (used.has(row)) continue;
+                    const repeated = first.form.lastOpponent === row.player.id || row.form.lastOpponent === first.player.id;
+                    const played = meetings.get(pairingKey(first.player.id,row.player.id)) || 0;
+                    const cost = options.random ? Math.random() :
+                        (options.byElo ? gap : 0) + (options.avoid ? Number(repeated)*35 + Math.min(played,10)*2 : 0) +
+                        (options.newcomers && row.rookie !== first.rookie ? 80 : 0);
+                    if (cost < best) { best = cost; second = row; }
+                    if (!best) break;
+                }
+            }
+            if (!second) continue;
+            used.add(first); used.add(second);
+            if (pairs.length === 0) { starts.delete(first.player.id); starts.delete(second.player.id); }
+            pairs.push(assignColors(first, second, options.balance));
+            if (pairs.length >= limit) break;
+        }
+        if (key) A.queueWindows.set(key.split("/")[0], !pairs.length && rows.length && Number.isFinite(widest) ? widest : null);
+        return { pairs, pair: pairs[0] || null, waitUntil: Number.isFinite(wake) ? wake : null };
+    };
+    A.autoplayPair = (players, busy, history, ratings, restMs, now, preferUnrated = false) =>
+        A.queuePairs(players, busy, history, ratings, restMs, now, { ...A.matchDefaults, newcomers: preferUnrated });
+    function assignColors(first, second, balance) {
+        if (!balance) return [first.player, second.player];
         const difference = first.form.balance - second.form.balance;
         const whiteFirst = difference ? difference < 0 : first.form.lastColor === "b" ||
             (first.form.lastColor !== "w" && second.form.lastColor !== "b");
-        return { pair: whiteFirst ? [first.player, second.player] : [second.player, first.player], waitUntil: null };
+        return whiteFirst ? [first.player, second.player] : [second.player, first.player];
     };
 })(Arena);

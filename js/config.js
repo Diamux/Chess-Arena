@@ -45,15 +45,15 @@
     }
     const tableLimit = (settings, hardware) => Math.min(hardware.tables, settings.tables || hardware.automatic);
     window.Arena = {
-        version: "2.10.0", schemaVersion: 2, engineBuild: "Stockfish 17.1 Lite WASM", startFen, arenas, defaults,
+        version: "2.11.0", schemaVersion: 2, engineBuild: "Stockfish 17.1 Lite WASM", startFen, arenas, defaults,
         speeds: [0.25, 0.5, 1, 2, 5, 10, 100],
         avatars: ["wN", "bN", "wK", "bK", "wQ", "bQ", "wR", "bR", "wB", "bB", "wP", "bP"],
         profileColors: ["#597a32", "#436b8c", "#8d5433", "#793e56", "#635c92", "#505a5e"],
         ratedArenas: Object.keys(arenas).filter(id => arenas[id].ranked),
-        maxPlies: 600, maxImportBytes: 64 * 1024 * 1024,
+        maxPlies: 600, maxImportBytes: 256 * 1024 * 1024,
         hardwareCapacity, hardware: hardwareCapacity(navigator.hardwareConcurrency, navigator.deviceMemory),
         maxTables: 24, maxSearchThreads: 8,
-        maxTournamentPlayers: 32, maxBulkPlayers: 1024, maxQueues: 32, legacyQueueId: "default",
+        maxTournamentPlayers: 1024, maxBulkPlayers: 1024, maxQueues: 32, legacyQueueId: "default",
         seriesLengths: [1, 3, 5, 7], maxPrizePool: 1000000000,
         pauseReasons: ["interrupted", "config", "save", "emergency"],
         tournamentFormats: ["round-robin", "swiss", "single-elimination", "double-elimination", "swiss-playoff", "cycle"],
@@ -64,7 +64,9 @@
     A.tableLimit = (settings = A.store?.data.settings || defaults.settings) => tableLimit(settings, A.hardware);
     A.autoTableLimit = settings => Math.max(1, A.tableLimit(settings) - 1);
     A.sharedHashLimit = settings => Math.max(4, Math.floor(A.hardware.hashBudget / A.tableLimit(settings)));
+    A.rosterLimit = format => ["cycle", "round-robin"].includes(format) ? 128 : 1024;
+    A.matchDefaults = { byElo: true, initial: 50, maximum: 250, expand: true, avoid: true, balance: true, newcomers: true, random: false };
     A.hasSwissRounds = format => format === "swiss" || format === "swiss-playoff";
-    A.swissRoundLimit = count => Math.max(1, Math.min(9, count % 2 ? count : count - 1));
+    A.swissRoundLimit = count => Math.max(1, Math.min(15, count % 2 ? count : count - 1));
     A.hasBracket = format => ["single-elimination", "double-elimination", "swiss-playoff"].includes(format);
 })();

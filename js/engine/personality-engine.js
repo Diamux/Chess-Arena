@@ -41,6 +41,21 @@
             kingSafety: normalized(safety),
             drawPreference: repeat ? Math.min(1, repeat / 2) : 0
         };
+        // Phase-sensitive bonuses only apply to moves already inside the evaluation guard.
+        const endgame = after.phase <= 8;
+        const opening = !endgame && game.moveNumber() <= 10;
+        if (endgame && preset.preset === "endgame") {
+            changes.pieceActivity = normalized(activity + (after.kingCenter - before.kingCenter) / 2);
+            changes.kingSafety *= 0.25;
+            changes.centerControl = normalized(changes.centerControl + (after.structure - before.structure) / 2);
+        }
+        if (preset.preset === "king_hunter") changes.aggression = normalized(danger * 1.4 + forcing * 2);
+        if (preset.preset === "tactical") changes.aggression = normalized(changes.aggression + checks * 0.3 + capture * 0.15);
+        if (preset.preset === "counterattack" && safety > 0) changes.aggression = normalized(changes.aggression + Math.max(0, danger));
+        if (opening && preset.preset === "gambit") {
+            changes.sacrificePreference = normalized(changes.sacrificePreference * 2 + (outgoing > 0 ? Math.max(0, activity) : 0));
+        }
+        if (preset.preset === "anti_draw" && repeat && row.score.kind === "cp" && row.score.value > -80) changes.drawPreference = 1;
         const weights = {
             aggression: 70, defense: 58, sacrificePreference: 64, tradePreference: 62,
             centerControl: 50, pieceActivity: 58, kingSafety: 68, drawPreference: 95

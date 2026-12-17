@@ -254,6 +254,10 @@
         function buttonLabel(action, key) {
             const label = el('[data-action="' + action + '"] [data-t]');
             if (label && label.dataset.t !== key) {
+                if (action === "play") {
+                    const icon = label.parentElement.querySelector("svg");
+                    if (icon) icon.outerHTML = A.icon(key === "battle.pause" ? "pause" : "play");
+                }
                 label.dataset.t = key;
                 label.textContent = A.t(key);
             }

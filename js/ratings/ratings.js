@@ -16,16 +16,18 @@
     A.ratingKey = player => player.playerId + "/" + player.revision;
     A.byFinish = (a, b) => (a.endedAt || a.startedAt).localeCompare(b.endedAt || b.startedAt) || a.id.localeCompare(b.id);
     A.fixtureKey = record => record.event ? record.event.tournamentId + "/" + record.event.fixture : null;
-    A.getRatingIndex = matches => {
-        const pools = Object.fromEntries(A.ratedArenas.map(id => [id, new Map()]));
-        const changes = new Map(), counted = new Set(), fixtures = new Set();
+    A.getRatingIndex = (matches, previous) => {
+        const pools = previous?.pools || Object.fromEntries(A.ratedArenas.map(id => [id, new Map()]));
+        const changes = previous?.changes || new Map(), fixtures = previous?.fixtures || new Set();
+        let latest = previous?.latest;
         for (const match of [...matches].sort(A.byFinish)) {
-            if (!A.ratedFinish(match) || counted.has(match.id)) continue;
+            if (!A.ratedFinish(match) || changes.has(match.id)) continue;
             const fixture = A.fixtureKey(match);
             if (fixture && fixtures.has(fixture)) continue;
             if (fixture) fixtures.add(fixture);
-            counted.add(match.id);
+            latest = match;
             const pool = pools[match.arenaId];
+            pool.version = (pool.version || 0) + 1;
             const wkey = A.ratingKey(match.white), bkey = A.ratingKey(match.black);
             const before = [pool.get(wkey)?.current ?? 1500, pool.get(bkey)?.current ?? 1500];
             const wScore = match.result === "1-0" ? 1 : match.result === "0-1" ? 0 : 0.5;
@@ -37,7 +39,7 @@
                 rating.current = current;
                 rating.ratedGames++;
                 rating[score === 1 ? "wins" : score === 0 ? "losses" : "draws"]++;
-                rating.provisional = rating.ratedGames <= 10;
+                rating.provisional = rating.ratedGames < 10;
                 rating.last = current - before[i];
                 rating.profile = profile;
                 rating.history.push({ matchId: match.id, at: match.endedAt, rating: current });
@@ -46,7 +48,7 @@
             });
             changes.set(match.id, result);
         }
-        return { pools, changes };
+        return { pools, changes, fixtures, latest };
     };
     A.outcomeFor = (match, color) => match.result === "1/2-1/2" ? "draws" :
         match.result === A.win(color) ? "wins" : "losses";

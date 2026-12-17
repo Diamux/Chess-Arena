@@ -6,7 +6,7 @@
         performance: [25, 0, 75],
         equal: [100, 0, 0]
     };
-    const placementSplits = ["all", "podium", "winner"];
+    const placementSplits = ["professional", "major", "custom", "all", "podium", "winner"];
     A.prizeSplits = [...Object.keys(A.prizePresets), ...placementSplits];
     const sharesFor = split => A.own(A.prizePresets, split) ? A.prizePresets[split] : null;
     A.minimumPrizePool = (split, count) => (sharesFor(split) || split === "all") ? count : 1;
@@ -43,6 +43,13 @@
     A.prizesByPlace = (prize, count) => {
         if (!prize) return [];
         const { pool, split } = prize;
+        if (["professional","major","custom"].includes(split)) {
+            const paid = Math.min(count, prize.paid || (split === "major" ? 8 : 16));
+            const weights = split === "custom" ? prize.weights.slice(0, paid) :
+                split === "major" ? [50,22,12,8,2,2,2,2].slice(0, paid) :
+                Array.from({ length: paid }, (_, i) => [40,20,12,8][i] ?? (i < 8 ? 3 : i < 16 ? 1 : i < 32 ? 0.5 : 0.25));
+            return divide(pool, weights.map(n => n * 4));
+        }
         if (split !== "all") {
             const shares = split === "podium" ? [60, 30, 10].slice(0, count) : [100];
             const awards = shares.map(share => Math.floor(pool * share / 100));

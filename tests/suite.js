@@ -335,7 +335,7 @@
         const match = { id: "open", arenaId: "rapid", startedAt: "2026-01-01T00:00:00.000Z",
             endedAt: "2026-01-01T00:00:05.000Z", status: "finished", white: { playerId: "a" }, black: { playerId: "b" } };
         const history = A.autoplayHistory([match], "rapid");
-        const now = Date.parse(match.endedAt), ratings = new Map([["a/1", { current: 1500 }], ["c/1", { current: 1705 }]]);
+        const now = Date.parse(match.endedAt), ratings = new Map([["a/1", { current: 1500 }], ["c/1", { current: 1545 }]]);
         const keys = result => result.pair.map(player => player.id).join("");
         check(keys(A.autoplayPair(players, new Set(), history, ratings, 5000, now)) === "cd");
         const remaining = new Set(["c", "d"]);
@@ -621,6 +621,66 @@
         check(A.checkedQueue(queue).playerIds.length === 1024);
         expectError(() => A.checkedQueue({ ...queue, playerIds: [...playerIds, "overflow"] }), "error.data");
         check(A.hardwareCapacity(32, 8).tables === 24);
+    });
+    test("Windows expand on schedule without ever crossing the cap", () => {
+        const players = ["a","b"].map(id=>({id,revision:1}));
+        const history = A.autoplayHistory([],"rapid");
+        for (const [gap,delay] of [[51,10000],[101,30000],[151,60000],[205,120000],[251,Infinity]]) {
+            const ratings = new Map([["a/1",{current:2000}],["b/1",{current:2000-gap}]]);
+            const pair = t => A.queuePairs(players,new Set(),history,ratings,0,t,A.matchDefaults,"test"+gap).pair;
+            check(!pair(1));
+            if (isFinite(delay)) { check(!pair(delay)); check(pair(delay+1)); }
+            else check(!pair(9999999));
+        }
+    });
+    test("An isolated leader does not block two other pairs", () => {
+        const players = ["a","b","c","d","e"].map(id=>({id,revision:1}));
+        const ratings = new Map(players.map((p,i)=>[p.id+"/1",{current:[2800,1400,1410,2000,1990][i]}]));
+        const {pairs} = A.queuePairs(players,new Set(),A.autoplayHistory([],"rapid"),ratings,0,500,A.matchDefaults,"batch",2);
+        check(pairs.length===2 && !pairs.flat().some(p=>p.id==="a") && new Set(pairs.flat()).size===4);
+    });
+    test("Eligibility uses the requested arena, current revision and ten rated games", () => {
+        const players = ["a","b","c","d"].map(id=>({id,name:id,revision:1,engine:A.defaults.engine}));
+        const pool = new Map([["a/1",{current:2300,ratedGames:10}],["b/1",{current:2400,ratedGames:9}],
+            ["c/1",{current:1800,ratedGames:30}],["d/2",{current:2500,ratedGames:100}]]);
+        const rows=A.screenRoster(players,{min:2200,games:0,established:true,arena:"rapid"},{rapid:pool},"bullet");
+        check(rows.map(r=>r.reason).join("/") === "games//elo/unrated");
+    });
+    test("Professional and custom awards conserve the pool and share ties", () => {
+        const payouts=A.prizesByPlace({pool:100000,split:"professional"},16);
+        check(payouts.slice(0,4).join() === "40000,20000,12000,8000");
+        for (const split of ["professional","major"]) for (const count of [2,3,8,16,128,1024]) {
+            const awards = A.prizesByPlace({pool:100003,split,paid:64},count);
+            check(awards.reduce((a,b)=>a+b,0)===100003);
+        }
+        const prize=A.checkedPayout({pool:100,split:"custom",weights:[60,30,10]},4);
+        const paid=A.tournamentAwards(prize,[1,2,3,3].map(place=>({place,lastPlace:place===3?4:place})),{});
+        check(paid.map(p=>p.earnings).join()==="60,30,5,5");
+        expectError(()=>A.checkedPayout({...prize,weights:[90]},4),"club.badSplit");
+    });
+    test("1024 entrants finish synthetic Swiss and knockout schedules", () => {
+        for(const format of ["swiss","single-elimination","double-elimination","swiss-playoff"]) {
+            const event=testEvent(format,1024,10);
+            const {progress,results}=runEvent(event);
+            check(progress.complete && A.tournamentPlacements(event,progress).length===1024);
+            if(format==="swiss") check(results.length===5120);
+            if(format==="single-elimination") check(results.length===1023);
+        }
+    });
+    test("Nearby seeds meet while classic seeding remains available", () => {
+        const event=testEvent("single-elimination",8);
+        check(A.tournamentProgress(event,[]).waiting[0].black.playerId==="bot7");
+        check(A.tournamentProgress({...event,seeding:"near"},[]).waiting[0].black.playerId==="bot1");
+    });
+    test("Incremental Elo matches a rebuild and settles at ten games", () => {
+        const event=testEvent("cycle",2), list=[];
+        const index=A.getRatingIndex([]);
+        for(let i=0;i<10;i++) {
+            const game=resultFor(event,A.tournamentFixture(event,i),"1-0");
+            list.push(game); A.getRatingIndex([game],index);
+        }
+        check(!index.pools.rapid.get("bot0/1").provisional);
+        check(A.same([...index.changes],[...A.getRatingIndex(list).changes]));
     });
     async function run() {
         const list = document.getElementById("results"), summary = document.getElementById("summary");

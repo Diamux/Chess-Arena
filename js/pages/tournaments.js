@@ -14,7 +14,7 @@
             A.option(value, seriesName(value), length)).join("")}</select>`)).join("");
     const splitHint = (split, participants) => "prize.split." + (split === "podium" && participants === 2 ? "two" : split);
     const prizeOptions = (splits, group) => `<optgroup label="${A.txt(group)}" data-group-label="${group}">${splits.map(split =>
-        A.keyOption(split, "prize.option." + split, "balanced")).join("")}</optgroup>`;
+        A.keyOption(split, "prize.option." + split, "professional")).join("")}</optgroup>`;
     const prizeBudgetMarkup = budget => `<div class="metrics prize-budget">${A.prizeComponents.map(key =>
         A.metric("prize.part." + key, A.num(budget[key]))).join("")}</div>`;
 
@@ -81,13 +81,13 @@
                     ${A.field("tournament.name", `<input name="name" maxlength="64" required
                         value="${A.txt("tournament.autoName", { number: A.store.data.tournaments.length + 1 })}">`)}
                     <div class="form-grid three">
-                        ${A.field("tournament.format", `<select name="format">${formatOptions("round-robin")}</select>`)}
+                        ${A.field("tournament.format", `<select name="format">${formatOptions(selected.size > 128 ? "swiss" : "round-robin")}</select>`)}
                         ${A.field("common.arena", `<select name="arena">${A.arenaOptions(arenaId, false)}</select>`)}
                         ${A.field("common.tempo", '<select name="tempo"></select>')}
                     </div>
                     <div class="form-grid three">
                         <div data-legs>${A.numberField("legs", "tournament.legs", 1, 1, 4)}</div>
-                        <div data-swiss-rounds>${A.numberField("rounds", "tournament.swissRounds", 3, 1, 9)}</div>
+                        <div data-swiss-rounds>${A.numberField("rounds", "tournament.swissRounds", 3, 1, 15)}</div>
                         ${A.numberField("parallel", "tournament.parallel", parallel, 1, parallel)}
                         ${A.toggle("rated", "tournament.rated", true)}
                     </div>
@@ -97,22 +97,42 @@
                         <p class="subtle">${tr("tournament.seriesHint")}</p>
                     </fieldset>
                 </div>`, { icon: "cog" })}
+                <fieldset class="fieldset stack"><legend>${tr("club.admission")}</legend>
+                    <div class="form-grid three">
+                    ${A.field("club.template", '<select name="tier">'+["Open","Amateur","Challenger","Professional","Masters","Grandmasters","Elite"].map(x=>A.option(x,x,"Open")).join("")+'</select>')}
+                    ${A.numberField("capacity","club.capacity",Math.max(128,selected.size),2,1024)}
+                    ${A.field("club.seed", '<select name="seeding">'+["classic","near","qualified","random"].map(x=>A.keyOption(x,"club.seed."+x,"classic")).join("")+'</select>')}
+                    </div>
+                    ${A.toggle("requireEntry","club.admit",false)}
+                    <div class="form-grid three" data-criteria hidden>
+                    ${A.field("club.arena", '<select name="rankArena">'+A.arenaOptions(arenaId,false)+'</select>')}
+                    ${Object.entries({min:5000,max:5000,games:1000000,top:4000,wins:100,skill:20}).map(([key,max])=>A.numberField("q"+key,"club."+key,0,0,max)).join("")}
+                    ${A.toggle("established","club.established",false)}
+                    <p class="subtle">${tr("club.zero")}</p></div>
+                    <p class="subtle" data-limits></p>
+                </fieldset>
                 <fieldset class="fieldset stack" data-prize-options><legend>${tr("prize.title")}</legend>
                     <div class="form-grid two">
                         ${A.numberField("prizePool", "prize.poolField", 0, 0, A.maxPrizePool)}
                         ${A.field("prize.distribution", `<select name="prizeSplit">${prizeOptions(Object.keys(A.prizePresets), "prize.group.new")}
                             ${prizeOptions(A.prizeSplits.filter(split => !A.own(A.prizePresets, split)), "prize.group.classic")}</select>`)}
                     </div>
+                    <div data-paid>${A.field("club.paid",'<select name="paid">'+[8,16,32,64].map(n=>A.option(n,n,16)).join("")+'</select>')}</div>
+                    <div data-weights hidden>${A.field("club.weights",'<input name="weights" value="60 30 10" maxlength="255">')}</div>
                     <p class="subtle" data-prize-hint></p>
                     <div class="stack" data-prize-preview hidden></div>
                 </fieldset>
                 ${A.panel("tournament.roster", `<div class="stack">
                     <div class="actions">
                         ${A.btn("tournament.selectAll", "select-all", "small")}
+                        ${A.btn("club.best","best","small")}${A.btn("club.draw","draw","small")}
                         ${A.btn("tournament.selectNone", "select-none", "small")}
                         ${A.linkBtn("bulk.title", "#creator/bulk", "small", "add")}
                     </div>
-                    <div class="roster-picks" data-picks></div>
+                    <div class="form-grid two">${A.field("common.search",'<input type="search" name="find">')}
+                    ${A.toggle("rejected","club.rejected",false)}</div>
+                    <p data-screen role="status"></p><div class="roster-picks" data-picks></div><div data-pager></div>
+                    <p class="note" data-compact hidden>${tr("club.compact")}</p>
                     <p class="subtle" data-count></p>
                 </div>`, { icon: "people" })}
                 <p class="inline-error" data-error role="alert" hidden></p>
@@ -130,30 +150,67 @@
             fields.tempo.innerHTML = controls.map(control =>
                 A.option(control.id, A.controlLabel(control), preferred)).join("");
         }
+        let page = 0, accepted = [];
+        const limit = () => Math.min(A.rosterLimit(fields.format.value), Number(fields.capacity.value) || 2);
+        const rules = () => !fields.requireEntry.checked ? null : {
+            arena: fields.rankArena.value, established: fields.established.checked,
+            ...Object.fromEntries(["min","max","games","top","wins","skill"].map(key=>[key,Number(fields["q"+key].value)]))
+        };
+        const payout = () => A.checkedPayout({ pool:Number(fields.prizePool.value), split:fields.prizeSplit.value,
+            paid:Number(fields.paid.value), weights:fields.weights.value.trim().split(/[ ,]+/).map(Number) },selected.size);
         function syncRoster() {
-            const players = eligible();
-            const known = new Set(players.map(player => player.id));
+            const cap = A.rosterLimit(fields.format.value);
+            fields.seeding.disabled = ["round-robin","cycle"].includes(fields.format.value);
+            for (const field of A.list(form, "[data-criteria] input, [data-criteria] select")) field.disabled = !fields.requireEntry.checked;
+            fields.capacity.max = cap;
+            if (Number(fields.capacity.value)>cap) fields.capacity.value = cap;
+            A.query(form,"[data-criteria]").hidden = !fields.requireEntry.checked;
+            A.query(form,"[data-limits]").textContent = A.t("club.limit",{limit:cap});
+            const rows = A.screenRoster(eligible(),rules(),A.store.ratings.pools,fields.arena.value);
+            accepted = rows.filter(r=>!r.reason);
+            const known = new Set(accepted.map(r=>r.player.id));
             for (const id of selected) if (!known.has(id)) selected.delete(id);
-            panel.innerHTML = players.length ? players.map(player => `<label class="roster-pick">
-                <input type="checkbox" name="entrant" value="${A.escape(player.id)}"${selected.has(player.id) ? " checked" : ""}>
-                ${A.avatar(player.avatar, 22, player.color)}
-                <span><strong>${A.escape(player.name)}</strong><small>${A.escape(A.styleName(player.personality.preset))}</small></span>
-            </label>`).join("") : A.empty("empty.players");
+            if (selected.size > limit()) {
+                const keep = accepted.filter(r=>selected.has(r.player.id)).slice(0,limit());
+                selected.clear();
+                keep.forEach(r=>selected.add(r.player.id));
+            }
+            const query = fields.find.value.toLowerCase().trim();
+            const pager = A.paginate(rows.filter(r=>Boolean(r.reason)===fields.rejected.checked &&
+                r.player.name.toLowerCase().includes(query)), page, 48);
+            page = pager.active;
+            panel.innerHTML = pager.rows.map(({player,reason,snapshot}) => `<label class="roster-pick">
+                <input type="checkbox" name="entrant" value="${A.escape(player.id)}"${reason ? " disabled data-excluded" : selected.has(player.id) ? " checked" : ""}>
+                ${A.avatar(player.avatar,22,player.color)}
+                <span><strong>${A.escape(player.name)}</strong><small>${snapshot.elo ?? "–"} Elo · ${reason ? A.txt("club."+reason) : A.escape(A.styleName(player.personality.preset))}</small></span>
+            </label>`).join("") || A.empty("empty.filter");
+            const nav = A.query(form,"[data-pager]");
+            nav.innerHTML = pager.html;
+            pager.enable(nav);
+            A.query(form,"[data-screen]").textContent = A.t("club.screen",{all:rows.length,pass:accepted.length,
+                fail:rows.length-accepted.length,reserve:Math.max(0,accepted.length-limit())});
         }
         function update() {
             const format = fields.format.value, roundRobin = format === "round-robin", swiss = A.hasSwissRounds(format);
             A.query(form, "[data-legs]").hidden = !roundRobin;
             fields.legs.disabled = !roundRobin;
             const count = selected.size;
+            A.query(form,"[data-compact]").hidden = count <= 32;
             seriesOptions.hidden = seriesOptions.disabled = !A.hasBracket(format);
             prizeFieldset.hidden = prizeFieldset.disabled = format === "cycle";
             const pool = Number(fields.prizePool.value), split = fields.prizeSplit.value;
             fields.prizeSplit.disabled = !pool;
+            A.query(form,"[data-paid]").hidden = !pool || split !== "professional";
+            A.query(form,"[data-weights]").hidden = !pool || split !== "custom";
+            fields.weights.setCustomValidity("");
+            if (pool && split === "custom" && count >= 2 && !prizeFieldset.disabled) {
+                try { payout(); } catch { fields.weights.setCustomValidity(A.t("club.badSplit")); }
+            }
             const needsMore = !prizeFieldset.disabled && pool > 0 && pool < A.minimumPrizePool(split, count);
             const error = needsMore ? A.t("prize.minimumAll", { count: A.num(count) }) : "";
             fields.prizePool.setCustomValidity(error);
             A.query(form, "[data-prize-hint]").textContent = error || A.t(pool ? splitHint(split, count) : "prize.optional");
-            preview.hidden = prizeFieldset.disabled || !pool || count < 2 || !fields.prizePool.validity.valid;
+            preview.hidden = prizeFieldset.disabled || !pool || count < 2 || !fields.prizePool.validity.valid || !fields.weights.validity.valid;
             if (!preview.hidden) {
                 const budget = A.prizeBudget({ pool, split }, count);
                 let markup;
@@ -162,10 +219,10 @@
                         amount: A.num(Math.floor(budget.participation / count))
                     })}</p>`;
                 } else {
-                    const awards = A.prizesByPlace({ pool, split }, count);
+                    const awards = A.prizesByPlace(payout(), count);
                     markup = `<p class="subtle">${A.txt("prize.allPreview", {
                         first: A.num(awards[0]), last: A.num(awards[count - 1] ?? 0)
-                    })}</p>`;
+                    })}</p><details><summary>${tr("club.preview")}</summary><p>${awards.map((v,i)=>"#"+(i+1)+" · "+A.num(v)).join(" / ")}</p></details>`;
                 }
                 if (preview.innerHTML !== markup) preview.innerHTML = markup;
             }
@@ -181,22 +238,42 @@
             A.query(form, "[data-format-hint]").textContent = A.t("tournament.hint." + format) +
                 (format === "single-elimination" && count >= 4 ? " " + A.t("tournament.bronzeHint") : "");
             A.query(form, "[type=submit]").disabled = submitting || count < (format === "swiss-playoff" ? 4 : 2);
-            for (const input of A.list(panel, "input")) input.disabled = count >= A.maxTournamentPlayers && !input.checked;
+            for (const input of A.list(panel, "input")) input.disabled = input.hasAttribute("data-excluded") || count >= limit() && !input.checked;
+            const estimate = games ?? (format === "cycle" ? Infinity : Math.max(0,count-1)*(format==="double-elimination"?2:1));
+            if (Number.isFinite(estimate)) A.query(form,"[data-count]").textContent += " · " +
+                A.t("club.estimate",{games:A.num(estimate),size:A.num(estimate*0.025,1)});
+            fields.qmax.setCustomValidity(fields.requireEntry.checked && +fields.qmax.value && +fields.qmax.value < +fields.qmin.value ? A.t("club.rangeError") : "");
         }
         form.addEventListener("change", event => {
             const field = event.target;
             if (field.name === "entrant") {
-                if (field.checked && selected.size < A.maxTournamentPlayers) selected.add(field.value);
+                if (field.checked && selected.size < limit()) selected.add(field.value);
                 else selected.delete(field.value);
             }
-            if (field.name === "arena") syncControl();
+            if (field.name === "arena") { syncControl(); fields.rankArena.value = fields.arena.value; }
+            if (field.name === "tier") {
+                const [min,games,capacity] = [[0,0,128],[0,5,64],[1600,10,64],[1900,20,32],[2200,30,16],[2400,50,16],[0,50,8]][field.selectedIndex];
+                fields.requireEntry.checked = field.selectedIndex > 0;
+                fields.qmin.value = min; fields.qgames.value = games; fields.capacity.value = capacity;
+                fields.qtop.value = field.selectedIndex === 6 ? 8 : 0;
+                fields.qmax.value = fields.qskill.value = fields.qwins.value = 0;
+                fields.established.checked = games >= 10;
+            }
+            if (field.name !== "entrant") { page = 0; syncRoster(); }
             update();
         });
-        form.addEventListener("input", update);
+        form.addEventListener("input", e => {
+            if (e.target.name === "find") { page = 0; syncRoster(); }
+            update();
+        });
         A.onAction(form, action => {
-            if (action !== "select-all" && action !== "select-none") return;
-            selected.clear();
-            if (action === "select-all") for (const player of eligible().slice(0, A.maxTournamentPlayers)) selected.add(player.id);
+            if (action === "previous" || action === "next") page += action === "next" ? 1 : -1;
+            else if (["select-all","select-none","best","draw"].includes(action)) {
+                selected.clear();
+                const pool = action === "draw" ? A.shuffleRoster([...accepted]) : action === "select-all" ?
+                    accepted.filter(r=>r.player.name.toLowerCase().includes(fields.find.value.trim().toLowerCase())) : accepted;
+                if (action !== "select-none") for (const row of pool.slice(0,limit())) selected.add(row.player.id);
+            } else return;
             syncRoster();
             update();
         });
@@ -210,11 +287,11 @@
                 const arenaId = fields.arena.value;
                 const tournament = await A.createTournament({
                     name: fields.name.value, arenaId, control: A.arenas[arenaId].controls.find(control => control.id === fields.tempo.value),
-                    ids: [...selected], format: fields.format.value, legs: Number(fields.legs.value), rounds: Number(fields.rounds.value),
+                    entry: rules(), seeding: fields.seeding.disabled ? "classic" : fields.seeding.value, ids: [...selected], format: fields.format.value, legs: Number(fields.legs.value), rounds: Number(fields.rounds.value),
                     series: seriesOptions.disabled ? null : Object.fromEntries(Object.keys(A.defaults.series).map(stage =>
                         [stage, Number(fields["series-" + stage].value)])),
                     prize: prizeFieldset.disabled || !Number(fields.prizePool.value) ? null :
-                        { pool: Number(fields.prizePool.value), split: fields.prizeSplit.value },
+                        payout(),
                     parallel: Number(fields.parallel.value), rated: fields.rated.checked
                 });
                 location.hash = A.route("tournaments", tournament.id);
@@ -226,7 +303,7 @@
         update();
         return {
             language() { syncControl(); syncRoster(); update(); },
-            store(reason) { if (["import", "external", "players"].includes(reason)) { syncRoster(); update(); } }
+            store(reason) { if (["import", "external", "players", "match"].includes(reason)) { syncRoster(); update(); } }
         };
     }
 
@@ -292,6 +369,7 @@
                 <div class="actions">
                     ${A.btn("tournament.pause", "tournament-pause")}${A.btn("tournament.resume", "tournament-resume", "primary", "play")}
                     ${A.btn("automation.emergencyStop", "stop-tournament", "danger")}
+                    ${A.btn("club.archive","archive-event","","download")}
                     ${A.btn("tournament.delete", "delete-tournament", "danger")}
                 </div>
             </div>
@@ -307,7 +385,10 @@
         const bracketView = A.hasBracket(initial.format) ? A.mountTournamentBracket(el("#event-bracket")) : null;
         const prizePanel = el("#event-prizes"), prizeHeading = A.query(prizePanel, "h2");
         prizeHeading.tabIndex = -1;
-        let busy = false, lastPrizes;
+        let busy = false, lastPrizes, page = 0, swissPage = -1;
+        el("[data-event-swiss]").addEventListener("change", e => {
+            if (e.target.matches("[data-round-select]")) { swissPage = Number(e.target.value); render(); }
+        });
         function render() {
             const event = A.tournamentById(id);
             if (!event) { location.hash = "#tournaments"; return; }
@@ -322,6 +403,14 @@
                 <span class="tournament-state">${A.escape(phase)}</span>
                 ${event.rated ? `<a href="${A.route("leaderboard", event.arenaId)}">${tr("nav.leaderboard")}</a>` : ""}
             </div>`;
+            if (event.entry) {
+                const meta = el("[data-event-meta]");
+                meta.insertAdjacentHTML("beforeend", `<details class="info"><summary>${tr("club.admission")} · ${A.escape(A.arenaName(event.entry.arena))}</summary>
+                    <div class="details-body">${Object.entries(event.entry).filter(([k,v])=>v && k!=="arena")
+                        .map(([k,v])=>A.txt("club."+k)+(v===true?"":" "+A.num(v))).join(" · ")}
+                    ${A.table(["common.player","rating.arenaElo","stats.games"],event.qualified.map(s=>[
+                        A.profileLink(A.playerById(s.playerId)?.name || s.playerId,s.playerId),A.num(s.elo),A.num(s.games)]))}</div></details>`);
+            }
             el("[data-event-metrics]").innerHTML =
                 A.metric("tournament.done", countLabel(progress.results.size, progress.total)) +
                 A.metric("tournament.running", A.num(active.filter(match => match.live).length)) +
@@ -368,21 +457,29 @@
             if (progress.swiss) {
                 const opened = new Set(A.list(swiss, "details[open]").map(node => Number(node.dataset.swissRound)));
                 const lastRound = Number(A.list(swiss, "details").at(-1)?.dataset.swissRound || 0);
-                swiss.innerHTML = roundMarkup(progress.swiss, progress, byFixture);
+                const rounds = progress.swiss.rounds;
+                const paged = event.roster.length > 64;
+                const pageRound = rounds[swissPage] || rounds.at(-1);
+                swiss.innerHTML = paged ? A.field("tournament.round", '<select data-round-select>' +
+                    rounds.map((r,i)=>A.option(i,A.num(r.round),pageRound.round-1)).join("") + '</select>') +
+                    roundMarkup({ rounds:[pageRound] }, progress, byFixture) : roundMarkup(progress.swiss, progress, byFixture);
                 for (const detail of A.list(swiss, "details")) {
                     const round = Number(detail.dataset.swissRound);
-                    detail.open = opened.has(round) || round > lastRound && round === progress.swiss.rounds.at(-1).round;
+                    detail.open = paged || opened.has(round) || round > lastRound && round === progress.swiss.rounds.at(-1).round;
                 }
             }
-            const standings = (progress.swiss?.standings || A.tournamentTable(event, progress.results)).map((entry, i) => [
-                A.num(i + 1), A.profileLink(entry.side.name, entry.side.playerId), "<strong>" + A.num(entry.points, 1) + "</strong>",
+            const pager = A.paginate(progress.swiss?.standings || A.tournamentTable(event, progress.results),page,64);
+            page = pager.active;
+            const standings = pager.rows.map((entry, i) => [
+                A.num(page*64 + i + 1), A.profileLink(entry.side.name, entry.side.playerId), "<strong>" + A.num(entry.points, 1) + "</strong>",
                 ...(progress.swiss ? [A.num(entry.buchholz, 1), A.num(entry.byes)] : []),
                 A.num(entry.games), A.num(entry.wins), A.num(entry.draws), A.num(entry.losses),
                 event.rated ? A.escape(A.ratingText(A.arenaElo(event.arenaId, entry.side))) : "·"
             ]);
             el("[data-tournament-table]").innerHTML = A.table(["rating.place", "common.player", "tournament.points",
                 ...(progress.swiss ? ["tournament.buchholz", "tournament.byes"] : []),
-                "stats.games", "stats.w", "stats.d", "stats.l", "rating.arenaElo"], standings);
+                "stats.games", "stats.w", "stats.d", "stats.l", "rating.arenaElo"], standings) + pager.html;
+            pager.enable(el("[data-tournament-table]"));
             const results = [...progress.results.entries()].sort(([, a], [, b]) => A.byFinish(b, a)).slice(0, 20).map(([ordinal, record]) => [
                 A.escape(fixtureStage(progress.fixtures.get(ordinal))),
                 A.matchLink(record), A.escape(record.result), A.escape(A.date(record.endedAt, true))
@@ -391,6 +488,11 @@
                 A.table(["tournament.round", "history.match", "history.result", "common.date"], results) : A.empty("empty.matches");
         }
         A.onAction(root, async action => {
+            if (action === "previous" || action === "next") { page += action === "next" ? 1 : -1; render(); return; }
+            if (action === "archive-event") {
+                A.exportJSON("chess-arena-" + id + ".json", A.store.backup(id), 0);
+                return;
+            }
             if (action === "show-prizes") {
                 prizeHeading.focus({ preventScroll: true });
                 prizePanel.scrollIntoView({ block: "start" });

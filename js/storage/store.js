@@ -99,15 +99,19 @@
         transact(reason, mutate, repair = false) {
             const run = async () => {
                 let base = this.data;
+                const priorSave = this.saved;
                 if (!this.dirty && !["storage.corrupt", "storage.version"].includes(this.issue)) {
                     try { base = await this.readDurable(); } catch (error) { this.issue = storageIssue(error); }
                 }
                 const data = base === this.data ? copy(base) : base;
                 const result = mutate(data);
                 const ratingUpdate = ["match", "import", "tournament-delete"].includes(reason);
-                const ratings = ratingUpdate ? A.getRatingIndex(data.matches) : null;
+                const last = data.matches.at(-1);
+                const append = reason === "match" && priorSave === this.saved && last && result === last &&
+                    (!this.ratings.latest || A.byFinish(this.ratings.latest,last) <= 0);
+                const ratings = append ? A.getRatingIndex([last], this.ratings) : ratingUpdate ? A.getRatingIndex(data.matches) : null;
                 if (ratings) {
-                    for (const match of data.matches) match.ratingChanges = ratings.changes.get(match.id) || null;
+                    for (const match of append ? [last] : data.matches) match.ratingChanges = ratings.changes.get(match.id) || null;
                 }
                 if (repair || !["storage.corrupt", "storage.version"].includes(this.issue)) {
                     try {
@@ -187,10 +191,23 @@
                 db.matches = db.matches.filter(row => row.event?.tournamentId !== id);
             });
         }
-        backup() {
+        backup(eventId = null) {
             const { matches, gameEpoch, ...state } = this.data;
+            if (eventId) {
+                state.tournaments = state.tournaments.filter(t => t.id === eventId);
+                const roster = new Set(state.tournaments.flatMap(t=>t.roster.map(row=>row.playerId)));
+                state.players = state.players.filter(p => roster.has(p.id));
+                state.queues = [];
+                state.eventOnly = true;
+                state.settings = A.clone(A.defaults.settings);
+                state.presets = [];
+                state.categories = state.categories.filter(c => c.id === "other" || state.players.some(p => p.category === c.id));
+            }
             return { kind: "szacharena-backup", savedAt: new Date().toISOString(), ...copy(state),
-                matches: matches.map(match => A.exportableMatch(match, this.ratings)) };
+                matches: matches.filter(m => !eventId || m.event?.tournamentId === eventId).map(match => {
+                    if (!match.compact) return A.exportableMatch(match, this.ratings);
+                    return { ...match, moves: match.moves.map(({uci,san,analysisMs,clocks}) => ({uci,san,analysisMs,clocks})) };
+                }) };
         }
         reset(historyOnly) {
             return this.transact(historyOnly ? "history" : "reset", db => {
@@ -213,8 +230,15 @@
                 if (match.event && match.status === "finished" && db.matches.some(row =>
                     row.id !== match.id && row.status === "finished" && !row.imported &&
                     A.fixtureKey(row) === A.fixtureKey(match))) return;
+                if (match.event && db.tournaments.find(t=>t.id===match.event.tournamentId)?.roster.length > 32) {
+                    match.compact = true;
+                    for (const move of match.moves) {
+                        move.info = move.why = null;
+                        move.variations = [];
+                    }
+                }
                 const index = db.matches.findIndex(item => item.id === match.id);
-                if (index < 0) db.matches.push(match);
+                if (index < 0) { db.matches.push(match); return match; }
                 else if (db.matches[index].status === "in_progress") db.matches[index] = match;
             });
         }
@@ -222,6 +246,11 @@
             const event = A.checkedTournament(tournament);
             return this.transact("tournament", db => {
                 if (db.tournaments.some(row => row.id === event.id)) A.fail("error.conflict");
+                if (event.entry) {
+                    const snapshot = new Map(A.screenRoster(db.players,event.entry,A.getRatingIndex(db.matches).pools,event.arenaId)
+                        .filter(r=>!r.reason).map(r=>[r.player.id,r.snapshot]));
+                    if (event.qualified.some(row=>!A.same(snapshot.get(row.playerId),row))) A.fail("club.ineligible");
+                }
                 db.tournaments.push(event);
             });
         }

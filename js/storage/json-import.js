@@ -1,6 +1,6 @@
 (function (A) {
     "use strict";
-    const maxMovesInBackup = 160000;
+    const maxMovesInBackup = 2000000;
     function merge(list, item, identical = A.same) {
         const found = list.find(entry => entry.id === item.id);
         if (!found) { list.push(item); return true; }
@@ -63,7 +63,15 @@
         const tournaments = items(raw.tournaments ?? [], 1000, A.checkedTournament);
         const queues = A.checkedQueues(raw.queues, raw.autoplay);
         if (!Array.isArray(raw.matches) || raw.matches.reduce((n, match) => n + (match?.moves?.length || 0), 0) > maxMovesInBackup) A.fail("error.fileLarge");
-        const matches = items(raw.matches, 4000, A.checkedMatch);
+        if (raw.matches.length > 50000) A.fail("error.fileLarge");
+        const matches = [], ids = new Set();
+        for (const rawMatch of raw.matches) {
+            const match = A.checkedMatch(rawMatch);
+            if (ids.has(match.id)) A.fail("error.conflict");
+            ids.add(match.id);
+            matches.push(match);
+            if (matches.length % 8 === 0) await new Promise(resolve=>setTimeout(resolve,0));
+        }
         return A.store.transact("import", db => {
             let count = 0;
             for (const category of categories) {
@@ -88,7 +96,7 @@
                     A.fail("tournament.queueError");
                 }
             }
-            db.settings = settings;
+            if (raw.eventOnly !== true) db.settings = settings;
             for (const queue of queues) {
                 if (db.queues.some(row => row.id === queue.id)) continue;
                 if (db.queues.length >= A.maxQueues) A.fail("queue.capacity");

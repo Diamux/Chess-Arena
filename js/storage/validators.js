@@ -113,6 +113,25 @@
             color: color(raw.color ?? A.profileColors[0]), ...config(raw)
         };
     }
+    A.checkedEntry = rules => {
+        if (!rules) return null;
+        const { arena, established } = rules;
+        const out = { arena: choice(arena, A.ratedArenas), established: flag(established) };
+        for (const [k,max] of Object.entries({ min: 5000, max: 5000, games: 1000000, top: 4000, wins: 100, skill: 20 }))
+            out[k] = value(rules[k],0,max);
+        if (out.max && out.max < out.min) A.fail("club.rangeError");
+        return out;
+    };
+    A.checkedPayout = (prize, count) => {
+        const split = choice(prize.split, A.prizeSplits);
+        const out = { pool: value(prize.pool, A.minimumPrizePool(split, count), A.maxPrizePool), split };
+        if (split === "professional") out.paid = choice(prize.paid ?? 16, [8,16,32,64]);
+        if (split === "custom") {
+            out.weights = array(prize.weights,64).map(n => value(n,0,100));
+            if (!out.weights[0] || out.weights.length > count || out.weights.reduce((a,b)=>a+b,0) !== 100) A.fail("club.badSplit");
+        }
+        return out;
+    };
     A.checkedTournament = raw => {
         object(raw);
         const arenaId = choice(raw.arenaId, A.ratedArenas);
@@ -120,24 +139,32 @@
         if (!A.isOfficialControl(arenaId, control)) A.fail("error.ratedControl");
         const roster = array(raw.roster, A.maxTournamentPlayers).map(snapshot);
         const format = choice(raw.format, A.tournamentFormats);
-        if (roster.length < 2 || roster.some(side => !side.playerId) ||
+        if (roster.length > A.rosterLimit(format) || roster.length < 2 || roster.some(side => !side.playerId) ||
             new Set(roster.map(side => side.playerId)).size !== roster.length || (format === "swiss-playoff" && roster.length < 4)) {
             A.fail("tournament.playersError");
         }
         const series = raw.series == null ? null : object(raw.series);
         const prize = raw.prize == null ? null : object(raw.prize);
+        if (raw.entry) {
+            const ids = new Set(roster.map(side=>side.playerId));
+            if (!Array.isArray(raw.qualified) || raw.qualified.length !== ids.size ||
+                raw.qualified.some(row=>!ids.delete(row?.playerId))) A.fail("error.data");
+        }
         const thirdPlace = flag(raw.thirdPlace ?? false);
         if ((series && !A.hasBracket(format)) || (prize && format === "cycle")) A.fail("error.data");
         if (thirdPlace && (format !== "single-elimination" || roster.length < 4)) A.fail("error.data");
         return {
             id: id(raw.id), name: word(raw.name, 64), createdAt: date(raw.createdAt), arenaId, control, roster,
+            ...(raw.seeding ? { seeding: choice(raw.seeding, ["classic","near","random","qualified"]) } : {}),
+            ...(raw.entry ? { entry: A.checkedEntry(raw.entry), qualified: array(raw.qualified,1024).map(row => ({
+                playerId: id(row.playerId), elo: row.elo === null ? null : value(row.elo,-10000,10000),
+                games: value(row.games,0,10000000), rank: value(row.rank,0,100000) })) } : {}),
             format, legs: value(raw.legs, 1, 4),
             ...(A.hasSwissRounds(format) ? { rounds: value(raw.rounds, 1, A.swissRoundLimit(roster.length)) } : {}),
             ...(series ? { series: Object.fromEntries(Object.keys(A.defaults.series).map(key =>
                 [key, choice(series[key], A.seriesLengths)])) } : {}),
             ...(thirdPlace ? { thirdPlace } : {}),
-            ...(prize ? { prize: { pool: value(prize.pool, A.minimumPrizePool(prize.split, roster.length), A.maxPrizePool),
-                split: choice(prize.split, A.prizeSplits) } } : {}),
+            ...(prize ? { prize: A.checkedPayout(prize, roster.length) } : {}),
             parallel: value(raw.parallel, 1, A.maxTables - 1), rated: flag(raw.rated),
             phase: choice(raw.phase, ["running", "paused", "finished"]),
             pauseReason: raw.pauseReason == null ? null : choice(raw.pauseReason, A.pauseReasons)
@@ -145,6 +172,12 @@
     };
     A.checkedQueue = raw => {
         object(raw);
+        const matchmaking = {};
+        for (const [key, fallback] of Object.entries(A.matchDefaults)) {
+            const item = raw.matchmaking?.[key] ?? fallback;
+            matchmaking[key] = typeof fallback === "boolean" ? flag(item) : value(item, 0, 3000);
+        }
+        if (matchmaking.initial > matchmaking.maximum) A.fail("club.rangeError");
         const queueId = id(raw.id);
         const arenaId = choice(raw.arenaId, A.ratedArenas);
         const tempo = choice(raw.tempo, A.arenas[arenaId].controls.map(row => row.id));
@@ -153,7 +186,7 @@
         const playerIds = raw.playerIds == null ? null : array(raw.playerIds, A.maxBulkPlayers).map(id);
         if (playerIds && new Set(playerIds).size !== playerIds.length) A.fail("error.data");
         return { id: queueId, name: queueId === A.legacyQueueId && raw.name == null ? null : word(raw.name, 64),
-            arenaId, tempo, rotation, playerIds, parallel: value(raw.parallel, 1, A.maxTables - 1),
+            arenaId, tempo, rotation, playerIds, matchmaking, parallel: value(raw.parallel, 1, A.maxTables - 1),
             enabled: flag(raw.enabled), rated: flag(raw.rated), rest: value(raw.rest, 0, 120),
             pauseReason: raw.pauseReason == null ? null : choice(raw.pauseReason, A.pauseReasons) };
     };
@@ -312,6 +345,7 @@
             if (match.source !== "autoplay") A.fail("error.data");
             match.queueId = id(raw.queueId);
         }
+        if (raw.compact === true && match.event && moves.every(m=>!m.why && !m.info && !m.variations.length)) match.compact = true;
         if (raw.runtime != null) {
             object(raw.runtime);
             const backend = choice(raw.runtime.backend, ["portable", "threaded"]);
