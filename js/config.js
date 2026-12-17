@@ -45,7 +45,7 @@
     }
     const tableLimit = (settings, hardware) => Math.min(hardware.tables, settings.tables || hardware.automatic);
     window.Arena = {
-        version: "2.11.0", schemaVersion: 2, engineBuild: "Stockfish 17.1 Lite WASM", startFen, arenas, defaults,
+        version: "2.12.0", schemaVersion: 2, engineBuild: "Stockfish 17.1 Lite WASM", startFen, arenas, defaults,
         speeds: [0.25, 0.5, 1, 2, 5, 10, 100],
         avatars: ["wN", "bN", "wK", "bK", "wQ", "bQ", "wR", "bR", "wB", "bB", "wP", "bP"],
         profileColors: ["#597a32", "#436b8c", "#8d5433", "#793e56", "#635c92", "#505a5e"],
@@ -65,7 +65,7 @@
     A.autoTableLimit = settings => Math.max(1, A.tableLimit(settings) - 1);
     A.sharedHashLimit = settings => Math.max(4, Math.floor(A.hardware.hashBudget / A.tableLimit(settings)));
     A.rosterLimit = format => ["cycle", "round-robin"].includes(format) ? 128 : 1024;
-    A.matchDefaults = { byElo: true, initial: 50, maximum: 250, expand: true, avoid: true, balance: true, newcomers: true, random: false };
+    A.matchDefaults = { byElo: true, initial: 50, maximum: 250, expand: true, avoid: true, balance: true, newcomers: true, random: false, target50: false };
     A.hasSwissRounds = format => format === "swiss" || format === "swiss-playoff";
     A.swissRoundLimit = count => Math.max(1, Math.min(15, count % 2 ? count : count - 1));
     A.hasBracket = format => ["single-elimination", "double-elimination", "swiss-playoff"].includes(format);

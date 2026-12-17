@@ -52,7 +52,7 @@
                 "history.match", "common.arena", "common.tempo", "common.mode", "live.source", "history.result", "common.date", "history.status"
             ], pager.rows.map(match => [
                 A.matchLink(match), A.escape(A.arenaName(match.arenaId)), A.escape(A.controlLabel(match.control)),
-                A.txt(match.rated ? "mode.rated" : "mode.friendly"), A.txt("live." + A.gameSource(match)), A.escape(match.result || "·"),
+                A.txt(match.rated ? "mode.rated" : "mode.friendly"), A.txt("live." + A.gameSource(match)) + A.targetNote(match), A.escape(match.result || "·"),
                 A.escape(A.date(match.endedAt || match.startedAt, true)), A.escape(A.stateLabel(match))
             ])) + pager.html : A.empty(A.store.data.matches.length ? "empty.filter" : "empty.matches");
             pager.enable(target);

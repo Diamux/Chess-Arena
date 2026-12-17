@@ -23,7 +23,7 @@
             <div class="lobby-board-frame"><div data-mini-board></div></div>
             ${player(record.white, "w")}
             <div class="tile-footer">
-                <div><strong data-tile-status></strong><div class="subtle">${source}</div></div>
+                <div><strong data-tile-status></strong><div class="subtle">${source}${A.targetNote(record)}</div></div>
                 <a class="btn primary small" href="${A.route("battle", record.id)}" aria-label="${A.txt("live.watchGame", {
                     white: record.white.name, black: record.black.name
                 })}">${A.icon("play")}${tr("live.watch")}</a>

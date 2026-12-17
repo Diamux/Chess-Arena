@@ -65,7 +65,7 @@
                 ${replay ? "" : `<a class="replay-link" data-replay-link href="${A.route("history", record.id)}" hidden>${tr("battle.openReplay")}</a>`}
             </div>
             <div class="match-provenance">${event ? `<a class="match-event" href="${A.route("tournaments", event.id)}">${A.icon("cup")} ${A.escape(event.name)}</a>` :
-                record.source === "autoplay" ? `<a href="${A.route("queues", queue?.id)}">${queue ? A.escape(A.queueName(queue)) : tr("nav.queues")}</a>` : ""}
+                record.source === "autoplay" ? `<a href="${A.route("queues", queue?.id)}">${queue ? A.escape(A.queueName(queue)) : tr("nav.queues")}</a>${A.targetNote(record)}` : ""}
                 ${record.runtime ? '<span class="subtle" data-thread-usage></span>' : ""}</div>
             <div class="match-rating" data-rating-effect hidden></div>
             <div class="match-lineup">

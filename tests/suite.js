@@ -622,6 +622,63 @@
         expectError(() => A.checkedQueue({ ...queue, playerIds: [...playerIds, "overflow"] }), "error.data");
         check(A.hardwareCapacity(32, 8).tables === 24);
     });
+    test("Target 50 prefers stronger or weaker rivals without crossing the Elo window", () => {
+        const players = ["a","b","c","d","e"].map(id => ({id, revision:1}));
+        const ratings = new Map(players.map((p,i) => [p.id+"/1", {current:[1500,1500,1545,1455,1565][i]}]));
+        const history = A.autoplayHistory([], "rapid");
+        function rival(score, count, target50 = true) {
+            history.recent.set("a/1", Array(count).fill(score));
+            return A.queuePairs(players,new Set(),history,ratings,0,500,{...A.matchDefaults,target50}).pair[1].id;
+        }
+        check(rival(1,20) === "c" && rival(0,20) === "d");
+        check(rival(1,4) === "b" && rival(0.5,20) === "b" && rival(1,20,false) === "b");
+    });
+    test("Target form counts only the last 20 local queue games per revision and arena", () => {
+        const games = Array.from({length:25}, (_,i) => ({ id:String(i), endedAt:new Date(1000+i).toISOString(),
+            status:"finished", source:"autoplay", arenaId:"rapid", control:{id:"10+0"}, result:i < 5 ? "0-1" : "1-0",
+            white:{playerId:"a",revision:2}, black:{playerId:"b",revision:1} }));
+        const last = games.at(-1);
+        const history = A.autoplayHistory([...games, {...last, imported:true, result:"0-1"},
+            {...last,source:undefined,result:"0-1"}, {...last,arenaId:"blitz",result:"0-1"}], "rapid");
+        check(!history.recent.has("a/1") && history.recent.get("a/2").length === 20);
+        check(history.recent.get("a/2").every(s => s === 1) && history.recent.get("b/1").every(s => s === 0));
+    });
+    test("Queue settings keep old games distinct and reject conflicting selection modes", () => {
+        const q = {...A.defaults.queue,id:"club",name:"Club"};
+        check(!A.checkedQueue(q).matchmaking.target50);
+        const mode = A.checkedQueue({...q, matchmaking:{target50:true,random:true,byElo:false}}).matchmaking;
+        check(mode.target50 && mode.byElo && !mode.random);
+        check(A.targetState({}) === "na" && A.targetState({source:"autoplay"}) === "unknown");
+        check(A.targetState({source:"autoplay",target50:false}) === "off");
+    });
+    test("Report separates win rate, draw-adjusted score and profile deviation", () => {
+        const white = {playerId:"a", name:"<b>",revision:1, personality:{preset:"balanced"}};
+        const black = {...white, playerId:"b", name:"=2+2"};
+        const games = Array.from({length:5}, (_,i) => ({id:String(i),arenaId:"rapid",source:"autoplay",target50:true,
+            white,black,control:{label:"10+0"},moves:[],termination:"checkmate",result:i===4?"1/2-1/2":"1-0"}));
+        const sides = new Map(games.map(m=>[m.id,[["w",white],["b",black]]]));
+        const groups = A.reportGroups(games,sides,new Map());
+        check(groups.comparison[0].slice(1).join() === "5,20,,2,40");
+        const rows = A.playerRows(groups.players);
+        check(rows[1][10] === 80 && rows[1][11] === 90 && rows[2][11] === 10);
+        check(!A.reportHTML(groups,["<script>"]).includes("<script>"));
+        const data = A.gameRows(games,new Map());
+        check(data[0].length === data[1].length && data.length === 6);
+    });
+    test("Spreadsheet exports preserve text, numeric cells, local delimiters and ZIP structure", async () => {
+        const old = A.i18n.language;
+        try {
+            for (const lang of ["pl","en"]) {
+                A.i18n.setLanguage(lang);
+                const rows = [["A","B","C"],["=1+1",'Łódź "A"',-3.5]];
+                const csv = A.csv(rows);
+                check(csv.includes("'=1+1") && csv.includes('Łódź ""A""') && csv.includes(lang==="pl"?";-3,5":",-3.5"));
+                const bytes = new Uint8Array(await A.workbook([["Test",rows]]).arrayBuffer());
+                const text = new TextDecoder().decode(bytes);
+                check(text.startsWith("PK") && text.includes("<v>-3.5</v>") && !text.includes("<f>") && text.includes("=1+1"));
+            }
+        } finally { A.i18n.setLanguage(old); }
+    });
     test("Windows expand on schedule without ever crossing the cap", () => {
         const players = ["a","b"].map(id=>({id,revision:1}));
         const history = A.autoplayHistory([],"rapid");

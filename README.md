@@ -1,4 +1,4 @@
-# Chess Arena · SzachArena 2.11.0
+# Chess Arena · SzachArena 2.12.0
 
 A local chess club for autonomous Stockfish matches, tournaments and casual practice. The interface supports Polish and English.
 
@@ -9,9 +9,9 @@ A local chess club for autonomous Stockfish matches, tournaments and casual prac
 3. Choose PL or EN. Start a quick match or open Players to create a group of bots.
 4. To play as White, select **Play the computer**. Set a local display name in Settings or play as a guest. Practice uses Stockfish skill 6. Leaving the page ends this unrated, unsaved game.
 
-## Upgrade from 2.9 or 2.10
+## Upgrade from 2.9–2.11
 
-Export a full JSON backup in the old version **before** moving folders. Open the new version and restore it from Settings. Check your counts before deleting any old installation. The 2.10 and 2.11 releases share a storage key. The app uses a separate key from 2.9 and never opens an old IndexedDB archive. Restored queues start paused. Imported engine profiles retain their previous limits. Choose automatic clock management for each old bot that still has depth 9. Editing the engine creates a new rated revision.
+Export a full JSON backup in the old version **before** moving folders. Open the new version and restore it from Settings. Check your counts before deleting any old installation. Versions 2.10 through 2.12 share a storage key. The app uses a separate key from 2.9 and never opens an old IndexedDB archive. Restored queues start paused. Imported engine profiles retain their previous limits. Choose automatic clock management for each old bot that still has depth 9. Editing the engine creates a new rated revision.
 
 ## Run a club
 
@@ -26,6 +26,26 @@ The automatic setting allows up to eight tables. Manual settings allow up to 24 
 By default, a queue looks for opponents within 50 Elo. After 10, 30 and 60 seconds of waiting, the window widens by 50 points per step. After two minutes it reaches the configured ceiling (250 by default). A player without a suitable opponent waits while others can play. Random selection still respects the ceiling when rating matching is enabled.
 
 Use MultiPV of at least two to give a personality several candidate moves. Stockfish may still return only one line. Profiles score available moves within a loss limit, so an aggressive player can decline an unsound attack. Compare the move statistics on player cards.
+
+## Optional 50% score target
+
+Enable **50% score target** in a queue's pairing settings. It is off by default. It requires Elo matching and switches off random selection. The scheduler adjusts opponent preferences automatically as games finish. It leaves the engine, openings, clocks, results and rating formula unchanged. Tournament and manual pairings are unaffected.
+
+Each bot revision uses up to 20 recent completed local queue games on the same arena, including games from other queues. At least five games are needed for that bot to contribute a preference. A win scores 1, a draw 0.5 and a loss 0. The offset in Elo points is 160 times the sum of scores above or below 0.5, divided by the number of games plus four. For each candidate, subtract their offset from the waiting player's and clamp the desired gap to ±100 Elo. The queue still respects the active rating window, recent opponents and provisional ratings. A limited field can leave no alternative. There is no guaranteed win rate.
+
+The queue card shows its current setting. History, live games, replays and exports use the setting at game start. Older queue records are marked unknown. Manual games and tournaments are grouped outside queues.
+
+## Statistics and export
+
+Use **Statistics → Compare and export**. All formats use the current filters and finished games only. The game table includes both opponents. Player summaries count only sides matching the filters.
+
+- Excel (.xlsx) includes a comparison, player summaries and 29 columns of game data. Each sheet has a frozen header and filters. Import the workbook into Google Sheets if desired.
+- CSV exports a single game or player table in UTF-8. Polish uses semicolons and decimal commas. English uses commas and decimal points.
+- HTML produces a printable summary with the selected filters. Open it locally to print to PDF or copy the tables into Google Docs.
+
+The app never uploads reports. Files contain names and identifiers. Keep them private. Exporting large workbooks temporarily uses additional memory.
+
+Win percentage counts wins only. Score percentage includes half a point per draw. To compare target settings, check the mean absolute distance from 50% in percentage points. Each player revision and arena with at least five filtered games in that group has equal weight. Lower values mean scores are closer to half. Compare similar schedules and sample sizes. The mean pre-game Elo gap only covers games in the rating history. Blank rating cells indicate missing data.
 
 ## Tournaments
 

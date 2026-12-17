@@ -177,6 +177,10 @@
             const item = raw.matchmaking?.[key] ?? fallback;
             matchmaking[key] = typeof fallback === "boolean" ? flag(item) : value(item, 0, 3000);
         }
+        if (matchmaking.target50) {
+            matchmaking.byElo = true;
+            matchmaking.random = false;
+        }
         if (matchmaking.initial > matchmaking.maximum) A.fail("club.rangeError");
         const queueId = id(raw.id);
         const arenaId = choice(raw.arenaId, A.ratedArenas);
@@ -340,6 +344,10 @@
         if (raw.source != null) {
             if (match.event || !match.white.playerId || !match.black.playerId || A.isSelfPlay(match.white, match.black)) A.fail("error.data");
             match.source = choice(raw.source, ["autoplay"]);
+        }
+        if (raw.target50 != null) {
+            if (match.source !== "autoplay") A.fail("error.data");
+            match.target50 = flag(raw.target50);
         }
         if (raw.queueId != null) {
             if (match.source !== "autoplay") A.fail("error.data");

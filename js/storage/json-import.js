@@ -11,7 +11,7 @@
         arenaId: record.arenaId, control: record.control, white: record.white, black: record.black,
         startedAt: record.startedAt, endedAt: record.endedAt, status: record.status, result: record.result,
         termination: record.termination, initialFen: record.initialFen, moves: record.moves, seed: record.seed,
-        event: record.event, source: record.source, queueId: A.queueIdFor(record)
+        event: record.event, source: record.source, target50: record.target50, queueId: A.queueIdFor(record)
     });
     const sameMatch = (a, b) => A.same(matchIdentity(a), matchIdentity(b));
     function playerVersionMatches(snapshot, players) {

@@ -1,6 +1,9 @@
 (function (A) {
     "use strict";
     A.gameSource = record => record.event ? "tournament" : record.source === "autoplay" ? "autoplay" : "manual";
+    A.targetState = match => match.source !== "autoplay" ? "na" :
+        match.target50 == null ? "unknown" : match.target50 ? "on" : "off";
+    A.targetNote = match => match.source === "autoplay" ? " · " + A.label("target." + A.targetState(match)) : "";
     A.queueIdFor = record => record.source === "autoplay" ? record.queueId || A.legacyQueueId : null;
     A.queueById = id => A.store.data.queues.find(queue => queue.id === id);
     A.queueName = queue => queue?.name || A.t("queue.defaultName");
@@ -59,7 +62,7 @@
     function emptyStats() { return { games: 0, ratedGames: 0, players: new Set(), controls: new Map() }; }
     function historiesFor(matches) {
         const activity = new Map(), queues = new Map();
-        const byArena = new Map(A.ratedArenas.map(arena => [arena, { activity, form: new Map(), meetings: new Map() }]));
+        const byArena = new Map(A.ratedArenas.map(arena => [arena, { activity, form: new Map(), recent: new Map(), meetings: new Map() }]));
         for (const match of [...matches].sort(A.byFinish)) {
             if (match.imported || !match.endedAt || A.isSelfPlay(match.white, match.black)) continue;
             const at = Date.parse(match.endedAt);
@@ -67,7 +70,7 @@
             if (a) activity.set(a, at);
             if (b) activity.set(b, at);
             if (match.status !== "finished" || !byArena.has(match.arenaId)) continue;
-            const { form, meetings } = byArena.get(match.arenaId);
+            const { form, meetings, recent } = byArena.get(match.arenaId);
             for (const [id, other, color] of [[a, b, "w"], [b, a, "b"]]) {
                 if (!id) continue;
                 const line = form.get(id) || { balance: 0, games: 0 };
@@ -76,6 +79,13 @@
                 line.lastColor = color;
                 line.lastOpponent = other;
                 form.set(id, line);
+                if (match.source === "autoplay") {
+                    const key = A.ratingKey(color === "w" ? match.white : match.black);
+                    const scores = recent.get(key) || [];
+                    scores.push(match.result === "1/2-1/2" ? 0.5 : Number(match.result === A.win(color)));
+                    if (scores.length > 20) scores.shift();
+                    recent.set(key, scores);
+                }
             }
             if (a && b) {
                 const key = pairingKey(a, b);
@@ -141,6 +151,9 @@
         });
     };
 
+    // Four neutral results temper short streaks. Positive form seeks stronger opponents.
+    A.formOffset = scores => !scores || scores.length < 5 ? 0 :
+        160 * scores.reduce((sum, score) => sum + score - 0.5, 0) / (scores.length + 4);
     const indexes = new WeakMap(), waiting = new Map();
     A.queueWindows = new Map();
     A.clearQueueWindows = () => { waiting.clear(); A.queueWindows.clear(); };
@@ -177,7 +190,8 @@
                 }
             }
             widest = Math.max(widest, range);
-            rows.push({ ...entry, at, start, range, index: rows.length, form: form.get(id) || { balance: 0, games: 0 } });
+            const offset = options.target50 ? A.formOffset(history.recent?.get(profileKey(entry.player))) : 0;
+            rows.push({ ...entry, offset, at, start, range, index: rows.length, form: form.get(id) || { balance: 0, games: 0 } });
         }
         const ordered = [...rows].sort((a,b) => a.start-b.start || a.at-b.at ||
             (options.newcomers && Number(b.rookie)-Number(a.rookie)) || a.form.games-b.form.games || a.player.id.localeCompare(b.player.id));
@@ -191,8 +205,11 @@
                     if (used.has(row)) continue;
                     const repeated = first.form.lastOpponent === row.player.id || row.form.lastOpponent === first.player.id;
                     const played = meetings.get(pairingKey(first.player.id,row.player.id)) || 0;
+                    const desired = A.clamp(first.offset - row.offset, -100, 100);
+                    const distance = options.target50 ? Math.abs(row.rating - first.rating - desired) :
+                        (options.byElo ? gap : 0);
                     const cost = options.random ? Math.random() :
-                        (options.byElo ? gap : 0) + (options.avoid ? Number(repeated)*35 + Math.min(played,10)*2 : 0) +
+                        distance + (options.avoid ? Number(repeated)*35 + Math.min(played,10)*2 : 0) +
                         (options.newcomers && row.rookie !== first.rookie ? 80 : 0);
                     if (cost < best) { best = cost; second = row; }
                     if (!best) break;

@@ -41,7 +41,7 @@
             const queues = A.store.data.queues;
             el("[data-queue-list]").innerHTML = queues.map(queue => `<article class="queue-card" data-queue="${queue.id}">
                 <h2><a href="${queueLink(queue.id)}">${A.escape(A.queueName(queue))}</a></h2>
-                <div>${A.escape(controlText(queue))} · ${tr(queue.rated ? "mode.rated" : "mode.friendly")}</div>
+                <div>${A.escape(controlText(queue))} · ${tr(queue.rated ? "mode.rated" : "mode.friendly")} · ${tr(queue.matchmaking?.target50 ? "target.on" : "target.off")}</div>
                 <p class="subtle" data-queue-status></p><strong data-queue-tables></strong>
                 <div class="actions">${A.btn(toggleLabel(queue), "toggle-queue", queue.enabled ? "" : "primary", queue.enabled ? "pause" : "play")}
                     ${stopButton()}
@@ -81,7 +81,7 @@
         A.pendingQueuePlayers = null;
         const config = original || { ...A.defaults.queue, id: A.id(), playerIds: picked || null,
             parallel: A.autoTableLimit(), rotation: A.leagueArenas };
-        const options = config.matchmaking || A.matchDefaults;
+        const options = { ...A.matchDefaults, ...config.matchmaking };
         const selected = new Set(config.playerIds || []);
         const rotation = new Set(config.rotation.length ? config.rotation : A.leagueArenas);
         const title = original ? A.escape(A.queueName(original)) : tr("queue.new");
@@ -118,6 +118,7 @@
                             typeof val === "boolean" ? A.toggle("mm"+key,"club."+key,val) :
                             A.numberField("mm"+key,"club."+key,val,0,3000)).join("")}</div>
                         <p class="subtle">${tr("club.steps")}</p>
+                        <p class="subtle">${tr("target.help")}</p>
                     </fieldset>
                     <div class="stack" data-roster-box>
                         ${A.field("common.search", '<input name="find" type="search" data-placeholder="player.find">')}
@@ -152,6 +153,12 @@
             updateForm();
         }
         function updateForm() {
+            const targeting = fields.mmtarget50.checked;
+            if (targeting) {
+                fields.mmbyElo.checked = true;
+                fields.mmrandom.checked = false;
+            }
+            fields.mmbyElo.disabled = fields.mmrandom.disabled = targeting;
             fields.mmmaximum.setCustomValidity(+fields.mminitial.value > +fields.mmmaximum.value ? A.t("club.rangeError") : "");
             const filter = fields.roster.value === "selected";
             const mix = fields.rotationMode.value === "mix";

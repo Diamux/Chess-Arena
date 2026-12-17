@@ -32,6 +32,7 @@
     const details = stats => [
         ["stats.games", A.num(stats.games)], ["stats.wins", A.num(stats.wins)], ["stats.draws", A.num(stats.draws)],
         ["stats.losses", A.num(stats.losses)], ["stats.winRate", A.percent(stats.wins / stats.games)],
+        ["report.score", A.num(100*(stats.wins + stats.draws/2)/stats.games, 2)],
         ["stats.drawRate", A.percent(stats.draws / stats.games)],
         ["stats.avgMoves", A.num(stats.averagePlies === null ? null : stats.averagePlies / 2, 1)],
         ["stats.avgAnalysis", A.num(stats.averageMs, 1)], ["stats.avgNodes", A.num(stats.averageNodes, 1)],
@@ -109,9 +110,18 @@
                 ${A.field("common.mode", `<select name="mode">${A.keyOption("", "common.all", "")}
                     ${A.keyOption("rated", "mode.rated", "")}${A.keyOption("friendly", "mode.friendly", "")}</select>`)}
                 ${A.sourceFilter()}
+                ${A.field("club.target50", `<select name="target">${A.keyOption("", "common.all", "")}
+                    ${["on","off","unknown","na"].map(key=>A.keyOption(key,"target."+key,"")).join("")}</select>`)}
                 ${A.field("stats.termination", `<select name="termination">${A.keyOption("", "common.all", "")}
                     ${A.finishedTerminations.map(key => A.keyOption(key, "end." + key, "")).join("")}</select>`)}
             </div>`, { icon: "tools" })}
+            ${A.panel("report.title", `<div class="stack">
+                <div data-comparison></div>
+                <p class="subtle">${tr("report.note")}</p>
+                <div class="actions" data-exports>${A.btn("report.xlsx","export-xlsx","primary","download")}
+                    ${A.btn("report.games","export-games")}
+                    ${A.btn("report.players","export-players")}${A.btn("report.html","export-report")}</div>
+                <p class="subtle">${tr("report.help")}</p></div>`, { icon: "chart" })}
             <div class="columns">
                 ${A.panel("stats.summary", '<div data-stats-summary></div>', { icon: "chart" })}
                 ${A.panel("arena.styles", '<div data-stats-styles></div>', { icon: "people", flush: true })}
@@ -126,7 +136,7 @@
         const val = name => field(name).value;
         const endingPanel = el("#stats-ending-matches"), endingHeading = A.query(endingPanel, "h2");
         endingHeading.tabIndex = -1;
-        let endingPage = 0;
+        let endingPage = 0, selection;
         function choices() {
             const arena = val("arena"), tempo = val("tempo"), revision = val("revision");
             const possible = (arena ? A.arenas[arena].controls : Object.values(A.arenas).flatMap(item => item.controls))
@@ -140,7 +150,7 @@
             field("revision").innerHTML = A.keyOption("", "common.all", revision) + revisions.map(x => A.option(x, A.num(x), revision)).join("");
         }
         function render() {
-            const filters = Object.fromEntries(["arena", "tempo", "player", "revision", "style", "color", "from", "to", "mode", "source", "termination"]
+            const filters = Object.fromEntries(["arena", "tempo", "player", "revision", "style", "color", "from", "to", "mode", "source", "target", "termination"]
                 .map(name => [name, val(name)]));
             const start = filters.from ? new Date(filters.from + "T00:00:00").getTime() : -Infinity;
             const end = filters.to ? new Date(filters.to + "T23:59:59.999").getTime() : Infinity;
@@ -148,6 +158,7 @@
             const selectedSides = new Map();
             const matches = A.completed(A.store.data.matches).filter(match => {
                 if ((filters.arena && match.arenaId !== filters.arena) || (filters.tempo && match.control.id !== filters.tempo) ||
+                    (filters.target && A.targetState(match) !== filters.target) ||
                     (filters.source && A.gameSource(match) !== filters.source) ||
                     (filters.termination && match.termination !== filters.termination) ||
                     (filters.mode && match.rated !== (filters.mode === "rated")) ||
@@ -159,6 +170,11 @@
                 selectedSides.set(match.id, sides);
                 return true;
             });
+            const groups = A.reportGroups(matches, selectedSides, A.store.ratings.changes);
+            selection = { groups, matches, filters };
+            el("[data-comparison]").innerHTML = matches.length ? A.table(A.comparisonKeys,
+                groups.comparison.map(row => row.map((v,i) => i ? A.num(v,2) : A.escape(v)))) : A.empty("empty.filter");
+            for (const button of A.list(root, "[data-exports] button")) button.disabled = !matches.length;
             const customPerspective = filters.player || filters.color || filters.style || filters.revision;
             const stats = customPerspective ? A.statsFor(matches, match => selectedSides.get(match.id)[0][0]) : A.statsAll(matches);
             const insights = A.gameInsights(matches, match => selectedSides.get(match.id)[0][0]);
@@ -222,6 +238,29 @@
             render();
         });
         A.onAction(root, (action, node) => {
+            if (action.startsWith("export-") && selection.matches.length) {
+                const { groups, matches, filters } = selection;
+                const prefix = "Chess-Arena-" + new Date().toISOString().slice(0,10) + "-";
+                if (action === "export-xlsx") {
+                    const workbook = A.workbook([
+                        [A.t("stats.summary"), [A.comparisonKeys.map(k => A.t(k)), ...groups.comparison]],
+                        [A.t("nav.players"), A.playerRows(groups.players)],
+                        [A.t("stats.games"), A.gameRows(matches, A.store.ratings.changes)]
+                    ]);
+                    A.download(prefix + "stats.xlsx", workbook, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+                } else if (action === "export-report") {
+                    const labels = Object.keys(filters).filter(k => filters[k]).map(k => {
+                        const input = field(k);
+                        return input.closest("label").querySelector("span").textContent + " · " +
+                            (input.selectedOptions?.[0]?.textContent || input.value);
+                    });
+                    A.download(prefix + "report.html", A.reportHTML(groups, labels), "text/html;charset=utf-8");
+                } else {
+                    const games = action === "export-games";
+                    const rows = games ? A.gameRows(matches, A.store.ratings.changes) : A.playerRows(groups.players);
+                    A.download(prefix + (games ? "games" : "players") + ".csv", A.csv(rows), "text/csv;charset=utf-8");
+                }
+            }
             if (action === "filter-ending") {
                 const filter = field("termination");
                 filter.value = filter.value === node.dataset.ending ? "" : node.dataset.ending;

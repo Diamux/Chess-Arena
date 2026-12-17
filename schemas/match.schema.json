@@ -667,6 +667,7 @@
         }
       }
     },
+    "target50": { "type": "boolean" },
     "queueId": {
       "$ref": "#/properties/id"
     }
@@ -678,6 +679,7 @@
     ]
   },
   "dependentRequired": {
+    "target50": ["source"],
     "queueId": [
       "source"
     ]
