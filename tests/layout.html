@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SzachArena · Responsive UI tests</title>
+<style>
+ body { margin:12px; font:14px Arial,sans-serif; color:#293a21 }
+ iframe { display:block; height:820px; border:1px solid #879b7a }
+ #results { white-space:pre-wrap }
+</style>
+<h1>SzachArena · Responsive UI tests</h1>
+<p>Use a separate browser profile with no running games. The checks open both clubs without submitting any forms.</p>
+<button id="start">Run checks</button>
+<select id="width" aria-label="Viewport width"><option>390</option><option>320</option><option>768</option><option>1366</option></select>
+<output id="results"></output>
+<iframe title="Test viewport" width="390"></iframe>
+<script src="layout.js?v=2.17.0"></script>
+</html>

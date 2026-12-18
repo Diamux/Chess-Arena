@@ -12,7 +12,7 @@
     }).join("")}</ul>`;
     const latestPlayers = () => {
         const players = A.players().filter(player => !player.archived).slice().sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 5);
-        if (!players.length) return A.empty("empty.players");
+        if (!players.length) return A.empty("empty.players")+A.linkBtn("nav.creator","#creator","","add");
         return A.table(["common.player", "common.style", "common.date"], players.map(player => [
             `<span class="person">${A.avatar(player.avatar, 24, player.color)}${A.profileLink(player.name, player.id)}</span>`,
             A.escape(A.styleName(player.personality.preset)), A.escape(A.date(player.createdAt))
@@ -21,7 +21,7 @@
     A.rankingPreview = (arenaId, length = 5) => {
         const pool = A.store.ratings.pools[arenaId];
         const ratings = pool ? [...pool.values()].sort((a, b) => b.current - a.current || a.profile.name.localeCompare(b.profile.name)) : [];
-        if (!ratings.length) return A.empty("empty.ratings");
+        if (!ratings.length) return A.empty("empty.ratings")+A.linkBtn("nav.arenas","#arenas","","folder");
         return A.table(["rating.place", "common.player", "rating.arenaElo", "stats.games"], ratings.slice(0, length).map((rating, i) => [
             A.num(i + 1), A.profileLink(A.playerById(rating.profile.playerId)?.name || rating.profile.name, rating.profile.playerId),
             A.escape(A.ratingText(rating)), A.num(rating.ratedGames)
@@ -32,8 +32,7 @@
             ${tr("home.welcome", "h1")}<p>${tr("home.welcomeText")}</p>
             <div class="actions">${A.btn("home.quick", "quick", "primary", "play")}${A.linkBtn("home.create", "#creator", "dark", "add")}
                 ${A.linkBtn("nav.practice", "#practice", "dark", "play")}
-                ${A.linkBtn("nav.tournaments", "#tournaments", "dark", "cup")}
-                ${A.linkBtn("nav.queues", "#queues", "dark", "people")}</div>
+</div>
             </div><div class="hero-art" aria-hidden="true">
                 <img class="rook" src="assets/pieces/bR.png" alt="">
                 <img class="pawn" src="assets/pieces/bP.png" alt="">

@@ -1,6 +1,9 @@
 (function (A) {
     "use strict";
     const shapes = {
+        palette: '<path d="M8 1a7 7 0 1 0 0 14c3 0-2-5 3-5s5-9-3-9Z"/><path stroke-width="2.4" d="M4 8h.1M6 5h.1M10 5h.1"/>',
+        access: '<circle cx="8" cy="3" r="1.5"/><path d="M2 5l6 2 6-2M8 7v3l-4 5m4-5 4 5"/>',
+        speaker: '<path d="M1 6h3l4-4v12l-4-4H1ZM11 5q3 3 0 6m2-8q4 5 0 10"/>',
         house: '<path d="M1 7 8 1l7 6M3 6v8h10V6M7 14v-4h3v4"/>',
         folder: '<path d="M1 5V3h5l2 2h7v8H1Z" fill="#edc85f"/><path d="M1 6h14"/>',
         people: '<circle cx="6" cy="5" r="2.5"/><path d="M1.5 13v-2a3.5 3.5 0 0 1 3.5-3.5h2a3.5 3.5 0 0 1 3.5 3.5v2ZM11 3a2.5 2.5 0 0 1 0 5m1 1a3 3 0 0 1 2.5 3v1"/>',

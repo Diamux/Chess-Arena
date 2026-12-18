@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="270" height="155" viewBox="0 0 270 155">
+ <defs>
+  <g id="fir">
+   <path fill="#285440" d="M37 0L17 43L24 40L9 68L19 64L2 98L12 95L0 122L36 114L74 122L62 95L72 98L55 64L65 68L50 40L57 43Z"/>
+   <path fill="#629281" d="M36 8L20 39L33 32L13 65L30 53L8 94L30 80L6 117L36 104Z"/>
+   <path fill="#f3fbff" d="M37 0L17 43L32 32L40 35L46 31L57 43ZM9 68L26 48L20 61L42 57L50 60L48 49L65 68L44 62ZM2 98L21 80L19 89L41 81L54 89L50 77L72 98L39 89Z"/>
+  </g>
+ </defs>
+ <use href="#fir" transform="translate(48 58) scale(.8)"/>
+ <use href="#fir" transform="translate(12 21)"/>
+ <use href="#fir" transform="translate(198 63) scale(.73)"/>
+ <path fill="#e1eff5" d="M0 128Q30 119 89 138T207 141Q245 125 270 130V155H0Z"/>
+ <path fill="white" d="M0 132Q22 122 90 140T208 144Q254 128 270 135V155H0Z"/>
+</svg>

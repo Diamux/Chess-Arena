@@ -55,8 +55,8 @@
     }
     A.communityPanel=()=>{
         if (!A.simulation) return A.panel("sim.title",`<div class="stack">${A.note("sim.intro")}
-            <div class="actions">${A.linkBtn("sim.open","?club=sim#settings/tools","primary","people")}</div></div>`,{icon:"people"});
-        const existing=!!A.players().length;
+            <div class="actions">${A.linkBtn("sim.open","?club=sim#settings/tools","primary","people")}</div></div>`,{icon:"people",className:"club-entry"});
+        const existing=A.players().some(p=>!p.archived);
         return A.panel("sim.title",`<form id="community" class="stack">
             <fieldset class="stack fieldset">
             <div class="form-grid two">
@@ -65,15 +65,40 @@
                 ${A.field("sim.method",'<select name="method">'+["fresh","library"].map(k=>A.keyOption(k,"sim."+k,"fresh")).join("")+'</select>')}
             </div>
             <p class="note" data-method></p>
-            <details class="info"><summary>${tr("ui.advanced")}</summary><div class="details-body stack">
+            <h3>${tr("roster.plan")}</h3>
                 <div class="form-grid three">
-                    ${A.numberField("players","nav.players",512,2,1024)}
                     ${A.numberField("games","stats.games",10000,1,50000)}
                     ${A.numberField("days","sim.days",90,1,3650)}
                     ${A.numberField("cups","nav.tournaments",4,0,100)}
                     ${A.numberField("size","sim.size",8,2,32)}
                     ${A.numberField("queues","nav.queues",4,1,32)}
                 </div>
+            <h3>${tr("roster.title")}</h3>
+            <div class="form-grid two">
+                ${A.field("roster.source",'<select name="source">'+["active","copy","new","mix"].map(k=>
+                    A.keyOption(k,"roster."+k,existing?"active":"new")).join("")+'</select>')}
+                ${A.numberField("players","roster.count",32,1,1024)}
+            </div>
+            <p class="note" data-source-hint></p>
+            <div data-copy hidden>
+                <label class="toggle"><input type="checkbox" name="allCopies">${tr("roster.all")}</label>
+                <div class="copy-list" data-list></div>
+            </div>
+            <fieldset class="stack fieldset" data-create>
+                <legend>${tr("roster.setup")}</legend>
+                <div class="form-grid two">${A.field("bulk.prefix",'<input name="namePrefix" maxlength="35">')}
+                    ${A.toggle("randomLook","sim.look",false)}</div>
+                <fieldset class="stack fieldset" data-personal>
+                    ${A.field("common.style",'<select name="playstyle">'+A.keyOption("mixed","bulk.mixed","mixed")+A.keyOption("weighted","sim.styleMix","mixed")+A.styleOptions("mixed",false,!!A.store)+'</select>')}
+                    <div data-style-mix hidden class="form-grid three">${A.simStyles.map((k,i)=>A.numberField("mix"+i,"style."+k,1,0,100)).join("")}</div>
+                    ${A.distributionFields()}
+                    <p class="note" data-strength-help></p>
+                    <details class="info"><summary>${tr("prefs.engine")}</summary><div class="details-body">
+                        ${A.engineFields(A.effectiveEngine(A.defaults.engine))}
+                        ${A.note("guide.engineText")}</div></details>
+                </fieldset>
+            </fieldset>
+            <details class="info"><summary>${tr("ui.advanced")}</summary><div class="details-body stack">
                 <div class="form-grid two">
                     ${select("calendar",["flat","evening","weekend","season","hours"])}
                     ${select("pairMode",["standard","ranked","target","customGap"])}
@@ -87,18 +112,14 @@
                     <div class="form-grid two">${select("power",["balanced","eco","fast"])}
                     ${select("tempo",["depth4","depth3","depth6","depth9","depth12","depth80"])}</div>
                     ${A.note("sim.limits")}
-                    ${existing? A.note("sim.roster"):`
-                    ${A.field("common.style",'<select name="playstyle">'+A.keyOption("mixed","bulk.mixed","mixed")+A.keyOption("weighted","sim.styleMix","mixed")+A.styleOptions("mixed",false,!!A.store)+'</select>')}
-                    <div data-style-mix hidden class="form-grid three">${A.simStyles.map((k,i)=>A.numberField("mix"+i,"style."+k,1,0,100)).join("")}</div>
-                    ${A.distributionFields()}${A.engineFields(A.effectiveEngine(A.defaults.engine))}`}
                 </fieldset>
-                ${existing?"":A.field("bulk.prefix",'<input name="namePrefix" maxlength="35">')+A.toggle("randomLook","sim.look",false)}
+                ${A.note("guide.pairing")}
                 ${A.toggle("live","sim.autoplay",false)}
                 ${A.note("sim.rules")}
             </div></details>
-            <p data-estimate></p>
-            <div class="actions"><button type="submit" class="btn primary">${A.icon("play")}${tr(existing?"sim.extend":"sim.create")}</button>
-                ${A.linkBtn("sim.back","index.html#settings/tools")}</div>
+            <h3>${tr("roster.summary")}</h3><div data-estimate></div>
+            <div class="actions"><button type="submit" class="btn primary">${A.icon("play")}${tr("sim.create")}</button>
+                </div>
             </fieldset>
             <div data-working hidden class="stack">
                 <progress data-aria="sim.generator"></progress><div data-speed></div>
@@ -109,25 +130,45 @@
             <p class="inline-error" data-error role="alert" hidden></p>
             <div class="actions" data-done hidden>${A.linkBtn("nav.statistics","#statistics","primary","chart")}
                 ${A.linkBtn("nav.tournaments","#tournaments")}${A.linkBtn("nav.queues","#queues")}
-                ${A.btn("sim.more","sim-more")}${A.linkBtn("sim.back","index.html#settings/tools")}</div>
+                ${A.btn("sim.more","sim-more")}</div>
         </form>`,{icon:"people"});
     };
     A.bindCommunity=root=>{
         const form=root.querySelector("#community");
         if (!form) return;
         const el=s=>form.querySelector(s), f=form.elements, keys=["players","games","days","cups","queues","size"];
-        const existing=!!A.players().length;
+        const active=A.players().filter(p=>!p.archived);
+        for (const k of ["active","mix"]) f.source.querySelector('[value="'+k+'"]').disabled=!active.length;
+        let main=null;
+        const chosen=()=>main?.filter((p,i)=>el("[data-list]").children[i].firstElementChild.checked) || [];
+        async function loadMain() {
+            main=[];
+            el("[data-list]").textContent=A.t("roster.loading");
+            try {
+                main=await A.mainClubPlayers();
+                el("[data-list]").innerHTML=main.map(p=>`<label class="toggle"><input type="checkbox" checked>${A.escape(p.name)}</label>`).join("") || A.txt("roster.empty");
+                f.allCopies.checked=!!main.length;
+            } catch { el("[data-list]").textContent=A.t("roster.failed"); }
+            update();
+        }
         A.bindEngineFields(form);
         const opts=()=>({...Object.fromEntries(keys.map(k=>[k,Number(f[k].value)])),
-            live:f.live.checked,fresh:f.method.value==="fresh",useRoster:existing,
+            live:f.live.checked,fresh:f.method.value==="fresh",source:f.source.value,
             power:f.power.value,calendar:f.calendar.value,fromHour:+f.fromHour.value,toHour:+f.toHour.value,
             tempo:f.tempo.value,prefix:f.namePrefix?.value.trim(),randomLook:f.randomLook?.checked});
         function config() {
             const o=opts();
+            if (o.source==="copy") {
+                o.copies=chosen();
+                if (o.copies.length<2) A.fail("sim.pick");
+                o.players=o.copies.length;
+            } else if (o.source==="active") o.players=active.length;
+            else if (o.source==="mix") o.players+=active.length;
+            if (o.players>1024 || o.players<2*o.queues || (o.cups && o.size>o.players)) A.fail("sim.bounds");
             if (o.calendar==="hours" && o.fromHour>=o.toHour) A.fail("sim.hourError");
             const mode=f.pairMode.value, maximum=mode==="standard"?250:mode==="customGap"?+f.gap.value:100;
             o.matchmaking={target50:mode==="target",initial:maximum,maximum};
-            if (o.fresh && !existing) {
+            if (o.fresh && ["mix","new"].includes(o.source)) {
                 o.style=f.playstyle.value;
                 if (o.style==="weighted") {
                     o.mix=A.simStyles.map((_,i)=>+f["mix"+i].value);
@@ -143,8 +184,22 @@
             field.closest("label").hidden=!active;
         }
         function update() {
-            if (existing) { f.players.value=A.players().filter(p=>!p.archived).length; f.players.disabled=true; }
-            const {players,games,days,cups,queues,size,fresh}=opts();
+            const {games,days,cups,queues,size,fresh,source}=opts();
+            const create=source==="new" || source==="mix", copy=source==="copy";
+            const old=source==="active" || source==="mix" ? active.length : 0;
+            const count=copy ? chosen().length : create ? Number(f.players.value) : 0;
+            const players=count+old;
+            show(f.players,create);
+            el("[data-copy]").hidden=!copy;
+            if (copy && !main) loadMain();
+            if (copy && main.length) {
+                f.allCopies.checked=count===main.length;
+                f.allCopies.indeterminate=count>0 && count<main.length;
+            }
+            el("[data-create]").hidden=el("[data-create]").disabled=!create;
+            el("[data-personal]").hidden=el("[data-personal]").disabled=!fresh;
+            el("[data-source-hint]").textContent=A.t("roster."+source+"Hint",{count:active.length})+" "+(fresh?"":A.t("sim.custom"));
+            el("[data-strength-help]").textContent=A.t("guide."+f.strengthType.value);
             show(f.size,!!cups);
             show(f.fromHour,f.calendar.value==="hours");
             show(f.toHour,f.calendar.value==="hours");
@@ -158,8 +213,15 @@
             }
             el("[data-method]").textContent=A.t(fresh?"sim.freshHint":"sim.fastHint");
             const cost=games*(fresh?({eco:550,standard:2600,full:18000}[A.store.data.settings.detail]):215)+players*260+cups*size*130;
-            el("[data-estimate]").textContent=A.t("sim.estimate",{players,games:A.num(games),days,cups,queues,
-                fixtures:cups*size*(size-1)/2,mb:A.num(cost/1048576,2)});
+            const strength=f.strengthType.value;
+            const rows=[["roster.active",old],[copy?"roster.copied":"roster.count",count],["nav.players",players]];
+            if (create && fresh) rows.push(["bulk.strength",A.t("dist."+strength)+
+                (["elo","skill","bell"].includes(strength) ? " · "+f.lowestSkill.value+"–"+f.highestSkill.value :
+                 strength==="fixed" ? " · "+A.strength(A.engineFromForm(form,A.defaults.engine)) : "")]);
+            rows.push(["stats.games",games],["roster.fixtures",cups*size*(size-1)/2],["nav.tournaments",cups],
+                ["nav.queues",queues],["sim.days",days],["sim.method",A.t(fresh?"sim.fresh":"sim.library")],
+                ["roster.space",A.num(cost/1048576,2)+" MiB"]);
+            el("[data-estimate]").innerHTML=A.detailList(rows);
         }
         function apply() {
             const values=scenarios[f.scenario.value];
@@ -193,6 +255,7 @@
                     size:bytes>0?A.num(bytes/1048576,2):"…"});
         }
         form.oninput=e=>{
+            if (e.target===f.allCopies) for (const input of form.querySelectorAll("[data-list] input")) input.checked=f.allCopies.checked;
             if (e.target===f.scenario) return apply();
             if (keys.includes(e.target.name)) f.scenario.value="manual";
             update();

@@ -399,7 +399,7 @@
     A.checkedSettings = raw => {
         object(raw);
         const settings = { ...A.defaults.settings };
-        for (const key of ["ornaments","autosave", "animation", "highlight", "checkHighlight", "coordinates", "soundMove", "soundCapture", "soundCheck", "soundEnd"]) {
+        for (const key of ["snowfall","ornaments","autosave", "animation", "highlight", "checkHighlight", "coordinates", "soundMove", "soundCapture", "soundCheck", "soundEnd"]) {
             if (A.own(raw, key)) settings[key] = flag(raw[key]);
         }
         if (raw.detail != null) settings.detail = choice(raw.detail, ["eco","standard","full"]);

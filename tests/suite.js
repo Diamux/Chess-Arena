@@ -107,6 +107,50 @@
             check(A.same(result,A.store.data));
         } finally { A.pauseRequested=false; A.store=previous; A.simulation=mode; }
     });
+    test("Adding, copying and mixing rosters never changes original players",async()=>{
+        const prior=A.store, mode=A.simulation;
+        const players=[A.makePlayer("One"),A.makePlayer("Two")];
+        const original=A.clone(players);
+        const cfg={games:4,days:2,cups:0,queues:1,size:2,players:2};
+        const signal=new AbortController().signal;
+        try {
+            A.simulation=true;
+            A.store={data:{players,queues:[],matches:[],tournaments:[]}};
+            for (const source of ["active","new","mix","copy"]) {
+                const total=source==="mix" ? 4 : 2;
+                const batch=await A.buildCommunity({...cfg,source,players:total,copies:players},()=>{},signal);
+                const ids=batch.queues[0].playerIds;
+                check(ids.length===total);
+                check(players.every(p=>ids.includes(p.id)===(source==="active" || source==="mix")));
+                check(batch.players.length===(source==="active"?0:2));
+                check(batch.players.every(p=>!players.some(old=>old.id===p.id || old.name===p.name)));
+                if (source==="copy") check(batch.players.every((p,i)=>A.same(p.engine,players[i].engine) && A.same(p.personality,players[i].personality)));
+                check(A.same(original,players));
+            }
+        } finally { A.store=prior; A.simulation=mode; }
+    });
+    test("A paused copy batch resumes with its own players and can be discarded",async()=>{
+        const prior=A.store, mode=A.simulation;
+        const cfg={source:"copy",players:2,games:4,cups:0,size:2,queues:1,days:1,
+            copies:[A.makePlayer("One"),A.makePlayer("Two")]};
+        const signal=new AbortController().signal;
+        try {
+            A.simulation=true;
+            const db={players:[A.makePlayer("Local")],matches:[],queues:[],tournaments:[]};
+            A.store={data:A.clone(db),transact:async(reason,fn)=>fn(A.store.data)};
+            A.pauseRequested=true;
+            await A.generateCommunity(cfg,()=>{},signal);
+            check(!A.store.data.pending.options.copies && A.store.data.players.length===3);
+            await A.finishCommunity(true);
+            check(A.store.data.players.length===1 && !A.store.data.queues.length);
+            await A.generateCommunity(cfg,()=>{},signal);
+            const ids=A.store.data.players.slice(1).map(p=>p.id);
+            cfg.copies.length=0;
+            A.pauseRequested=false;
+            await A.generateCommunity(null,()=>{},signal);
+            check(A.store.data.matches.length===4 && A.store.data.matches.every(m=>ids.includes(m.white.playerId) && ids.includes(m.black.playerId)));
+        } finally { A.pauseRequested=false; A.store=prior; A.simulation=mode; }
+    });
     test("Generator defaults to fresh games and renders both locales",()=>{
         const players=A.players, mode=A.simulation, lang=A.i18n.language;
         try {

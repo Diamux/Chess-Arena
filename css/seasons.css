@@ -1,0 +1,85 @@
+/* Painted borders stay outside the controls and the playing surface. */
+.masthead, .theme-preview, .brand-mark { position:relative; }
+.theme-preview {
+    padding:16px; background:linear-gradient(var(--green),var(--deep)); color:white;
+    font: bold 20px "Trebuchet MS",Arial,sans-serif; text-shadow:0 1px #163a23;
+}
+.theme-preview[data-season=classic] { --green:#517b2a; --deep:#365420; }
+:root:not([data-contrast=high])[data-season]:not([data-season=classic]) .hero {
+    background:radial-gradient(ellipse at 70% 0,#ffffff1c,transparent 58%),linear-gradient(115deg,var(--deep),var(--green));
+}
+:root:not([data-contrast=high]):is([data-season=winter],[data-season=christmas]) {
+    background-color:#e1edf0;
+    background-image:radial-gradient(#9fbcca80 .8px,transparent 1px),linear-gradient(#ecf6fb,#dce9eb 460px);
+}
+:root:not([data-contrast=high])[data-ornaments=true]:is([data-season=winter],[data-season=christmas]) {
+    --cap:url("../assets/seasons/snow.svg");
+    --firs:url("../assets/seasons/firs.svg");
+}
+:root:not([data-contrast=high])[data-ornaments=true][data-season=christmas] {
+    --garland:url("../assets/seasons/garland.svg");
+    --hat:url("../assets/seasons/hat.svg");
+}
+.masthead::before, .theme-preview::before, .masthead::after, .theme-preview::after,
+.brand-mark::after, .hero-art::after, .hero::after, .flurry {
+    position:absolute; pointer-events:none; content:"";
+}
+.masthead::before, .theme-preview::before {
+    inset:-8px 0 auto; height:26px; z-index:2;
+    background:var(--cap,none) repeat-x top left / 50% 100%;
+    filter:drop-shadow(0 2px 1px #10304c55);
+}
+.brand-mark::after { width:80%; height:58%; left:6%; top:-26%; transform:rotate(-15deg); background:var(--hat,none) center/contain no-repeat; }
+.masthead::after, .theme-preview::after {
+    width:32%; left:48%; top:1px; bottom:0;
+    background:var(--garland,none) center top / contain no-repeat;
+}
+.theme-preview { --cap:none; --garland:none; }
+.theme-preview[data-ornaments=true]:is([data-season=winter],[data-season=christmas]) { --cap:url("../assets/seasons/snow.svg"); }
+.theme-preview[data-ornaments=true][data-season=christmas] { --garland:url("../assets/seasons/garland.svg"); }
+.theme-preview::after { left:auto; right:3%; width:42%; }
+.hero-art::after { inset:0; background:var(--firs,none) right bottom/90% auto no-repeat; }
+.hero-art img { z-index:1; }
+.hero::after { right:0; bottom:-9px; height:24px; width:45%; background:var(--cap,none) center/100% 100%; transform:rotate(180deg); z-index:1; }
+:root[data-ornaments=true]:not([data-contrast=high])[data-season=christmas] .hero-art {
+    background:radial-gradient(ellipse at 60% 65%,#ffd98654,transparent 62%);
+}
+@media (min-width:1320px) {
+    body::before { content:""; position:fixed; z-index:-1; inset:auto 0 0; height:155px; background:var(--firs,none) repeat-x bottom; }
+}
+.flurry { display:none; }
+@media (prefers-reduced-motion:no-preference) {
+    :root[data-snowfall=true][data-ornaments=true]:is([data-season=winter],[data-season=christmas]):not([data-motion=reduce],[data-contrast=high]) .flurry {
+        display:block; inset:0; overflow:hidden;
+    }
+    .flurry::before, .flurry::after {
+        content:""; position:absolute; inset:-120px 0 0;
+        background:radial-gradient(circle,#fff 1px,transparent 1.8px) 0 0/97px 60px,
+            radial-gradient(circle,#fff9 1.5px,transparent 2px) 35px 20px/167px 120px;
+        animation:snowfall 12s linear infinite; opacity:.65;
+    }
+    .flurry::after { animation-duration:19s; animation-delay:-6s; background-position:54px 25px,100px 46px; opacity:.4; }
+    @keyframes snowfall { to { transform:translateY(120px); } }
+}
+.brand, .mast-tools { position:relative; z-index:1; }
+[data-season=spring] { --sprig:"❀ ❧"; }
+[data-season=summer] { --sprig:"☀"; }
+[data-season=autumn] { --sprig:"❦ ❧"; }
+[data-season=easter] { --sprig:"❀ ✿ ❀"; }
+[data-season=halloween] { --sprig:"☾ ✧"; }
+:root[data-ornaments=true]:not([data-contrast=high]) .brand::after {
+    content:var(--sprig,none); color:#ffe1a0; font-size:20px;
+}
+@media (max-width:970px) {
+    .masthead::after { left:auto; right:22%; width:23%; }
+    .brand::after { display:none; }
+}
+@media (max-width:760px) {
+    .masthead::before, .theme-preview::before { height:18px; top:-5px; background-size:100% 100%; }
+    .masthead::after { display:none; }
+    .theme-preview { font-size:16px; padding:12px; }
+    .hero-art::after { background-size:100% auto; }
+}
+@media (forced-colors:active) {
+    .masthead::before,.masthead::after,.brand-mark::after,.hero::after,.hero-art::after,.flurry { display:none!important; }
+}

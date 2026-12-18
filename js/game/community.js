@@ -140,12 +140,37 @@
             !A.integer(cups,0,100) || !A.integer(queues,1,32) || !A.integer(size,2,32) ||
             base.queues+queues>A.maxQueues || base.tournaments+cups>1000 ||
             base.matches+games>50000 || cups*size*(size-1)/2+queues>games) A.fail("sim.bounds");
-        if (!useRoster && base.players) A.fail("sim.existing");
+        const source=options.source || (useRoster ? "active" : "new");
+        if (!["new","active","copy","mix"].includes(source)) A.fail("sim.bounds");
         const end=resume?.end ?? Date.now()-1, seed=resume?.seed || A.id();
         const last=db.matches.reduce((at,m)=>Math.max(at,Date.parse(m.endedAt||m.startedAt)),0);
         const start=resume?.start ?? Math.max(end-days*day,last+1);
         if (end-start<games*8) A.fail("sim.period");
-        const roster=useRoster || resume ? db.players.filter(p=>!p.archived) : Array.from({length:players},(_,i)=>player(i,start,options,seed));
+        // The first checkpoint appends only new profiles. Resume from that exact
+        // slice, even if the main club has since been edited or removed.
+        const active=db.players.slice(0,base.players).filter(p=>!p.archived);
+        const includeActive=source==="active" || source==="mix";
+        const added=resume ? db.players.slice(base.players) : [];
+        if (!resume && source!=="active") {
+            const count=players-(includeActive ? active.length : 0);
+            if (count<1 || base.players+count>4000) A.fail("sim.bounds");
+            const names=new Set(db.players.map(p=>p.name.toLowerCase()));
+            if (source==="copy" && options.copies?.length!==count) A.fail("sim.pick");
+            for (let i=0;i<count;i++) {
+                const row=source==="copy" ? A.checkedPlayer({...options.copies[i], id:A.id(), revision:1,
+                    revisions:[],category:"other",archived:false,createdAt:iso(start),updatedAt:iso(start)}) :
+                    player(i,start,options,seed);
+                const name=row.name;
+                for (let n=2;names.has(row.name.toLowerCase());n++) {
+                    const suffix=" ("+n+")";
+                    row.name=name.slice(0,48-suffix.length)+suffix;
+                }
+                names.add(row.name.toLowerCase());
+                added.push(row);
+            }
+        }
+        const roster=includeActive ? active.concat(added) : added;
+        if (options.source && roster.length!==players) A.fail("sim.bounds");
         if (roster.length<2*queues || roster.length>1024 || (cups && size>roster.length)) A.fail("sim.bounds");
         if (!fresh && roster.some(p=>!A.librarySide(p,p.personality.preset))) A.fail("sim.custom");
         const arenaId="unlimited",control=A.arenas.unlimited.controls.find(c=>c.id===(fresh && options.tempo || "depth4"));
@@ -172,11 +197,12 @@
         const engines=[], stop=()=>engines.forEach(e=>e.close());
         const chunk=fresh ? (control.search.value>=9 ? 6 : 20) : 960;
         let done=resume?.done||0, next=0, savedAt=performance.now();
-        const state={options,base,seed,start,end,cursors,detail};
+        const {copies,pause,...savedOptions}=options;
+        const state={options:savedOptions,base,seed,start,end,cursors,detail};
         async function checkpoint() {
             if (!save) return;
             signal.throwIfAborted();
-            await save({...state,done}, {matches,queues:configs,tournaments,players:useRoster?[]:roster});
+            await save({...state,done}, {matches,queues:configs,tournaments,players:added});
             matches.length=0;
             savedAt=performance.now();
         }
@@ -259,7 +285,7 @@
                 }
             }
         } finally { signal.removeEventListener("abort",stop); stop(); }
-        return {players:useRoster?[]:roster,matches,tournaments,queues:configs};
+        return {players:added,matches,tournaments,queues:configs};
     };
     async function locked(action) {
         if (!navigator.locks?.request) return action();

@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 70">
+ <defs>
+  <radialGradient id="ruby" cx=".28" cy=".27" r=".72"><stop stop-color="#fff1d2"/><stop offset=".28" stop-color="#e95c43"/><stop offset="1" stop-color="#881d1d"/></radialGradient>
+  <radialGradient id="gold" cx=".3" cy=".2" r=".8"><stop stop-color="#fff"/><stop offset=".4" stop-color="#ffdb6f"/><stop offset="1" stop-color="#a46415"/></radialGradient>
+  <g id="b"><path stroke="#0a3222" stroke-width="4" d="M-21 -4L13 3M-16 7L13 1M-7 -8L14 3"/><path fill="none" stroke="#639356" stroke-width="2" d="M-16 -4L7 1M-18 4L6 2M0 -7L12 2M-5 9L10 2"/><path stroke="#a3ba73" d="M-17 1L4 1M-10 7L3 3"/></g>
+  <g id="strand"><path fill="none" stroke="#163e27" stroke-width="10" d="M0 1Q80 47 172 1"/>
+   <use href="#b" transform="translate(16 9) rotate(25)"/><use href="#b" transform="translate(40 18) rotate(18)"/><use href="#b" transform="translate(62 23)"/><use href="#b" transform="translate(84 24)"/><use href="#b" transform="translate(105 23) rotate(-8)"/><use href="#b" transform="translate(130 19) rotate(-16)"/><use href="#b" transform="translate(155 10) rotate(-21)"/>
+   <path d="M40 23V37M86 28V46M132 20V35" stroke="#f8d78e"/>
+   <circle cx="40" cy="41" r="6" fill="url(#gold)"/><circle cx="86" cy="52" r="9" fill="url(#ruby)"/><circle cx="132" cy="39" r="6" fill="url(#gold)"/>
+   <g fill="#fff2b0" stroke="#e2bb4d"><circle cx="18" cy="14" r="2.6"/><circle cx="62" cy="25" r="2.6"/><circle cx="113" cy="23" r="2.6"/><circle cx="152" cy="13" r="2.6"/></g>
+  </g>
+ </defs>
+ <use href="#strand" x="8"/><use href="#strand" x="180"/>
+</svg>

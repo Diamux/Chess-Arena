@@ -4,6 +4,31 @@
     document.addEventListener("invalid",event=>{
         for (let node=event.target.parentElement;node;node=node.parentElement) if (node.tagName==="DETAILS") node.open=true;
     },true);
+    // Share interface preferences only. Each club keeps its own game defaults.
+    const prefKey="SzachArena.appearance.v1";
+    const shared=["lang","season","snowfall","ornaments","contrast","textSize","motion","boardTheme","pieceStyle",
+        "boardSize","animation","animationMs","coordinates","highlight","checkHighlight"];
+    function loadPreferences() {
+        try {
+            const raw=JSON.parse(localStorage.getItem(prefKey));
+            if (!raw) return;
+            const checked=A.checkedSettings(raw);
+            for (const k of shared) if (A.own(raw,k)) A.store.data.settings[k]=checked[k];
+        } catch { /* The club still has its own validated settings. */ }
+    }
+    function sharePreferences() {
+        try {
+            localStorage.setItem(prefKey,JSON.stringify(Object.fromEntries(shared.map(k=>[k,A.store.data.settings[k]]))));
+        } catch { /* Storage may be unavailable in private mode. */ }
+    }
+    loadPreferences();
+    if (!A.simulation && !A.store.issue) sharePreferences();
+    window.addEventListener("storage",e=>{
+        if (e.key!==prefKey) return;
+        loadPreferences();
+        applyAppearance();
+        A.i18n.setLanguage(A.store.data.settings.lang);
+    });
     const main = A.query(document, "#content"), nav = A.query(document, "#main-nav");
     const sidebar = A.query(document, "#sidebar"), crumbs = A.query(document, "#breadcrumbs");
     const navIcons = {
@@ -14,9 +39,9 @@
     const navigation = [
         ["home"], ["arenas"], ["live"], ["queues"], ["tournaments"],
         ["players", ["players", "creator", "practice"]], ["results", ["leaderboard", "history", "statistics"]],
-        ["settings", ["settings", "help"]]
+        ["settings"]
     ];
-    const compactLinks = navigation.flatMap(([id, pages]) => pages || [id]);
+    const compactLinks = navigation.flatMap(([id, pages]) => pages || [id]).concat("help");
     let current = null, view = null;
     const tr = A.label;
     const offline = A.query(document, "#engine-status");
@@ -26,6 +51,7 @@
         const html = document.documentElement;
         const season=A.seasonAt(new Date(),A.store.data.settings.season);
         html.dataset.season=season;
+        html.dataset.snowfall=String(A.store.data.settings.snowfall);
         html.dataset.ornaments=String(A.store.data.settings.ornaments);
         html.dataset.contrast = contrast === "high" || (contrast === "system" && systemContrast.matches) ? "high" : "normal";
         html.dataset.textSize = textSize;
@@ -50,7 +76,7 @@
             <summary${currentPage ? " data-current" : ""}>${navIcons[id] ? A.icon(navIcons[id]) : ""}
                 ${tr("nav." + id)} <span class="nav-caret" aria-hidden="true"></span></summary>
             <div class="nav-dropdown">${pages.map(page => link(page)).join("")}</div></details>`;
-        return navigation.map(([id, pages]) => pages ? dropdown(id, pages, "nav-wide") : link(id, "nav-wide")).join("") +
+        return navigation.map(([id, pages]) => pages ? dropdown(id, pages, "nav-wide") : link(id, id==="settings" ? "nav-wide nav-settings" : "nav-wide")).join("") +
             link("home", "nav-compact", "start") + link("live", "nav-compact") +
             dropdown("menu", compactLinks, "nav-compact nav-mobile", !["home", "live"].includes(active));
     }
@@ -203,6 +229,8 @@
         view?.engine?.();
     });
     A.store.changed.on(reason => {
+        if (reason==="external") loadPreferences();
+        if (["settings","reset","import"].includes(reason) && !A.store.dirty) sharePreferences();
         if (reason === "draft") { renderStatus(); return; }
         renderStatus();
         applyAppearance();

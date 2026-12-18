@@ -4,7 +4,7 @@
     const sections = {
         help: ["start", "autoplay", "time", "ranks", "styles","profiles","events","generator","metrics","draws", "data","restore", "offline"],
         about: ["project", "scope","localClub"],
-        privacy: ["local","host","erase"],
+        privacy: ["introPrivacy","local","memory","clubs","compute","host","tracking","exports","erase","policyDate"],
         licenses: ["stockfish", "chess", "art"]
     };
     A.pages.help = (root, id) => {
@@ -12,27 +12,46 @@
         const page = tabs.includes(id) ? id : "help";
         const title = tab => tab==="help" ? "nav.help" : tab==="changes" ? "changes.title" : "help."+tab;
         const key = title(page);
-        const changes = () => '<div class="stack">'+["2.16.0","2.15.0","2.14.0","2.13.0","2.12.1","2.12.0","2.11.0","2.10.0"].map((version,i)=>{
-            const suffix=i===0 ? "Lab" : i===1 ? "Sim" : i===2 ? "Archive" : i-3;
-            return `<details class="info" ${i ? "" : "open"}><summary>v${version} · ${tr("changes.head"+suffix)}</summary>
-                <ul class="release-notes">${i ? "<li>"+tr("changes.body"+suffix)+"</li>" :
-                    ["add","change","improve","speed","fix"].map(k=>`<li><strong>${tr("changes."+k)}</strong> · ${tr("changes."+k+"Text")}</li>`).join("")}</ul></details>`;
-        }).join("")+'</div>';
+        const releases=[
+            ["2.17.0","Portal","2026-12-18","",["add:portalAdd","change:portalChange","improve:portalImprove","fix:portalFix"]],
+            ["2.16.0","Lab","2026-12-18","257eef2b23448f80f0351dfc9bc66db99053659b",["add:addText","change:changeText","improve:improveText","speed:speedText","fix:fixText"]],
+            ["2.15.0","Sim","2026-12-18","438a51e97e69a351c83be56232c6df8b35bc74e2",["add:bodySim","improve:extraSim","speed:speedSim"]],
+            ["2.14.0","Archive","2026-12-18","b6eb27299cfc26931c1c6efb6bb4f73e5627c5e9",["add:bodyArchive","improve:extraArchive"]],
+            ["2.13.0","0","2026-12-18","d25e1fb18ef06af85b42b1ec08244d02d8d41170",["add:body0","improve:extra0"]],
+            ["2.12.1","1","2026-12-17","99d3befce73c26a2d11b90f7def07d8f0d7aecf1",["add:body1","improve:extra1"]],
+            ["2.12.0","2","2026-12-17","9875506d97701b5aa5ab69df3005bf6d0703ae6a",["add:body2","improve:extra2"]],
+            ["2.11.0","3","2026-12-17","c8f7c1af61594fab8cec6ca9586afec1e62fe134",["add:body3","improve:extra3"]],
+            ["2.10.0","4","2026-12-16","d3dce28c2ad9cd94ce6a87d71a41d323ea1278c2",["add:body4","improve:extra4"]]
+        ];
+        const changes = () => '<div class="stack"><div class="actions">'+A.btn("changes.expand","expand")+A.btn("changes.collapse","collapse")+'</div>'+
+            releases.map(([version,suffix,date,sha,notes],i)=>{
+                const url="https://github.com/Diamux/Chess-Arena/"+(sha?"commit/"+sha:"commits/main/");
+                return `<details class="info release" ${i?"":"open"}><summary>v${version} · ${tr("changes.head"+suffix)}
+                    <time datetime="${date}">${date.split("-").reverse().join(".")}</time></summary>
+                    <ul class="release-notes">${notes.map(note=>{
+                        const [kind,body]=note.split(":");
+                        return `<li><strong>${tr("changes."+kind)}</strong> · ${tr("changes."+body)}</li>`;
+                    }).join("")}</ul>
+                    <a href="${url}" target="_blank" rel="noopener noreferrer">${tr(sha?"changes.code":"help.repo")} ↗</a></details>`;
+            }).join("")+'</div>';
         const guide={start:"battle",autoplay:"queues/new",time:"arenas",ranks:"leaderboard",profiles:"creator",
-            styles:"players",events:"tournaments/new",generator:"settings/tools",metrics:"statistics",data:"settings/data",restore:"settings/data"};
+            styles:"players",events:"tournaments/new",generator:"settings/tools",metrics:"statistics",data:"settings/data",restore:"settings/data",exports:"settings/data",erase:"settings/data",memory:"settings/data",policyDate:"help/changes"};
         const doc = (file,title) => `<a href="${file}.html" target="_blank" rel="noopener">${title} ↗</a> · <a href="${file}" download>${tr("doc.save")}</a>`;
         const readme = doc("README.md","README.md");
         const links = page === "licenses" ? `<ul>
             <li>${doc("LICENSE","SzachArena · GPL-3.0-only")}</li><li>${doc("licenses/Stockfish-GPL-3.0.txt","Stockfish GPL-3.0")}</li>
             <li><a href="vendor/stockfish/stockfish-17.1-lite-source.tar.gz" download>Stockfish 17.1 Lite (${tr("help.source")})</a></li>
             <li>${doc("licenses/chess.js.txt","chess.js BSD-2-Clause")}</li>
-            <li>${doc("LICENSES.md","LICENSES.md")}</li></ul>` : page==="privacy" ? "" : "<p>" + readme + "</p>" +
+            <li>${doc("LICENSES.md","LICENSES.md")}</li></ul>` : page==="privacy" ? `<p><a href="https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages#data-collection" rel="noopener noreferrer" target="_blank">${tr("help.hostLink")} ↗</a></p>` : "<p>" + readme + "</p>" +
             (page==="about" ? '<p><a href="https://github.com/Diamux/Chess-Arena" rel="noopener noreferrer" target="_blank">'+tr("help.repo")+' ↗</a></p>' : "");
         root.innerHTML = `<header class="page-title"><h1>${A.icon("book")}${tr(key)}</h1></header>
             <nav class="title-tabs" data-aria="nav.help">
                 ${tabs.map(tab=>`<a href="#help${tab==="help"?"":"/"+tab}"${page===tab?' aria-current="page"':""}>${tr(title(tab))}</a>`).join("")}
             </nav>
-            ${page==="changes" ? changes() : A.panel(key, `<div class="prose">${sections[page].map(section => `${tr("help." + section + ".title", "h3")}
-                <p>${tr("help." + section + ".body")} ${guide[section]?'<a href="#'+guide[section]+'">'+tr("guide.open")+' ↗</a>':""}</p>`).join("")}${links}</div>`, { icon: "help", flush: true })}`;
+            ${page==="changes" ? changes() : `<div class="prose help-copy">${sections[page].map(section => `${tr("help." + section + ".title", "h3")}
+                <p>${tr("help." + section + ".body")} ${guide[section]?'<a href="#'+guide[section]+'">'+tr("guide.open")+' ↗</a>':""}</p>`).join("")}${links}</div>`}`;
+        if (page==="changes") A.onAction(root,action=>{
+            for (const item of root.querySelectorAll(".release")) item.open=action==="expand";
+        });
     };
 })(Arena);

@@ -29,7 +29,7 @@
         categories: ["aggressive", "defensive", "gambit", "other"].map(id => ({ id, name: null })),
         settings: {
             lang: null, arena: "blitz", tempo: "3+2", speed: 1, autosave: true, detail: "standard",
-            season:"auto", ornaments:true, boardTheme: "green", pieceStyle: "classic", boardSize: 440, animation: true,
+            season:"auto", ornaments:true, snowfall:true, boardTheme: "green", pieceStyle: "classic", boardSize: 440, animation: true,
             contrast: "system", textSize: "normal", motion: "system", tables: 0, searchThreads: 1,
             animationMs: 140, highlight: true, checkHighlight: true, coordinates: true,
             soundMove: false, soundCapture: false, soundCheck: false, soundEnd: false, volume: 35,
@@ -46,7 +46,7 @@
     const tableLimit = (settings, hardware) => Math.min(hardware.tables, settings.tables || hardware.automatic);
     window.Arena = {
         seasons:["auto","classic","spring","summer","autumn","winter","christmas","halloween","easter"],
-        simulation: new URLSearchParams(location.search).get("club")==="sim", version: "2.16.0", schemaVersion: 2, engineBuild: "Stockfish 17.1 Lite WASM", startFen, arenas, defaults,
+        simulation: new URLSearchParams(location.search).get("club")==="sim", version: "2.17.0", schemaVersion: 2, engineBuild: "Stockfish 17.1 Lite WASM", startFen, arenas, defaults,
         speeds: [0.25, 0.5, 1, 2, 5, 10, 100],
         avatars: ["wN", "bN", "wK", "bK", "wQ", "bQ", "wR", "bR", "wB", "bB", "wP", "bP"],
         profileColors: ["#597a32", "#436b8c", "#8d5433", "#793e56", "#635c92", "#505a5e", "#236b64", "#9b6b18", "#993d35", "#485577", "#695343", "#48683f"],

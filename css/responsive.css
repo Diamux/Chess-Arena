@@ -65,3 +65,29 @@
 @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { scroll-behavior: auto !important; transition-duration: 0s !important; animation-duration: 0s !important; }
 }
+
+@media (max-width:860px) {
+    #settings-form .form-grid:not(.two), #community .engine-fields { grid-template-columns:repeat(2,minmax(0,1fr)); }
+}
+@media (max-width:700px) {
+    .footer > span:last-child { display:flex; flex-wrap:wrap; gap:4px 12px; }
+    .footer > span:last-child .footer-gap { display:none; }
+    .footer a, .title-tabs a { display:inline-flex; align-items:center; min-height:36px; }
+    .panel-body, .panel-body .fieldset { padding:8px; }
+    .panel-body.flush { padding:0; }
+    #settings-form :is(select,input:not([type=checkbox])), #community :is(select,input:not([type=checkbox])) { min-height:38px; }
+    .field, .toggle { overflow-wrap:anywhere; }
+    .title-tabs { align-items:stretch; }
+    .title-tabs a { border-bottom:1px solid var(--line); }
+}
+@media (max-width:510px) {
+    #settings-form .form-grid, #settings-form .form-grid:not(.two), #community .form-grid, #community .engine-fields { grid-template-columns:minmax(0,1fr); }
+    #community .detail-list > div { gap:8px; overflow-wrap:anywhere; }
+    .slogan { display:none; }
+    .brand-name { font-size:clamp(17px,5.6vw,23px); }
+    .masthead { gap:4px; padding-inline:6px; }
+    .mast-tools { gap:4px; }
+    .top-tools { white-space:nowrap; }
+    .hero-content { padding:12px; }
+    .hero .actions { gap:8px; }
+}

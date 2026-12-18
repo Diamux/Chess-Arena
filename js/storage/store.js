@@ -1,7 +1,7 @@
 (function (A) {
     "use strict";
     const storageKey = document.currentScript?.dataset?.test === "archive" ? "SzachArena.archive-test" : A.simulation ? "SzachArena.sim.v1" : "SzachArena.offline.v2";
-    const libraryURL=new URL("../game/library.js?v=2.16.0",document.currentScript?.src || location.href);
+    const libraryURL=new URL("../game/library.js?v=2.17.0",document.currentScript?.src || location.href);
     const copy = typeof structuredClone === "function" ? data => structuredClone(data) : A.clone;
     const fresh = () => ({
         schemaVersion: A.schemaVersion, gameEpoch: null, lastBackup:null, players: [], matches: [], presets: [],
@@ -40,6 +40,23 @@
         const bytes = Uint8Array.from(atob(value.slice(3)), c => c.charCodeAt(0));
         return new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"))).text();
     }
+    // Read a snapshot only. Never open the main club as a second writable store.
+    A.mainClubPlayers=async()=>{
+        const key="SzachArena.offline.v2";
+        async function read() {
+            const value=localStorage.getItem(key);
+            if (!value) return [];
+            let data;
+            if (value.startsWith("opfs:")) {
+                const archive=new A.Archive(key);
+                await archive.open(true);
+                data=await archive.readManifest(value);
+            } else data=JSON.parse(await decode(value));
+            if (data.schemaVersion!==A.schemaVersion) A.fail("error.version");
+            return data.players.filter(p=>!p.archived).map(p=>A.checkedPlayer(p,false));
+        }
+        return navigator.locks?.request ? navigator.locks.request(key,{mode:"shared"},read) : read();
+    };
     const storageIssue = error => error.name === "SecurityError" ? "storage.unavailable" :
         error.name === "QuotaExceededError" ? "storage.quota" :
         error.message === "error.version" ? "storage.version" : "storage.corrupt";

@@ -44,9 +44,12 @@
                 await this.dir.removeEntry(probe);
             }
         }
+        async readManifest(pointer) {
+            return JSON.parse(await read(this.dir,pointer.slice(5)));
+        }
         async load(pointer) {
             this.manifestSize=(await (await this.dir.getFileHandle(pointer.slice(5))).getFile()).size;
-            const {blocks, ...state} = JSON.parse(await read(this.dir,pointer.slice(5)));
+            const {blocks, ...state} = await this.readManifest(pointer);
             const matches=[], profiles=new Map();
             for (const {id,count} of blocks) {
                 const rows=A.expandProfiles(JSON.parse(await read(this.dir,id+".idx")),profiles);

@@ -1,10 +1,17 @@
-# Chess Arena · SzachArena 2.16.0
+# Chess Arena · SzachArena 2.17.0
 
 A local chess club for autonomous Stockfish matches, tournaments and casual practice. The interface supports Polish and English.
 
+## New in 2.17.0
+
+- Settings now groups General, Appearance, Engine and Data and tools. Both clubs share language, board and portal preferences in this browser. Preview themes, disable decorations or turn off snowfall. Reduced motion stops snow.
+- Open the simulation club under Data and tools. Choose active players, new players only, copies from the main club or active players plus new ones. The count in mixed mode is the number to add. Copies start with new identities and ratings. Names receive a suffix on collision. The main club is read only during copying.
+- Use fresh Stockfish games for custom strength ranges, weights and UCI Elo. Style library requires stock profiles. Check batch totals before starting. Resuming uses the saved roster. Discarding a partial batch also removes its new players.
+- See Help for privacy, local storage, backup and dated release notes.
+
 ## New in 2.16.0
 
-- In **Settings → Tools**, choose Fresh Stockfish for new games or Style library for storage tests. Under Advanced, set peak hours, pairing rules, worker usage and a search ceiling. The Economy profile runs one worker. Balanced and Performance use up to four and eight respectively, subject to device, roster and table limits. Independent games can run concurrently. Elo updates follow the schedule.
+- In **Settings → Data and tools**, choose Fresh Stockfish for new games or Style library for storage tests. Under Advanced, set peak hours, pairing rules, worker usage and a search ceiling. The Economy profile runs one worker. Balanced and Performance use up to four and eight respectively, subject to device, roster and table limits. Independent games can run concurrently. Elo updates follow the schedule.
 - Watch the saved count. Pause finishes the active group and checkpoints it. Stop interrupts the workers and keeps the last successful save. Return to Tools on the same origin to resume. End and keep results releases the club for edits and leaves partial tournaments paused. Discard removes only the new batch. Use one tab. Browsers can suspend background work.
 - The generator saves after groups of up to roughly 960 library games, 20 regular searches or six deep games, or after about 15 seconds at a group boundary. Long searches can exceed this interval. Time and size estimates use measured progress. Keep a backup. Restored backups contain committed results and exclude the active resume cursor.
 - New rosters support uniform and weighted skill levels, center-weighted ranges and native UCI Elo ranges. A style determines how moves are selected. Skill and UCI Elo control engine strength. The first active search limit ends calculation. UCI Elo 1320–3190 is a Stockfish setting, distinct from a club rating. Experimental Novice uses Skill 0, depth up to 3 and seeded oversights without a calibrated Elo value.
@@ -13,7 +20,7 @@ A local chess club for autonomous Stockfish matches, tournaments and casual prac
 
 ## Simulation club
 
-Open **Settings → Tools → Open community generator**. The simulation club has its own local save, ratings, automation and backups. Return to the main club using the link in the banner. Both saves share the browser's storage quota.
+Open **Settings → Data and tools → Open community generator**. The simulation club has its own local save, ratings, automation and backups. Return to the main club using the link in the banner. Both saves share the browser's storage quota.
 
 - **Fresh Stockfish games** is the default. Start with 32 players, 32 games, four four-player round robins and four queues. Each game starts from the initial position. The default search ceiling is depth 4 in Unlimited. The normal candidate selector applies the current side's personality and engine limits. Use this mode to measure a bot's play. You can create or import your own profiles in the simulation club before starting.
 - **Style library** is for testing storage, rankings and reports quickly. It reuses 512 complete Stockfish 17.1 Lite games at depth 4 and MultiPV 4. Each of 64 ordered style pairs has eight games, one from the initial position and seven with a fixed first move by each side. The starts are 1.e4 e5, 1.d4 d5, 1.e4 c5, 1.c4 e5, 1.Nf3 d5, 1.e4 e6 and 1.d4 Nf6. Both profiles must match exactly. The library contains 504 distinct sequences. Repeated games are unsuitable for estimating independent win rates. Keep the bundled indices stable for existing saves.
@@ -44,7 +51,7 @@ Open **Settings → Tools → Open community generator**. The simulation club ha
 3. Choose PL or EN. Start a quick match or open Players to create a group of bots.
 4. To play as White, select **Play the computer**. Set a local display name in Settings or play as a guest. Practice uses Stockfish skill 6. Leaving the page ends this unrated, unsaved game.
 
-## Upgrade from 2.9–2.15
+## Upgrade from 2.9–2.16
 
 Export a full JSON backup in the old version **before** moving folders. Open the new version and restore it from Settings. Check your counts before deleting any old installation. Versions 2.10 through 2.16 share a storage key. Close older tabs before upgrading. After migration, older versions cannot read the archive directly. The app uses a separate key from 2.9 and never opens an old IndexedDB archive. Restored queues start paused. Imported engine profiles retain their previous limits. Choose automatic clock management for each old bot that still has depth 9. Editing the engine creates a new rated revision.
 
@@ -104,7 +111,7 @@ The app runs Stockfish locally and uses no analytics. GitHub Pages logs visitor 
 
 ## Verification
 
-Open tests/index.html to run the regression suite. To replay all 63,129 library plies and check results, openings and move counts, run `node tests/verify-library.cjs` from the repository root with Node 22 or newer. It exercises clocks, rules, queues, ratings, tournament formats, review and the bundled engine. Check the home page and practice mode manually after browser updates. The bundled dependencies are listed in [LICENSES.md](LICENSES.md). Run `sha256sum -c SHA256SUMS` from the extracted directory to check vendor file integrity. No package manager, CDN or remote analytics is used.
+Open tests/index.html to run the regression suite. In a separate browser profile, open tests/layout.html over HTTP to check both languages at 320, 390, 768 and 1366 pixels. To replay all 63,129 library plies and check results, openings and move counts, run `node tests/verify-library.cjs` from the repository root with Node 22 or newer. It exercises clocks, rules, queues, ratings, tournament formats, review and the bundled engine. Check the home page and practice mode manually after browser updates. The bundled dependencies are listed in [LICENSES.md](LICENSES.md). Run `sha256sum -c SHA256SUMS` from the extracted directory to check vendor file integrity. No package manager, CDN or remote analytics is used.
 
 ## License
 
