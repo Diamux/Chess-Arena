@@ -76,6 +76,7 @@
                     this.archive = archive;
                 } catch (error) {
                     if (pointer) throw error;
+                    this.archiveError=error.name;
                 }
                 const data = await this.readDurable();
                 if (previous && !pointer && this.archive) {

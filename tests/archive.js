@@ -8,7 +8,7 @@
         button.disabled=true;
         const store=A.store;
         await store.ready;
-        assert(store.archive?.key===key && !store.issue,store.issue || "OPFS unavailable");
+        assert(store.archive?.key===key && !store.issue,store.issue || "OPFS unavailable ("+A.version+", "+store.archiveError+")");
         if (!verify) {
             status.textContent="Writing games…";
             await store.reset(false);
