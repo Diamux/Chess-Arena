@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 300">
+ <view id="spring" viewBox="0 0 180 60"/>
+ <view id="summer" viewBox="0 60 180 60"/>
+ <view id="autumn" viewBox="0 120 180 60"/>
+ <view id="halloween" viewBox="0 180 180 60"/>
+ <view id="easter" viewBox="0 240 180 60"/>
+ <defs>
+  <g id="flower" fill="#ffefef" stroke="#efbfc4">
+   <ellipse cy="-7" rx="4" ry="7"/><ellipse cy="7" rx="4" ry="7"/>
+   <ellipse cx="7" rx="7" ry="4"/><ellipse cx="-7" rx="7" ry="4"/>
+   <circle r="4" fill="#f3b443"/>
+  </g>
+  <g id="leaf"><path fill="currentColor" d="M0 0Q-7 -26 30 -28Q27 3 0 0Z"/><path stroke="#794f2d" d="M-5 5L22 -20" opacity=".55"/></g>
+  <g id="twig">
+   <path fill="none" stroke="#a9894e" stroke-width="3" d="M10 59Q99 49 159 3M85 43L58 12"/>
+   <use href="#leaf" transform="translate(48 52) scale(-.9 .9)"/>
+   <use href="#leaf" transform="translate(100 36) rotate(-63) scale(.8)"/>
+   <use href="#leaf" transform="translate(125 25) rotate(68)"/>
+  </g>
+  <radialGradient id="sun"><stop stop-color="#fffdd5"/><stop offset="1" stop-color="#f8b735"/></radialGradient>
+ </defs>
+ <g color="#94c358">
+  <use href="#twig"/><use href="#flower" x="59" y="18"/><use href="#flower" x="74" y="43"/>
+  <use href="#flower" transform="translate(142 15) scale(.75)"/>
+ </g>
+ <g transform="translate(83 90)">
+  <circle r="18" fill="url(#sun)"/><circle r="25" fill="none" stroke="#ffe49a" stroke-dasharray="2 7.8" stroke-width="8"/>
+  <path fill="#fff" opacity=".78" d="M-71 17Q-63 7 -54 12Q-44 -5 -33 12Q-17 6 -11 17ZM4 8Q8 -1 19 2Q32 -17 44 2Q60 -4 68 8Z"/>
+ </g>
+ <g transform="translate(0 120)" color="#e2aa3a">
+  <use href="#twig"/><use href="#leaf" transform="translate(86 43) rotate(-23)" color="#c85a31"/>
+  <use href="#leaf" transform="translate(132 20) rotate(107) scale(.8)" color="#d57525"/>
+  <path d="M56 19Q59 48 73 43Q83 31 69 14Z" fill="#c48245"/>
+  <path d="M51 25Q49 12 60 11Q69 8 75 17Z" fill="#693e22" stroke="#e0b364"/>
+ </g>
+ <g transform="translate(0 180)">
+  <path d="M51 4A21 21 0 1 0 69 40Q41 38 51 4" fill="#ffe49a"/>
+  <path fill="none" stroke="#d3d5c7" opacity=".75" d="M180 0H120M180 0V58M180 0L130 50M180 0L120 26M180 0L157 53M168 0Q170 9 180 12M150 0Q154 24 180 30M126 0Q130 43 180 54"/>
+  <path stroke="#8db453" stroke-width="5" d="M99 23L104 12"/>
+  <g fill="#e78026" stroke="#a84a1a"><ellipse cx="98" cy="37" rx="24" ry="16"/><ellipse cx="98" cy="37" rx="14" ry="17"/></g>
+  <path fill="#55311e" d="M84 35L89 28L94 35ZM102 35L107 28L112 35ZM84 40L93 44L96 41L101 44L112 40Q100 56 84 40"/>
+ </g>
+ <g transform="translate(0 240)" color="#9dc75c">
+  <use href="#twig"/>
+  <path fill="#e2ebfb" d="M57 42C57 28 81 1 87 36Q88 55 71 55Q57 55 57 42"/>
+  <path fill="#ffdfa1" d="M89 37C89 15 114 -7 120 35Q120 52 104 52Q89 51 89 37"/>
+  <path stroke="#d64e4d" stroke-width="4" fill="none" d="M59 37L66 43L73 37L80 43L87 37M90 29Q105 37 119 29"/>
+  <use href="#flower" transform="translate(131 44) scale(.75)"/>
+ </g>
+</svg>

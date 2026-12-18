@@ -66,7 +66,7 @@
             </div>
             <p class="note" data-method></p>
             <h3>${tr("roster.plan")}</h3>
-                <div class="form-grid three">
+                <div class="form-grid three" data-plan>
                     ${A.numberField("games","stats.games",10000,1,50000)}
                     ${A.numberField("days","sim.days",90,1,3650)}
                     ${A.numberField("cups","nav.tournaments",4,0,100)}
@@ -98,7 +98,7 @@
                         ${A.note("guide.engineText")}</div></details>
                 </fieldset>
             </fieldset>
-            <details class="info"><summary>${tr("ui.advanced")}</summary><div class="details-body stack">
+            <details class="info" data-advanced><summary>${tr("ui.advanced")}</summary><div class="details-body stack">
                 <div class="form-grid two">
                     ${select("calendar",["flat","evening","weekend","season","hours"])}
                     ${select("pairMode",["standard","ranked","target","customGap"])}
@@ -140,7 +140,8 @@
         const active=A.players().filter(p=>!p.archived);
         for (const k of ["active","mix"]) f.source.querySelector('[value="'+k+'"]').disabled=!active.length;
         let main=null;
-        const chosen=()=>main?.filter((p,i)=>el("[data-list]").children[i].firstElementChild.checked) || [];
+        const list=el("[data-list]");
+        const chosen=()=>main?.filter((p,i)=>list.children[i].firstElementChild.checked) || [];
         async function loadMain() {
             main=[];
             el("[data-list]").textContent=A.t("roster.loading");
@@ -187,7 +188,8 @@
             const {games,days,cups,queues,size,fresh,source}=opts();
             const create=source==="new" || source==="mix", copy=source==="copy";
             const old=source==="active" || source==="mix" ? active.length : 0;
-            const count=copy ? chosen().length : create ? Number(f.players.value) : 0;
+            const copies=copy ? chosen() : [];
+            const count=copy ? copies.length : create ? Number(f.players.value) : 0;
             const players=count+old;
             show(f.players,create);
             el("[data-copy]").hidden=!copy;
@@ -214,19 +216,24 @@
             el("[data-method]").textContent=A.t(fresh?"sim.freshHint":"sim.fastHint");
             const cost=games*(fresh?({eco:550,standard:2600,full:18000}[A.store.data.settings.detail]):215)+players*260+cups*size*130;
             const strength=f.strengthType.value;
-            const rows=[["roster.active",old],[copy?"roster.copied":"roster.count",count],["nav.players",players]];
+            const rows=[["roster.existing",old],[copy?"roster.copied":"roster.count",count],["roster.total",players]];
             if (create && fresh) rows.push(["bulk.strength",A.t("dist."+strength)+
                 (["elo","skill","bell"].includes(strength) ? " · "+f.lowestSkill.value+"–"+f.highestSkill.value :
                  strength==="fixed" ? " · "+A.strength(A.engineFromForm(form,A.defaults.engine)) : "")]);
             rows.push(["stats.games",games],["roster.fixtures",cups*size*(size-1)/2],["nav.tournaments",cups],
                 ["nav.queues",queues],["sim.days",days],["sim.method",A.t(fresh?"sim.fresh":"sim.library")],
                 ["roster.space",A.num(cost/1048576,2)+" MiB"]);
-            el("[data-estimate]").innerHTML=A.detailList(rows);
+            const minimum=Math.max(2*queues,cups ? size : 0);
+            const incompatible=!fresh && (copy ? copies : create && !old ? [] : active).some(p=>!A.librarySide(p,p.personality.preset));
+            const warning=incompatible ? A.t("roster.incompatible") : players>1024 ? A.t("roster.cap") :
+                players<minimum ? A.t("roster.need",{count:minimum}) : "";
+            el("[data-estimate]").innerHTML=A.detailList(rows)+(warning ? `<p class="note warn">${A.escape(warning)}</p>` : "");
+            el('[type="submit"]').disabled=!!warning;
         }
         function apply() {
             const values=scenarios[f.scenario.value];
             if (values) keys.forEach((k,i)=>f[k].value=values[i]);
-            else el("details").open=true;
+            else el("details[data-advanced]").open=true;
             update();
         }
         function render() {

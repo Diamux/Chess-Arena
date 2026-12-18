@@ -2,7 +2,7 @@
 const frame=document.querySelector("iframe"), start=document.querySelector("#start");
 const width=document.querySelector("#width"), results=document.querySelector("#results");
 width.onchange=()=>frame.width=width.value;
-const paint=()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+const paint=()=>new Promise(resolve=>setTimeout(resolve,60));
 async function openPage(path) {
     await new Promise(resolve=>{ frame.onload=resolve; frame.src="../index.html"+path; });
     const w=frame.contentWindow;
@@ -22,6 +22,7 @@ start.onclick=async()=>{
         for (const simulation of [false,true]) {
             const w=await openPage(simulation?"?club=sim#settings/tools":"#home");
             const d=w.document, A=w.Arena;
+            if (simulation) A.mainClubPlayers=async()=>[A.makePlayer("Example A"),A.makePlayer("Example B")];
             check(A.version==="2.17.0","asset version");
             for (const lang of ["en","pl"]) {
                 A.i18n.setLanguage(lang);
@@ -48,17 +49,34 @@ start.onclick=async()=>{
                     }
                     if (simulation) {
                         const f=find("#community").elements;
-                        for (const [field,value] of [[f.source,"new"],[f.strengthType,"skill"]]) {
+                        const set=(field,value)=>{
                             field.value=value;
                             field.dispatchEvent(new w.Event("input",{bubbles:true}));
+                        };
+                        set(f.source,"copy");
+                        await paint();
+                        check(d.querySelectorAll("[data-list] input:checked").length===2,"copy selection");
+                        f.allCopies.click();
+                        check(find('#community [type="submit"]').disabled,"reject empty selection");
+                        f.allCopies.click();
+                        if (!f.source.querySelector('[value="mix"]').disabled) {
+                            set(f.source,"mix");
+                            set(f.players,1024);
+                            check(find('#community [type="submit"]').disabled,"reject oversized roster");
                         }
+                        set(f.source,"new");
+                        set(f.players,32);
+                        set(f.method,"library");
+                        check(find("[data-personal]").disabled,"library disables custom profiles");
+                        set(f.method,"fresh");
+                        set(f.strengthType,"skill");
                         check(!find("[data-range]").hidden && f.lowestSkill.value==="1" && f.highestSkill.value==="20","skill range");
                         check(find("[data-estimate]").textContent.includes("1–20"),"summary");
                     }
                     for (const px of [1366,768,390,320]) {
                         frame.width=px;
                         await paint();
-                        const overflow=d.documentElement.scrollWidth-w.innerWidth;
+                        const overflow=d.documentElement.scrollWidth-d.documentElement.clientWidth;
                         const clipped=[...d.querySelectorAll("main .panel, main input, main select, main button, .mast-tools")].filter(el=>el.getBoundingClientRect().right>w.innerWidth+1);
                         check(overflow<=1 && !clipped.length,[lang,path,px,overflow,...clipped.map(el=>el.name||el.className)].join(" "));
                     }

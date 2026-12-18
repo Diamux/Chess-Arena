@@ -13,26 +13,26 @@
         const title = tab => tab==="help" ? "nav.help" : tab==="changes" ? "changes.title" : "help."+tab;
         const key = title(page);
         const releases=[
-            ["2.17.0","Portal","2026-12-18","",["add:portalAdd","change:portalChange","improve:portalImprove","fix:portalFix"]],
+            ["2.17.0","Portal","2026-12-18","63bbc497480292a7f36e88cdac884d1ccd394990",["add:portalAdd","change:portalChange","improve:portalImprove","fix:portalFix"]],
             ["2.16.0","Lab","2026-12-18","257eef2b23448f80f0351dfc9bc66db99053659b",["add:addText","change:changeText","improve:improveText","speed:speedText","fix:fixText"]],
             ["2.15.0","Sim","2026-12-18","438a51e97e69a351c83be56232c6df8b35bc74e2",["add:bodySim","improve:extraSim","speed:speedSim"]],
             ["2.14.0","Archive","2026-12-18","b6eb27299cfc26931c1c6efb6bb4f73e5627c5e9",["add:bodyArchive","improve:extraArchive"]],
             ["2.13.0","0","2026-12-18","d25e1fb18ef06af85b42b1ec08244d02d8d41170",["add:body0","improve:extra0"]],
-            ["2.12.1","1","2026-12-17","99d3befce73c26a2d11b90f7def07d8f0d7aecf1",["add:body1","improve:extra1"]],
+            ["2.12.1","1","2026-12-17","99d3befce73c26a2d11b90f7def07d8f0d7aecf1",["change:body1","add:extra1"]],
             ["2.12.0","2","2026-12-17","9875506d97701b5aa5ab69df3005bf6d0703ae6a",["add:body2","improve:extra2"]],
             ["2.11.0","3","2026-12-17","c8f7c1af61594fab8cec6ca9586afec1e62fe134",["add:body3","improve:extra3"]],
             ["2.10.0","4","2026-12-16","d3dce28c2ad9cd94ce6a87d71a41d323ea1278c2",["add:body4","improve:extra4"]]
         ];
         const changes = () => '<div class="stack"><div class="actions">'+A.btn("changes.expand","expand")+A.btn("changes.collapse","collapse")+'</div>'+
             releases.map(([version,suffix,date,sha,notes],i)=>{
-                const url="https://github.com/Diamux/Chess-Arena/"+(sha?"commit/"+sha:"commits/main/");
+                const url="https://github.com/Diamux/Chess-Arena/"+"commit/"+sha;
                 return `<details class="info release" ${i?"":"open"}><summary>v${version} · ${tr("changes.head"+suffix)}
                     <time datetime="${date}">${date.split("-").reverse().join(".")}</time></summary>
                     <ul class="release-notes">${notes.map(note=>{
                         const [kind,body]=note.split(":");
                         return `<li><strong>${tr("changes."+kind)}</strong> · ${tr("changes."+body)}</li>`;
                     }).join("")}</ul>
-                    <a href="${url}" target="_blank" rel="noopener noreferrer">${tr(sha?"changes.code":"help.repo")} ↗</a></details>`;
+                    <a href="${url}" target="_blank" rel="noopener noreferrer">${tr("changes.code")} ↗</a></details>`;
             }).join("")+'</div>';
         const guide={start:"battle",autoplay:"queues/new",time:"arenas",ranks:"leaderboard",profiles:"creator",
             styles:"players",events:"tournaments/new",generator:"settings/tools",metrics:"statistics",data:"settings/data",restore:"settings/data",exports:"settings/data",erase:"settings/data",memory:"settings/data",policyDate:"help/changes"};

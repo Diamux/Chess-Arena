@@ -391,7 +391,7 @@ details.info[open] > summary { border-bottom: 1px solid var(--line-light); }
 #settings-form .note, .board-checks, .theme-preview { margin-top:12px; }
 #settings-form .stack > .note { margin:0; }
 [data-unsaved] { font-weight:bold; color:var(--deep); }
-.danger-panel .panel-head { background:linear-gradient(#975145,#763c32); }
+:root[data-season]:not([data-contrast=high]) .danger-panel .panel-head { background:linear-gradient(#975145,#763c32); }
 #community > fieldset { border:none; padding:0; }
 #community h3 { border-bottom:1px solid var(--line); padding-bottom:4px; color:var(--deep); }
 #community [data-personal] { border:none; padding:0; }
@@ -406,3 +406,12 @@ details.info[open] > summary { border-bottom: 1px solid var(--line-light); }
 .release > a { display:inline-block; margin:0 12px 12px; }
 .release-notes li + li { margin-top:4px; }
 .columns.home .empty + a { margin:8px 12px; }
+
+.hint-field:has(> label[hidden]) { display:none; }
+#community [data-plan] { grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr)); }
+#community [data-estimate] .note { margin-top:8px; }
+#community .copy-list .toggle { min-width:0; }
+#community .copy-list .toggle input { flex:none; }
+@media (max-width:510px) {
+    #community [data-plan] { grid-template-columns:repeat(2,minmax(0,1fr)); }
+}

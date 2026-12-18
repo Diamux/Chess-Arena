@@ -62,21 +62,33 @@
     @keyframes snowfall { to { transform:translateY(120px); } }
 }
 .brand, .mast-tools { position:relative; z-index:1; }
-[data-season=spring] { --sprig:"❀ ❧"; }
-[data-season=summer] { --sprig:"☀"; }
-[data-season=autumn] { --sprig:"❦ ❧"; }
-[data-season=easter] { --sprig:"❀ ✿ ❀"; }
-[data-season=halloween] { --sprig:"☾ ✧"; }
-:root[data-ornaments=true]:not([data-contrast=high]) .brand::after {
-    content:var(--sprig,none); color:#ffe1a0; font-size:20px;
+/* Each season has a separate view in the same small illustration. */
+[data-season] { --art:none; }
+[data-season=spring] { --art:url("../assets/seasons/calendar.svg#spring"); }
+[data-season=summer] { --art:url("../assets/seasons/calendar.svg#summer"); }
+[data-season=autumn] { --art:url("../assets/seasons/calendar.svg#autumn"); }
+[data-season=halloween] { --art:url("../assets/seasons/calendar.svg#halloween"); }
+[data-season=easter] { --art:url("../assets/seasons/calendar.svg#easter"); }
+[data-ornaments=true].theme-preview:not([data-season=christmas])::after,
+:root[data-ornaments=true]:not([data-contrast=high],[data-season=christmas]) .masthead::after {
+    background-image:var(--art); background-position:center; background-size:auto 90%;
+}
+.hero-art::after, .hero::after { mask-image:linear-gradient(to right,transparent,#000 22%); }
+.hero-art::after { background-size:auto 94%; }
+:root[data-ornaments=true]:not([data-contrast=high]):is([data-season=winter],[data-season=christmas]) .hero-art :is(.rook,.pawn,.knight) {
+    filter:drop-shadow(0 -3px 0 #f1fbff) drop-shadow(7px 13px 4px #243a2170);
+}
+@media(min-width:1320px) {
+    body::before { mask-image:linear-gradient(to right,black calc(50% - 590px),transparent calc(50% - 590px) calc(50% + 590px),black calc(50% + 590px)); }
 }
 @media (max-width:970px) {
     .masthead::after { left:auto; right:22%; width:23%; }
-    .brand::after { display:none; }
+
 }
 @media (max-width:760px) {
     .masthead::before, .theme-preview::before { height:18px; top:-5px; background-size:100% 100%; }
     .masthead::after { display:none; }
+    .masthead { padding-top:14px; }
     .theme-preview { font-size:16px; padding:12px; }
     .hero-art::after { background-size:100% auto; }
 }
