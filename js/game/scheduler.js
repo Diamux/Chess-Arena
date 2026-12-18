@@ -28,7 +28,7 @@
         if (A.ownsAutomation()) return true;
         if (requesting) return false;
         requesting = true;
-        navigator.locks.request("SzachArena.automation", { ifAvailable: true }, async lock => {
+        navigator.locks.request(A.simulation?"SzachArena.sim.automation":"SzachArena.automation", { ifAvailable: true }, async lock => {
             if (lock) await A.store.refresh();
             requesting = false;
             if (!lock) { A.wakeAutomation(1500); return; }

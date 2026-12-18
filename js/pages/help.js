@@ -12,8 +12,8 @@
         const page = tabs.includes(id) ? id : "help";
         const title = tab => tab==="help" ? "nav.help" : tab==="changes" ? "changes.title" : "help."+tab;
         const key = title(page);
-        const changes = () => '<div class="stack">'+["2.14.0","2.13.0","2.12.1","2.12.0","2.11.0","2.10.0"].map((version,i)=>{
-            const suffix=i ? i-1 : "Archive";
+        const changes = () => '<div class="stack">'+["2.15.0","2.14.0","2.13.0","2.12.1","2.12.0","2.11.0","2.10.0"].map((version,i)=>{
+            const suffix=i===0 ? "Sim" : i===1 ? "Archive" : i-2;
             return `<details class="info" ${i ? "" : "open"}><summary>v${version} · ${tr("changes.head"+suffix)}</summary>
                 <div class="details-body">${tr("changes.body"+suffix)}</div></details>`;
         }).join("")+'</div>';

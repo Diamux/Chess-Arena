@@ -22,15 +22,15 @@
         return blob.size;
     }
     A.packGame = ({pgn, ratingChanges, moves, ...match}) => ({
-        ...match, moves:moves.map(({uci,san,analysisMs,clocks,info,why,variations}) =>
+        ...match, moves:match.sample!=null ? [] : moves.map(({uci,san,analysisMs,clocks,info,why,variations}) =>
             ({uci,san,analysisMs,clocks,...(info && {info}),...(why && {why}),...(variations?.length && {variations})}))
     });
     function summary(match, block, offset) {
         const {moves, review, pgn, ratingChanges, ...head} = match;
         const grades = {w:[],b:[]};
         review?.rows.forEach((row,i)=>{ if (row?.grade) grades[moves[i].color].push(row.grade); });
-        return {...head, archive:{block,offset,grades,totals:A.moveTotals(match),reviewBytes:review ? bytes(review) : 0},
-            opening:moves.slice(0,5).map(m=>m.san), moves:{length:moves.length}};
+        return {...head, archive:{block,offset,grades,totals:match.sample==null ? A.moveTotals(match) : undefined,reviewBytes:review ? bytes(review) : 0},
+            opening:head.sample!=null ? A.lines[head.sample].opening : moves.slice(0,5).map(m=>m.san), moves:{length:moves.length}};
     }
     // A single atomic localStorage pointer publishes immutable files only after all writes succeed.
     A.Archive = class {
@@ -47,9 +47,9 @@
         async load(pointer) {
             this.manifestSize=(await (await this.dir.getFileHandle(pointer.slice(5))).getFile()).size;
             const {blocks, ...state} = JSON.parse(await read(this.dir,pointer.slice(5)));
-            const matches=[];
+            const matches=[], profiles=new Map();
             for (const {id,count} of blocks) {
-                const rows=JSON.parse(await read(this.dir,id+".idx"));
+                const rows=A.expandProfiles(JSON.parse(await read(this.dir,id+".idx")),profiles);
                 if (rows.length!==count || rows.some((r,i)=>r.archive.block!==id || r.archive.offset!==i)) throw Error("archive index");
                 matches.push(...rows);
             }
@@ -60,9 +60,7 @@
             if (!match.archive) return A.packGame(match);
             const {block, offset}=match.archive;
             if (this.cache?.id!==block) this.cache={id:block,rows:JSON.parse(await read(this.dir,block))};
-            const row=this.cache.rows[offset];
-            if (row?.id!==match.id || row.moves.length!==match.moves.length) throw Error("archive record");
-            return row;
+            return A.unpackBlock(match,this.cache.rows[offset]);
         }
         async commit(data, previous, unchanged) {
             const {matches,...state}=data;
@@ -82,12 +80,12 @@
                     }
                     const id=A.id(), games=[], index=[];
                     for (const [j,m] of group.entries()) {
-                        games.push(await this.packed(m));
+                        games.push(A.moveBlock(await this.packed(m)));
                         index.push(m.archive ? {...m,archive:{...m.archive,block:id,offset:j}} : summary(m,id,j));
                     }
                     const text=JSON.stringify(games);
-                    const size=await put(id,text)+await put(id+".idx",JSON.stringify(index));
-                    blocks.push({id,count:group.length,size,raw:new Blob([text]).size});
+                    const size=await put(id,text)+await put(id+".idx",JSON.stringify(A.shareProfiles(index)));
+                    blocks.push({id,count:group.length,size,raw:new Blob([text,JSON.stringify(index)]).size});
                     rows.push(...index);
                 }
                 const name=A.id()+".json";

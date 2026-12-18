@@ -13,6 +13,109 @@
         return move;
     });
     const position = game => new Map([[A.positionKey(game), 1]]);
+    test("Binary moves round-trip including underpromotions and castling",()=>{
+        const line=["e2e4","f7f8q","a7b8n","e1g1","a2a1r","a2a1b"];
+        check(A.same(A.decodeMoves(A.encodeMoves(line.map(uci=>({uci})))),line));
+        expectError(()=>A.decodeMoves(btoa("x")),"error.move");
+        expectError(()=>A.decodeMoves(btoa("xx")),"error.move");
+    });
+    test("Profile sharing preserves historical colors and revisions",()=>{
+        const white=A.snapshot(A.makePlayer("A")), black=A.snapshot(A.makePlayer("B"));
+        const rows=[{white,black},{white,black:{...black,color:"#ffffff",revision:2}}];
+        const packed=A.shareProfiles(rows);
+        check(packed.profiles.length===3 && A.same(A.expandProfiles(packed),rows));
+        packed.rows[0].black=90;
+        expectError(()=>A.expandProfiles(packed),"error.data");
+    });
+    test("Every style pairing has eight indexed searches, with no cross-style substitution",()=>{
+        const counts=new Map();
+        for (const [i,row] of A.lines.entries()) {
+            const key=row.w+"/"+row.b;
+            counts.set(key,(counts.get(key)||0)+1);
+            check(A.decodeMoves(row.line).length===row.length);
+            check(row.totals.w.samples+row.totals.b.samples===row.length-(i<64?0:2));
+        }
+        check(counts.size===64 && [...counts.values()].every(n=>n===8));
+        const p=A.makePlayer("Attack","aggressive");
+        check(A.librarySide(p,"aggressive") && !A.librarySide(p,"defensive"));
+        p.personality.aggression--;
+        check(!A.librarySide(p,"aggressive"));
+    });
+    test("Generator defaults to fresh games and renders both locales",()=>{
+        const players=A.players, mode=A.simulation, lang=A.i18n.language;
+        try {
+            A.players=()=>[];
+            for (const language of ["en","pl"]) {
+                A.i18n.setLanguage(language);
+                A.simulation=false;
+                check(A.communityPanel().includes("?club=sim#settings"));
+                A.simulation=true;
+                const form=A.communityPanel();
+                check(form.includes('data-t="sim.fresh" selected') && form.includes('data-t="sim.start" selected'));
+                for (const [,key] of form.matchAll(/data-t="([^"]+)"/g)) check(A.i18n.has(key),key);
+            }
+        } finally { A.players=players; A.simulation=mode; A.i18n.setLanguage(lang); }
+    });
+    test("Simulation scheduling, disjoint queues, results, cancellation and profile guards",async()=>{
+        const previous=A.store, mode=A.simulation;
+        const db={players:[],queues:[],tournaments:[],matches:[]};
+        const cfg={players:32,games:500,days:7,cups:4,size:8,queues:4,live:true};
+        const build=signal=>A.buildCommunity(cfg,()=>{},signal);
+        const ctrl=new AbortController();
+        const fails=async key=>{
+            try { await build(ctrl.signal); } catch(error) { check(error.message===key || error.name===key); return; }
+            check(false);
+        };
+        try {
+            A.simulation=false;
+            A.store={data:db};
+            await fails("sim.busy");
+            A.simulation=true;
+            const batch=await build(ctrl.signal);
+            check(batch.matches.length===500 && batch.queues.length===4 && batch.tournaments.length===4);
+            check(new Set(batch.queues.flatMap(q=>q.playerIds)).size===32);
+            const ids=new Map(batch.queues.map(q=>[q.id,new Set(q.playerIds)]));
+            let last="";
+            for (const m of batch.matches) {
+                check(m.startedAt>last && m.white.playerId!==m.black.playerId);
+                last=m.endedAt;
+                if (!m.event) check(ids.get(m.queueId).has(m.white.playerId) && ids.get(m.queueId).has(m.black.playerId));
+                check(A.checkedMatch(m,true).result===m.result);
+            }
+            check(A.getRatingIndex(batch.matches).changes.size===500);
+            for (const event of batch.tournaments) {
+                const state=A.tournamentProgress(event,batch.matches);
+                check(state.complete && state.results.size===28);
+                check(A.tournamentPlacements(event,state).reduce((sum,r)=>sum+r.earnings,0)===10000);
+            }
+            const m=batch.matches[0];
+            check(A.checkedMatch(m).moves.length===m.moves.length);
+            const [header,row]=A.gameRows([m],new Map());
+            check(header.length===row.length && row.at(-1)===m.sample && row[13]===null);
+            check(A.checkedMatch(m).pgn.includes("SIM #"+m.sample));
+            expectError(()=>A.checkedMatch({...m,termination:"flag"},true),"sim.invalid");
+            db.players=batch.players;
+            cfg.useRoster=true;
+            db.players[0].personality.defense++;
+            await fails("sim.custom");
+            db.queues=batch.queues;
+            await fails("sim.busy");
+            ctrl.abort();
+            await fails("AbortError");
+        } finally { A.store=previous; A.simulation=mode; }
+    });
+    test("Compressed frames round-trip and reject a truncated archive",async()=>{
+        if (!window.CompressionStream || !window.DecompressionStream) return;
+        const m={white:{name:"W"},black:{name:"B"},id:"a",compact:true,control:{whiteMs:30},
+            moves:[{uci:"e2e4",clocks:{w:29,b:30},analysisMs:1}]};
+        const raw={kind:"szacharena-backup",matches:Array(257).fill(m)};
+        const file=await A.compressBackup(raw);
+        const restored=await A.readCompressed(file);
+        check(restored.matches.length===257 && A.same(restored.matches[256],m));
+        let rejected=false;
+        try { await A.readCompressed(file.slice(0,-1)); } catch { rejected=true; }
+        check(rejected);
+    });
     test("Castling, en passant, promotion, and illegal moves", () => {
         const game = new Chess();
         moves(game, "e2e4 e7e5 g1f3 b8c6 f1b5 a7a6");
@@ -521,6 +624,29 @@
             A.i18n.setLanguage("en");
             check(A.t("notice.imported", { count: 1, number: 1 }) === "Imported 1 record.");
         } finally { A.i18n.setLanguage(old); }
+    });
+    test("Fresh simulation uses the active custom profile on every Stockfish turn",async()=>{
+        const prior=A.store, mode=A.simulation, select=A.selectMove, decisions=[];
+        const players=[A.makePlayer("A","custom"),A.makePlayer("B","defensive")];
+        players[0].personality.aggression=99;
+        try {
+            A.simulation=true;
+            A.store={data:{queues:[],tournaments:[],matches:[],players}};
+            A.selectMove=(...args)=>{
+                decisions.push(args[2]);
+                return select(...args);
+            };
+            const cfg={players:2,games:1,days:1,cups:0,queues:1,size:2,useRoster:true,fresh:true};
+            const {matches:[game]}=await A.buildCommunity(cfg,()=>{},new AbortController().signal);
+            check(game.batch && game.sample==null && decisions.length===game.moves.length);
+            check(decisions.every((p,i)=>A.same(p,(i%2 ? game.black : game.white).personality)));
+            check(decisions.some(p=>p.aggression===99));
+            const checked=A.checkedMatch(game);
+            check(checked.pgn.includes("SF batch") && checked.moves.at(-1).fen);
+            check(game.styleTotals.w.samples+game.styleTotals.b.samples===decisions.length);
+            A.simulation=false;
+            expectError(()=>A.checkedMatch(game),"sim.invalid");
+        } finally { A.selectMove=select; A.store=prior; A.simulation=mode; }
     });
     test("Real offline Stockfish workers, alternating positions, and cancellation", async () => {
         const engines = [new A.Stockfish(false), new A.Stockfish(false)];

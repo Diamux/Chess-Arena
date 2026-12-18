@@ -36,6 +36,7 @@
         try { id = decodeURIComponent(encoded || ""); } catch { id = ""; }
         return { page, id: /^[A-Za-z0-9][A-Za-z0-9_-]{0,80}$/.test(id) ? id : "" };
     };
+    document.getElementById("sim-notice").hidden=!A.simulation;
     const primary = route => route.page === "battle" ?
         (route.id === "live" || A.matchById(route.id) ? "live" : "arenas") : route.page;
     function navLinks() {
@@ -132,7 +133,7 @@
         else if (page === "tournaments" && id) name = id === "new" ? A.t("tournament.new") : A.tournamentById(id)?.name || "";
         else if (page === "queues" && id) name = id === "new" ? A.t("queue.new") : A.queueName(A.queueById(id));
         else if (page === "statistics" && id === "compare") name = A.t("stats.compare");
-        else if (page === "help" && id) name = A.t(id === "changes" ? "changes.title" : id === "licenses" ? "help.licenses" : "help.about");
+        else if (page === "help" && id) name = A.t(id === "changes" ? "changes.title" : id === "privacy" ? "help.privacy" : id === "licenses" ? "help.licenses" : "help.about");
         crumbs.innerHTML = `${A.icon("house")}<a href="#home">${tr("nav.home")}</a>${A.icon("chevron")}
             ${name ? `<a href="#${base}">${tr("nav." + base)}</a>${A.icon("chevron")}<span>${A.escape(name)}</span>` : tr("nav." + base)}`;
     }

@@ -100,7 +100,8 @@
         const game = new Chess(record.initialFen);
         const tag = value => String(value).replace(/[\\"\r\n]/g, " ");
         const date = record.startedAt.slice(0, 10).replace(/-/g, ".");
-        game.setHeader("Event", "SzachArena " + A.arenas[record.arenaId].name);
+        const source = record.sample!=null ? "SIM #"+record.sample+" " : record.batch ? "SF batch " : "";
+        game.setHeader("Event", source + "SzachArena " + A.arenas[record.arenaId].name);
         game.setHeader("Site", "SzachArena.pl");
         game.setHeader("Date", date);
         game.setHeader("Round", "1");

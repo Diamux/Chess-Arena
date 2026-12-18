@@ -10,7 +10,7 @@
         blitz: { name: "Blitz", icon: "timer", controls: [time(3), time(3, 2), time(5), time(5, 3)] },
         rapid: { name: "Rapid", icon: "clock", controls: [time(10), time(10, 5), time(15), time(15, 10)] },
         classical: { name: "Classical", icon: "cup", controls: [time(30), time(30, 20), time(60)] },
-        unlimited: { name: "Unlimited", icon: "infinity", controls: [limit("depth", 8, "depth8"), limit("movetime", 180, "time180"), limit("nodes", 30000, "nodes30000")] },
+        unlimited: { name: "Unlimited", icon: "infinity", controls: [limit("depth", 8, "depth8"), limit("movetime", 180, "time180"), limit("nodes", 30000, "nodes30000"), limit("depth", 4, "depth4")] },
         custom: { name: "Custom", icon: "tools", controls: [] }
     };
     for (const [id, arena] of Object.entries(arenas)) {
@@ -45,7 +45,7 @@
     }
     const tableLimit = (settings, hardware) => Math.min(hardware.tables, settings.tables || hardware.automatic);
     window.Arena = {
-        version: "2.14.0", schemaVersion: 2, engineBuild: "Stockfish 17.1 Lite WASM", startFen, arenas, defaults,
+        simulation: new URLSearchParams(location.search).get("club")==="sim", version: "2.15.0", schemaVersion: 2, engineBuild: "Stockfish 17.1 Lite WASM", startFen, arenas, defaults,
         speeds: [0.25, 0.5, 1, 2, 5, 10, 100],
         avatars: ["wN", "bN", "wK", "bK", "wQ", "bQ", "wR", "bR", "wB", "bB", "wP", "bP"],
         profileColors: ["#597a32", "#436b8c", "#8d5433", "#793e56", "#635c92", "#505a5e", "#236b64", "#9b6b18", "#993d35", "#485577", "#695343", "#48683f"],

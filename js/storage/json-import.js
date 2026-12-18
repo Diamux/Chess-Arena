@@ -35,7 +35,12 @@
         }
         const index = positions ? positions.get(match.id) : db.matches.findIndex(row=>row.id===match.id);
         if (index == null || index<0) { db.matches.push(match); return true; }
-        const existing = await A.store.detail(db.matches[index]);
+        const current=db.matches[index];
+        if (current.sample!=null && current.sample===match.sample && !match.review &&
+            A.same(matchIdentity({...current,moves:[]}),matchIdentity({...match,moves:[]})) &&
+            (!current.imported || match.imported)) return false;
+        const existing=await A.store.detail(current);
+        if (match.sample!=null) match=await A.store.detail(match);
         if (!sameMatch(existing,match)) A.fail("error.conflict");
         const restoredRating = backup && !match.imported && existing.imported;
         const review = A.preferredReview(existing.review, match.review);
@@ -51,7 +56,8 @@
         if (new Set(out.map(row => row.id)).size !== out.length) A.fail("error.conflict");
         return out;
     }
-    async function importBackup(raw) {
+    async function importBackup(raw, compressed=false, progress=()=>{}) {
+        if (raw.simulation && !A.simulation) A.fail("sim.invalid");
         if (raw.schemaVersion !== A.schemaVersion) A.fail("error.version");
         const settings = A.checkedSettings(raw.settings);
         const categories = items(raw.categories, 500, A.checkedCategory);
@@ -62,15 +68,18 @@
         const presets = items(raw.presets, 2000, A.checkedPreset);
         const tournaments = items(raw.tournaments ?? [], 1000, A.checkedTournament);
         const queues = A.checkedQueues(raw.queues, raw.autoplay);
-        if (!Array.isArray(raw.matches) || raw.matches.reduce((n, match) => n + (match?.moves?.length || 0), 0) > maxMovesInBackup) A.fail("error.fileLarge");
+        if (!Array.isArray(raw.matches) || raw.matches.reduce((n, match) => n + (match?.moves?.length || 0), 0) > (compressed ? 8000000 : maxMovesInBackup)) A.fail("error.fileLarge");
         if (raw.matches.length > 50000) A.fail("error.fileLarge");
         const matches = [], ids = new Set();
         for (const rawMatch of raw.matches) {
-            const match = A.checkedMatch(rawMatch);
+            const match = A.checkedMatch(rawMatch,true);
             if (ids.has(match.id)) A.fail("error.conflict");
             ids.add(match.id);
             matches.push(match);
-            if (matches.length % 8 === 0) await new Promise(resolve=>setTimeout(resolve,0));
+            if (matches.length % (match.sample!=null ? 128 : 8) === 0) {
+                progress(matches.length,raw.matches.length);
+                await new Promise(resolve=>setTimeout(resolve,0));
+            }
         }
         return A.store.transact("import", async db => {
             let count = 0;
@@ -107,8 +116,11 @@
             return count;
         }, true);
     }
-    A.importFile = async (file, accept = "all") => {
+    A.importFile = async (file, accept = "all",progress=()=>{}) => {
         if (!file || file.size > A.maxImportBytes) A.fail("error.fileLarge");
+        if (["all","backup"].includes(accept) && await file.slice(0,6).text()==="SZA15\n") {
+            return importBackup(await A.readCompressed(file),true,progress);
+        }
         let raw;
         try { raw = JSON.parse(await file.text()); } catch { A.fail("error.json"); }
         if (!A.isObject(raw)) A.fail("error.data");

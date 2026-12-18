@@ -114,13 +114,14 @@
                 ${A.field("stats.to", '<input type="date" name="to">')}
                 ${A.field("common.mode", `<select name="mode">${A.keyOption("", "common.all", "")}
                     ${A.keyOption("rated", "mode.rated", "")}${A.keyOption("friendly", "mode.friendly", "")}</select>`)}
-                ${A.sourceFilter()}
+                ${A.sourceFilter()}${A.originFilter()}
                 ${A.field("club.target50", `<select name="target">${A.keyOption("", "common.all", "")}
                     ${["on","off","unknown","na"].map(key=>A.keyOption(key,"target."+key,"")).join("")}</select>`)}
                 ${A.field("stats.termination", `<select name="termination">${A.keyOption("", "common.all", "")}
                     ${A.finishedTerminations.map(key => A.keyOption(key, "end." + key, "")).join("")}</select>`)}
             </div></details></div>`, { icon: "tools" })}
             ${A.panel("report.title", `<div class="stack">
+                <p class="note" data-origins hidden></p>
                 <nav class="lab-tabs">${A.statViews.map((key,i)=>`<button class="btn small" type="button" data-action="lab-tab" data-tab="${i}">${tr(key)}</button>`).join("")}</nav>
                 <div class="stack" data-explore aria-live="polite"></div>
                 <details class="info"><summary>${tr("ui.export")}</summary><div class="details-body actions" data-exports>${A.btn("report.xlsx","export-xlsx","primary","download")}
@@ -191,6 +192,7 @@
         function calculate() {
             const filters = Object.fromEntries(["arena", "tempo", "player", "revision", "style", "color", "from", "to", "mode", "source", "target", "termination"]
                 .map(name => [name, val(name)]));
+            if (A.simulation) filters.origin=val("origin");
             const start = filters.from ? new Date(filters.from + "T00:00:00").getTime() : -Infinity;
             const end = filters.to ? new Date(filters.to + "T23:59:59.999").getTime() : Infinity;
             const player = A.playerById(filters.player);
@@ -198,6 +200,7 @@
             const matches = A.completed(A.store.data.matches).filter(match => {
                 if ((filters.arena && match.arenaId !== filters.arena) || (filters.tempo && match.control.id !== filters.tempo) ||
                     (filters.target && A.targetState(match) !== filters.target) ||
+                    (filters.origin && A.originLabel(match)!==filters.origin) ||
                     (filters.source && A.gameSource(match) !== filters.source) ||
                     (filters.termination && match.termination !== filters.termination) ||
                     (filters.mode && match.rated !== (filters.mode === "rated")) ||
@@ -209,6 +212,13 @@
                 selectedSides.set(match.id, sides);
                 return true;
             });
+            if (A.simulation) {
+                const library=matches.filter(m=>m.sample!=null);
+                const note=el("[data-origins]");
+                note.hidden=!library.length;
+                note.textContent=A.t("sim.repeated",{games:A.num(library.length),
+                    count:A.num(new Set(library.map(m=>m.sample)).size)});
+            }
             const groups = A.reportGroups(matches, selectedSides, A.store.ratings.changes);
             matches.sort(A.byFinish);
             groups.players.sort((a,b)=>b.games-a.games);
@@ -292,7 +302,7 @@
             }
             if (action.startsWith("export-") && selection.matches.length) {
                 const { groups, matches, filters } = selection;
-                const prefix = "Chess-Arena-" + new Date().toISOString().slice(0,10) + "-";
+                const prefix = (A.simulation ? "Chess-Arena-SIM-" : "Chess-Arena-") + new Date().toISOString().slice(0,10) + "-";
                 if (action === "export-xlsx") {
                     const sheets = [
                         [A.t("stats.summary"), [A.comparisonKeys.map(k => A.t(k)), ...groups.comparison]],
@@ -309,6 +319,10 @@
                         return input.closest("label").querySelector("span").textContent + " · " +
                             (input.selectedOptions?.[0]?.textContent || input.value);
                     });
+                    if (A.simulation) {
+                        labels.unshift(A.t("sim.title"));
+                        if (!el("[data-origins]").hidden) labels.push(el("[data-origins]").textContent);
+                    }
                     if (group) labels.push(A.t("groups.scope")+" · "+group.size);
                     A.download(prefix + "report.html", A.reportHTML(groups, labels), "text/html;charset=utf-8");
                 } else {

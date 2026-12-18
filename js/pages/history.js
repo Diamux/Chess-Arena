@@ -24,7 +24,7 @@
                     ${A.field("common.player", `<select name="player">${A.historyPlayerOptions(initial)}</select>`)}
                     ${A.field("common.mode", `<select name="mode">${A.keyOption("", "common.all", "")}
                         ${A.keyOption("rated", "mode.rated", "")}${A.keyOption("friendly", "mode.friendly", "")}</select>`)}
-                    ${A.sourceFilter()}
+                    ${A.sourceFilter()}${A.originFilter()}
                     ${A.field("history.status", `<select name="status">${A.keyOption("", "common.all", "")}
                         ${A.keyOption("finished", "phase.finished", "")}${A.keyOption("interrupted", "phase.interrupted", "")}
                         ${A.keyOption("in_progress", "phase.unfinished", "")}</select>`)}
@@ -39,7 +39,9 @@
         function render() {
             const currentSearch = value("search").trim().toLocaleLowerCase(A.i18n.locale);
             const filters = { arena: value("arena"), player: value("player"), status: value("status"), mode: value("mode"), source: value("source") };
+            const origin=A.simulation && value("origin");
             const records = A.store.data.matches.filter(match =>
+                (!origin || A.originLabel(match)===origin) &&
                 (!filters.arena || match.arenaId === filters.arena) && (!filters.player || A.playerColor(match, filters.player)) &&
                 (!filters.status || match.status === filters.status) && (!filters.mode || match.rated === (filters.mode === "rated")) &&
                 (!filters.source || A.gameSource(match) === filters.source) &&

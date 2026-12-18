@@ -103,7 +103,7 @@
             }
             if (recent.length < 10) recent.push({ match, outcome });
             const elapsed = Date.parse(match.endedAt) - Date.parse(match.startedAt);
-            if (Number.isFinite(elapsed) && elapsed >= 0) { duration += elapsed; timedGames++; }
+            if (match.sample==null && !match.batch && Number.isFinite(elapsed) && elapsed >= 0) { duration += elapsed; timedGames++; }
             const sample=A.moveTotals(match)[color];
             reasoned+=sample.samples;
             styleChanges+=sample.changes;

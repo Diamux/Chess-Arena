@@ -16,6 +16,7 @@
     A.ratio = (n,d) => d ? Math.round(n*100/d)/100 : null;
     const cache = new WeakMap();
     A.moveTotals = match => {
+        if (match.sample!=null) return A.lines[match.sample].totals;
         if (match.archive) return match.archive.totals;
         if (cache.has(match)) return cache.get(match);
         const zero = () => ({ checks:0, takes:0, castle:0, promotions:0, samples:0, changes:0, loss:0, lossesCp:0, ms:0, timed:0, nodes:0, analyzed:0 });
@@ -77,7 +78,7 @@
             days.set(date,(days.get(date)||0)+1);
             const moves = A.moveTotals(m);
             totals.plies+=length;
-            totals.seconds+=Math.max(0,Date.parse(m.endedAt)-Date.parse(m.startedAt))/1000;
+            if (m.sample==null && !m.batch) totals.seconds+=Math.max(0,Date.parse(m.endedAt)-Date.parse(m.startedAt))/1000;
             totals.flags+=+["flag","flagDraw"].includes(m.termination);
             if (m.termination==="checkmate") {
                 totals.mates++;

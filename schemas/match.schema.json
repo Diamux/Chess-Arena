@@ -316,13 +316,22 @@
         "null"
       ]
     },
+    "sample": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 511,
+      "description": "Index of a bundled simulation game. Backups reconstruct moves from this index."
+    },
+    "batch": {
+      "type": "boolean",
+      "description": "A fresh Stockfish game with simulated dates."
+    },
     "moves": {
       "type": "array",
       "items": {
         "type": "object",
         "required": [
           "uci",
-          "san",
           "clocks"
         ],
         "properties": {

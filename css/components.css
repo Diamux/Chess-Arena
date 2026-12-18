@@ -348,3 +348,7 @@ details.info[open] > summary { border-bottom: 1px solid var(--line-light); }
 
 .info > summary small { font-weight:normal; margin-left:6px; }
 .form-grid > details.info { grid-column:1/-1; }
+.club-mode { background:#f6edd2; border-bottom:1px solid #c7b987; padding:6px 12px; color:#514321; }
+.sim-badge { font:bold 10px Verdana,sans-serif; color:#586c43; border:1px solid #bec9aa; padding:1px 3px; }
+#community progress { accent-color:#557838; width:min(340px,65%); }
+#community [data-progress]:empty { display:none; }

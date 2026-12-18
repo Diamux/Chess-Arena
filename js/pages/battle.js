@@ -208,7 +208,7 @@
             <div class="subtle">${tr("battle.evalHint")}</div>`;
     }
     A.matchView = (root, target, replay) => {
-        if (target.archive) {
+        if (target.archive || (target.sample!=null && !Array.isArray(target.moves)) || (target.batch && !target.moves[0]?.fen)) {
             root.innerHTML='<div class="loading-rows" aria-busy="true"></div>';
             let view, closed=false;
             A.store.detail(target).then(match=>{
@@ -235,6 +235,7 @@
         const board = new A.Board(el("[data-board]"));
         const drawMoves = moveList(el("[data-moves]"), record);
         const chart = el("[data-chart]");
+        if (record.sample!=null || record.batch) root.insertAdjacentHTML("afterbegin",A.note(record.batch?"sim.played":"sim.fastHint"));
         const reviewPanel = el("#postgame-review"), reviewDetail = el("[data-review-detail]");
         const playback = new A.MatchPlayback(record.moves, state, drawFrame);
         const selectedMove = () => record.moves[playback.cursor - 1];

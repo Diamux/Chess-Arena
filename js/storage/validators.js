@@ -281,17 +281,26 @@
     };
     A.preferredReview = (saved, incoming) => incoming && (!Array.isArray(saved?.rows) ||
         incoming.methodVersion > saved.methodVersion || incoming.rows.length > saved.rows.length) ? incoming : saved;
-    A.checkedMatch = raw => {
+    A.checkedMatch = (raw, summaryOnly=false) => {
         object(raw);
         if (raw.schemaVersion !== A.schemaVersion) A.fail("error.version");
-        const initialFen = A.validFen(raw.initialFen);
+        const initialFen = raw.initialFen===A.startFen ? A.startFen : A.validFen(raw.initialFen);
         const arenaId = choice(raw.arenaId, Object.keys(A.arenas));
         const control = A.checkedControl(raw.control);
-        const game = new Chess(initialFen);
-        const positions = new Map([[A.positionKey(game), 1]]);
-        let ended = A.endedPosition(game, 1);
+        const sample=raw.sample==null ? null : A.lines[value(raw.sample,0,A.lines.length-1)];
+        const quick=sample && summaryOnly===true && raw.review==null;
+        if (sample) {
+            if (!A.simulation || raw.seed!=="arena-"+raw.sample || initialFen!==A.startFen ||
+                raw.status!=="finished" || raw.engineVersion!==A.engineBuild || arenaId!=="unlimited" ||
+                !A.same(control,A.communityControl()) || !A.librarySide(raw.white,sample.w) || !A.librarySide(raw.black,sample.b) ||
+                raw.termination!==sample.termination || raw.result!==sample.result) A.fail("sim.invalid");
+            if (!quick) raw={...raw,moves:A.decodeMoves(sample.line).map(uci=>({uci,clocks:{w:null,b:null}}))};
+        }
+        const game = quick ? null : new Chess(initialFen);
+        const positions = quick ? null : new Map([[A.positionKey(game), 1]]);
+        let ended = quick ? sample : A.endedPosition(game, 1);
         let last = { w: control.whiteMs ?? null, b: control.blackMs ?? null };
-        const moves = array(raw.moves, A.maxPlies).map((entry, i) => {
+        const moves = quick ? {length:sample.length} : array(raw.moves, A.maxPlies).map((entry, i) => {
             if (ended) A.fail("error.move");
             const code = uci(entry.uci), why = explanation(entry.why, code);
             if (why) {
@@ -355,8 +364,10 @@
             if (match.source !== "autoplay") A.fail("error.data");
             match.queueId = id(raw.queueId);
         }
-        if (raw.compact === true && moves.every(m=>!m.why && !m.info && !m.variations.length)) match.compact = true;
-        if (match.compact && raw.styleTotals) {
+        if (sample) Object.assign(match,A.sampleFields(raw.sample));
+        if (raw.batch===true) { if (!A.simulation || sample) A.fail("sim.invalid"); match.batch=true; }
+        if (!sample && raw.compact === true && moves.every(m=>!m.why && !m.info && !m.variations.length)) match.compact = true;
+        if (!sample && match.compact && raw.styleTotals) {
             match.styleTotals = {};
             for (const color of ["w","b"]) {
                 const row = object(raw.styleTotals[color]);
@@ -374,7 +385,7 @@
             match.runtime = { backend, threads: value(raw.runtime.threads, 1, backend === "portable" ? 1 : A.maxSearchThreads) };
             if (raw.runtime.hashMB != null) match.runtime.hashMB = value(raw.runtime.hashMB, 1, 128);
         }
-        if (match.status !== "in_progress") match.pgn = A.makePGN(match);
+        if (!quick && match.status !== "in_progress") match.pgn = A.makePGN(match);
         if (raw.review != null) match.review = A.checkedReview(raw.review, match);
         return match;
     };

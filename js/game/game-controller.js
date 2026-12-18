@@ -82,6 +82,10 @@
         if (typeof plan.seed !== "string" || plan.seed.length > 96 || /[\u0000-\u001f]/.test(plan.seed)) A.fail("error.seed");
         return plan;
     }
+    A.searchProfiles = (white,black) => {
+        const hashMB = Math.min(white.engine.hashMB, black.engine.hashMB, A.sharedHashLimit());
+        return { w: { ...white.engine, hashMB }, b: { ...black.engine, hashMB } };
+    };
     class Match {
         constructor(plan, threads) {
             this.plan = verifyPlan(A.clone(plan));
@@ -119,9 +123,8 @@
                 if (plan.pairing) this.record.pairing = plan.pairing;
                 this.record.target50 = Boolean(plan.target50);
             }
-            const hashMB = Math.min(white.engine.hashMB, black.engine.hashMB, A.sharedHashLimit());
-            this.record.runtime = { threads, backend: threads > 1 ? "threaded" : "portable", hashMB };
-            this.searchProfiles = { w: { ...white.engine, hashMB }, b: { ...black.engine, hashMB } };
+            this.searchProfiles = A.searchProfiles(white,black);
+            this.record.runtime = { threads, backend: threads > 1 ? "threaded" : "portable", hashMB:this.searchProfiles.w.hashMB };
             this.resetBetweenSides = !A.same(this.searchProfiles.w, this.searchProfiles.b);
             for (const code of control.opening || []) {
                 if (this.outcome()) A.fail("error.opening");

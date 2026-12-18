@@ -1,6 +1,6 @@
 (function (A) {
     "use strict";
-    const storageKey = document.currentScript?.dataset?.test === "archive" ? "SzachArena.archive-test" : "SzachArena.offline.v2";
+    const storageKey = document.currentScript?.dataset?.test === "archive" ? "SzachArena.archive-test" : A.simulation ? "SzachArena.sim.v1" : "SzachArena.offline.v2";
     const copy = typeof structuredClone === "function" ? data => structuredClone(data) : A.clone;
     const fresh = () => ({
         schemaVersion: A.schemaVersion, gameEpoch: null, lastBackup:null, players: [], matches: [], presets: [],
@@ -105,9 +105,12 @@
                 return data;
             }
             const json = await decode(value);
-            const data = checkedData(JSON.parse(json));
+            const raw=JSON.parse(json);
+            if (raw.shared) raw.matches=A.expandProfiles(raw.matches);
+            const data = checkedData(raw);
             if (data.packed) {
-                data.matches=data.matches.map(A.checkedMatch);
+                data.matches=data.matches.map(m=>A.checkedMatch(m,true));
+                delete data.shared;
                 delete data.packed;
             }
             this.saved = value;
@@ -129,7 +132,7 @@
                 return;
             }
             if (localStorage.getItem(storageKey) !== this.saved) A.fail("error.conflict");
-            const json = JSON.stringify({...data,packed:true,matches:data.matches.map(A.packGame)});
+            const json = JSON.stringify({...data,packed:true,shared:true,matches:A.shareProfiles(data.matches.map(A.packGame))});
             const value = await encode(json);
             localStorage.setItem(storageKey, value);
             this.saved = value;
@@ -235,13 +238,13 @@
             });
         }
         async detail(match) {
-            return match.archive ? A.checkedMatch(await this.archive.packed(match)) : match;
+            return match.archive ? A.checkedMatch(await this.archive.packed(match)) : match.sample!=null || match.batch ? A.checkedMatch(A.packGame(match)) : match;
         }
         retry() { return this.transact("retry",()=>{}); }
         clearAnalysis() {
             return this.transact("review",async db=>{
                 for (const [i,row] of db.matches.entries()) {
-                    if (row.status==="in_progress") continue;
+                    if (row.status==="in_progress" || (row.sample!=null && !row.review && !row.archive?.reviewBytes)) continue;
                     const match=copy(await this.detail(row));
                     delete match.review;
                     compact(match,true);
@@ -273,7 +276,7 @@
                 if (eventId && match.event?.tournamentId!==eventId) continue;
                 records.push(match.archive ? await this.archive.packed(match) : A.packGame(match));
             }
-            return {kind:"szacharena-backup", savedAt:new Date().toISOString(), ...copy(state), matches:records};
+            return {kind:"szacharena-backup", simulation:A.simulation, savedAt:new Date().toISOString(), ...copy(state), matches:records};
         }
         reset(historyOnly) {
             return this.transact(historyOnly ? "history" : "reset", db => {

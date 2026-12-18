@@ -53,19 +53,26 @@
             </div>`;
         const data = `<div class="stack">
             <p data-storage-state></p>
-            <div class="actions">${A.btn("archive.retry","retry-save")}${A.btn("archive.persist","persist")}</div>
+            <div class="actions">${A.btn("archive.retry","retry-save")}</div>
+            <details class="info"><summary>${tr("archive.protect")}</summary>
+                <div class="details-body stack">${A.note("archive.explain")}
+                <div>${A.btn("archive.persist","persist")}</div><span role="status" data-permission></span></div>
+            </details>
             <div data-usage class="loading-rows"></div>
             <div class="actions">
                 ${A.btn("settings.backup", "backup", "", "download")}
+                ${window.CompressionStream && window.DecompressionStream ? A.btn("archive.compressed","compressed","","download") : ""}
                 <label class="btn button-file">${A.icon("archive")}${tr("settings.restore")}
-                    <input type="file" accept=".json,application/json" data-import-backup data-aria="settings.restore"></label>
+                    <input type="file" accept=".json,.sza,application/json" data-import-backup data-aria="settings.restore"></label>
                 ${A.btn("settings.check", "integrity")}${A.btn("settings.recount", "recount")}
             </div><div class="actions">${A.btn("settings.emergencyStop", "stop-automation", "danger")}
                 ${A.btn("archive.trim","trim")}
                 ${A.btn("settings.clearHistory", "clear-history")}${A.btn("settings.clearAll", "clear-all", "danger")}</div>
+            <p role="status" data-backup-progress></p>
             ${A.note("settings.storageHint")}
         </div>`;
         root.innerHTML = `<header class="page-title"><h1>${A.icon("cog")}${tr("nav.settings")}</h1></header>
+            ${A.communityPanel()}
             <form class="stack" id="settings-form">
                 ${A.panel("settings.general", general, { icon: "cog" })}
                 ${A.panel("settings.appearance", appearance, { icon: "house" })}
@@ -77,7 +84,8 @@
             </form>
             ${A.panel("settings.data", data, { icon: "archive" })}`;
         const el = selector => A.query(root, selector);
-        const form = el("form"), fields = form.elements;
+        const generator=A.bindCommunity(root);
+        const form = el("#settings-form"), fields = form.elements;
         let diagnosis = null, busy = false, changingData = false;
         const showVolume = () => { el("[data-audio-volume]").textContent = A.percent(Number(fields.volume.value) / 100); };
         fields.volume.addEventListener("input", showVolume);
@@ -144,7 +152,7 @@
                     (warning ? '<p class="note warn">'+A.txt("archive.low")+'</p>' : "")+
                     '<p>'+A.txt("archive.average")+' '+(matches.length ? size((games+reviews)/matches.length) : "—")+
                     ' · '+A.txt("archive.last")+' '+(backup ? A.escape(A.date(backup,true)) : "—")+'</p>'+
-                    '<p>'+A.txt(persistent ? "archive.kept" : "archive.normal")+'</p>';
+                    '<p>'+A.txt(persistent==null ? "archive.unknown" : persistent ? "archive.kept" : "archive.normal")+'</p>';
                 el('[data-action="persist"]').hidden=!!persistent || !navigator.storage?.persist;
             }, 100);
         }
@@ -211,11 +219,15 @@
                 diagnosis = { key: "settings.testPassed", vars: { best: result.bestmove, nodes: A.num(result.info.nodes), threads: A.num(threads) } };
             } finally { engine?.close(); }
         }
+        function backupProgress(n,total) {
+            el("[data-backup-progress]").textContent=total ? A.t("archive.progress")+" "+A.num(n)+" / "+A.num(total) : "";
+        }
         A.onAction(root, async action => {
             try {
                 if (action === "audio-test") A.liveAudio("move", { volume: Number(fields.volume.value) });
                 else if (action==="persist") {
-                    if (!await navigator.storage.persist()) A.notice("archive.denied","warn");
+                    const allowed=await navigator.storage.persist().catch(()=>false);
+                    el("[data-permission]").textContent=A.t(allowed?"archive.kept":"archive.denied");
                     usage();
                 } else if (action==="retry-save") await A.store.retry();
                 else if (action==="trim") {
@@ -226,9 +238,22 @@
                         finally { changingData=false; display(); }
                     }
                 }
-                else if (action === "backup") {
-                    A.exportJSON("szacharena-backup-" + new Date().toISOString().slice(0, 10) + ".json", await A.store.backup(), 0);
-                    await A.store.transact("backup", db=>{db.lastBackup=new Date().toISOString();});
+                else if (action === "backup" || action==="compressed") {
+                    if (changingData) return;
+                    changingData=true;
+                    try {
+                        const name=(A.simulation?"simulation-":"szacharena-")+new Date().toISOString().slice(0,10);
+                        backupProgress(0,A.store.data.matches.length);
+                        const data=await A.store.backup();
+                        if (action==="compressed") A.download(name+".sza",await A.compressBackup(data,backupProgress),"application/octet-stream");
+                        else {
+                            if (data.matches.length>50000 || data.matches.reduce((n,m)=>n+m.moves.length,0)>2000000) A.fail("archive.useCompressed");
+                            const file=new Blob([JSON.stringify(data)]);
+                            if (file.size>A.maxImportBytes) A.fail("archive.useCompressed");
+                            A.download(name+".json",file,"application/json");
+                        }
+                        await A.store.transact("backup", db=>{db.lastBackup=new Date().toISOString();});
+                    } finally { changingData=false; backupProgress(0,0); display(); }
                 }
                 else if (["stop-automation", "clear-history", "clear-all"].includes(action)) {
                     if (changingData) return;
@@ -274,13 +299,14 @@
                 }
             } catch (error) { A.notice(A.errorText(error), "warn"); }
         });
-        A.bindImport(el("[data-import-backup]"), "backup", A.refreshRoute);
+        A.bindImport(el("[data-import-backup]"), "backup", A.refreshRoute,backupProgress);
         tempos();
         usage();
         display();
         return {
-            engine: display, active: display, store() { display(); usage(); }, destroy() { clearTimeout(usageTimer); },
+            engine: display, active: display, store() { display(); usage(); }, destroy() { generator?.destroy(); clearTimeout(usageTimer); },
             language() {
+                generator?.update();
                 usage();
                 fields.lang.innerHTML = A.i18n.languages().map(id =>
                     A.option(id, A.i18n.languageName(id), A.i18n.language)).join("");

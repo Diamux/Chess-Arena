@@ -128,16 +128,16 @@
         if (key) { node.dataset.t = key; node.textContent = A.t(key); }
         else { delete node.dataset.t; node.textContent = ""; }
     };
-    A.bindImport = (input, accept, callback = () => {}) => input.addEventListener("change", async () => {
+    A.bindImport = (input, accept, callback = () => {}, progress) => input.addEventListener("change", async () => {
         const file = input.files[0];
         if (!file) return;
         input.disabled = true;
         try {
-            const count = await A.importFile(file, accept);
+            const count = await A.importFile(file, accept,progress);
             A.notice(count ? "notice.imported" : "notice.duplicate", "ok", { count, number: A.num(count) });
             callback();
         } catch (error) { A.notice(A.errorText(error), "warn"); }
-        finally { input.disabled = false; input.value = ""; }
+        finally { input.disabled = false; input.value = ""; progress?.(0,0); }
     });
     A.paginate = (rows, page, size = 18) => {
         const pages = Math.max(1, Math.ceil(rows.length / size));
@@ -165,7 +165,7 @@
             A.num(fixture?.round ?? null);
     }
     A.fixtureStage = fixtureStage;
-    A.matchLink = record => `<a class="match-link" href="${A.route(A.matchById(record.id)?.live ? "battle" : "history", record.id)}">${A.dot(record.white)}${A.escape(record.white.name)} <b>–</b> ${A.dot(record.black)}${A.escape(record.black.name)}</a>`;
+    A.matchLink = record => `${record.sample!=null || record.batch ? '<small class="sim-badge">'+(record.batch?"SF":"SIM")+"</small> " : ""}<a class="match-link" href="${A.route(A.matchById(record.id)?.live ? "battle" : "history", record.id)}">${A.dot(record.white)}${A.escape(record.white.name)} <b>–</b> ${A.dot(record.black)}${A.escape(record.black.name)}</a>`;
     A.sourceFilter = () => A.field("live.source", `<select name="source">${A.keyOption("", "common.all", "")}
         ${["manual", "autoplay", "tournament"].map(key => A.keyOption(key, "live." + key, "")).join("")}</select>`);
     A.stateLabel = match => A.t("phase." + (match.status === "in_progress" && !A.matchById(match.id)?.live
