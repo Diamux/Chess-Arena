@@ -8,13 +8,15 @@
     ];
     A.opening = match => {
         if (match.initialFen !== A.startFen) return A.t("arena.custom");
-        const moves = match.moves.slice(0,5).map(m=>m.san).join(" ");
+        const sans = match.opening || match.moves.slice(0,5).map(m=>m.san);
+        const moves = sans.join(" ");
         const line = lines.find(([,prefix])=>moves===prefix || moves.startsWith(prefix+" "));
-        return line ? A.t("book."+line[0]) : match.moves.slice(0,4).map((m,i)=>(i%2?"":(1+i/2)+". ")+m.san).join(" ") || "—";
+        return line ? A.t("book."+line[0]) : sans.slice(0,4).map((m,i)=>(i%2?"":(1+i/2)+". ")+m).join(" ") || "—";
     };
     A.ratio = (n,d) => d ? Math.round(n*100/d)/100 : null;
     const cache = new WeakMap();
     A.moveTotals = match => {
+        if (match.archive) return match.archive.totals;
         if (cache.has(match)) return cache.get(match);
         const zero = () => ({ checks:0, takes:0, castle:0, promotions:0, samples:0, changes:0, loss:0, lossesCp:0, ms:0, timed:0, nodes:0, analyzed:0 });
         const totals = {w:zero(), b:zero()};

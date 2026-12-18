@@ -82,6 +82,13 @@
         const config = original || { ...A.defaults.queue, id: A.id(), playerIds: picked || null,
             parallel: A.autoTableLimit(), rotation: A.leagueArenas };
         const options = { ...A.matchDefaults, ...config.matchmaking };
+        const profiles = {
+            standard:{}, ranked:{initial:25,maximum:100}, target:{target50:true,maximum:100},
+            casual:{initial:150,maximum:500}, random:{byElo:false,random:true,avoid:false,balance:false,newcomers:false,expand:false}
+        };
+        const preset = Object.keys(profiles).find(k=>A.same({...A.matchDefaults,...profiles[k]},options)) || "custom";
+        const option = key => typeof options[key] === "boolean" ? A.toggle("mm"+key,"club."+key,options[key]) :
+            A.numberField("mm"+key,"club."+key,options[key],0,3000);
         const selected = new Set(config.playerIds || []);
         const rotation = new Set(config.rotation.length ? config.rotation : A.leagueArenas);
         const title = original ? A.escape(A.queueName(original)) : tr("queue.new");
@@ -107,23 +114,29 @@
                     </div>
                     <div class="form-grid three">
                         ${A.numberField("parallel", "tournament.parallel", config.parallel, 1, A.maxTables - 1)}
-                        ${A.numberField("rest", "autoplay.rest", config.rest, 0, 120)}
                         ${A.field("tournament.roster", `<select name="roster">
                             ${A.keyOption("all", "autoplay.allPlayers", config.playerIds ? "selected" : "all")}
                             ${A.keyOption("selected", "autoplay.selected", config.playerIds ? "selected" : "all")}</select>`)}
                         ${A.toggle("rated", "tournament.rated", config.rated)}
                     </div>
-                    <fieldset class="fieldset stack"><legend>${tr("club.pairs")}</legend>
-                        <div class="form-grid two">${Object.entries(options).map(([key, val]) =>
-                            typeof val === "boolean" ? A.toggle("mm"+key,"club."+key,val) :
-                            A.numberField("mm"+key,"club."+key,val,0,3000)).join("")}</div>
-                        <p class="subtle">${tr("club.steps")}</p>
-                        <p class="subtle">${tr("target.help")}</p>
-                    </fieldset>
                     <div class="stack" data-roster-box>
                         ${A.field("common.search", '<input name="find" type="search" data-placeholder="player.find">')}
                         <div class="roster-picks" data-roster></div><small data-remaining></small>
                     </div>
+                    ${A.field("club.pairs",`<select name="profile">${[...Object.keys(profiles),"custom"].map(k=>A.keyOption(k,"profile."+k,preset)).join("")}</select>`)}
+                    <details class="info" data-pairs ${preset==="custom"?"open":""}><summary>${tr("ui.rules")} <small data-range></small></summary>
+                        <div class="details-body stack">
+                            <div class="form-grid two">${option("byElo")}${option("expand")}</div>
+                            <div class="form-grid two" data-range-fields>${option("initial")}${option("maximum")}</div>
+                            <p class="subtle" data-steps>${tr("club.steps")}</p>
+                            <div class="form-grid two">${["avoid","balance","random","target50"].map(option).join("")}</div>
+                            <p class="subtle" data-target>${tr("target.help")}</p>
+                        </div>
+                    </details>
+                    <details class="info"><summary>${tr("ui.advanced")}</summary><div class="details-body form-grid two">
+                        ${A.numberField("rest", "autoplay.rest", config.rest, 0, 120)}
+                        ${option("newcomers")}
+                    </div></details>
                     <p class="subtle" data-queue-count></p>
                 </div>`, { icon: "cog" })}
                 <p class="inline-error" data-error role="alert" hidden></p>
@@ -159,7 +172,15 @@
                 fields.mmrandom.checked = false;
             }
             fields.mmbyElo.disabled = fields.mmrandom.disabled = targeting;
-            fields.mmmaximum.setCustomValidity(+fields.mminitial.value > +fields.mmmaximum.value ? A.t("club.rangeError") : "");
+            const elo=fields.mmbyElo.checked;
+            const max=Math.min(+fields.mmmaximum.value,targeting ? 100 : 3000);
+            const first=Math.min(+fields.mminitial.value,max);
+            fields.mminitial.disabled=fields.mmmaximum.disabled=fields.mmexpand.disabled=!elo;
+            el("[data-range-fields]").hidden=!elo;
+            el("[data-target]").hidden=!targeting;
+            el("[data-steps]").hidden=!elo || !fields.mmexpand.checked;
+            el("[data-range]").textContent=elo ? "Elo ±"+first+(fields.mmexpand.checked && first<max ? " → ±"+max : "") : A.t("ui.noLimit");
+            fields.mmmaximum.setCustomValidity(elo && +fields.mminitial.value > +fields.mmmaximum.value ? A.t("club.rangeError") : "");
             const filter = fields.roster.value === "selected";
             const mix = fields.rotationMode.value === "mix";
             el("[data-arena-mix]").hidden = !mix;
@@ -217,6 +238,16 @@
         }
         form.addEventListener("change", event => {
             const { name: field, value, checked } = event.target;
+            if (field==="profile") {
+                if (value==="custom") el("[data-pairs]").open=true;
+                else {
+                    for (const [k,v] of Object.entries({...A.matchDefaults,...profiles[value]})) {
+                        fields["mm"+k][typeof v==="boolean"?"checked":"value"]=v;
+                    }
+                    el("[data-pairs]").open=false;
+                }
+            }
+            if (field.startsWith("mm")) fields.profile.value="custom";
             if (field === "arena") tempos();
             if (field === "rotateArena") {
                 if (checked) rotation.add(value);
@@ -229,6 +260,7 @@
             }
             updateForm();
         });
+        form.addEventListener("input",e=>{ if (e.target.name.startsWith("mm")) updateForm(); });
         fields.find.addEventListener("input", showRoster);
         presence?.addEventListener("toggle", status);
         form.addEventListener("submit", async event => {

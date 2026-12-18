@@ -97,7 +97,7 @@
                         <p class="subtle">${tr("tournament.seriesHint")}</p>
                     </fieldset>
                 </div>`, { icon: "cog" })}
-                <fieldset class="fieldset stack"><legend>${tr("club.admission")}</legend>
+                <details class="info"><summary>${tr("club.admission")}</summary><div class="details-body stack">
                     <div class="form-grid three">
                     ${A.field("club.template", '<select name="tier">'+["Open","Amateur","Challenger","Professional","Masters","Grandmasters","Elite"].map(x=>A.option(x,x,"Open")).join("")+'</select>')}
                     ${A.numberField("capacity","club.capacity",Math.max(128,selected.size),2,1024)}
@@ -110,7 +110,8 @@
                     ${A.toggle("established","club.established",false)}
                     <p class="subtle">${tr("club.zero")}</p></div>
                     <p class="subtle" data-limits></p>
-                </fieldset>
+                </div></details>
+                <details class="info" data-prizes><summary>${tr("prize.title")}</summary>
                 <fieldset class="fieldset stack" data-prize-options><legend>${tr("prize.title")}</legend>
                     <div class="form-grid two">
                         ${A.numberField("prizePool", "prize.poolField", 0, 0, A.maxPrizePool)}
@@ -121,7 +122,7 @@
                     <div data-weights hidden>${A.field("club.weights",'<input name="weights" value="60 30 10" maxlength="255">')}</div>
                     <p class="subtle" data-prize-hint></p>
                     <div class="stack" data-prize-preview hidden></div>
-                </fieldset>
+                </fieldset></details>
                 ${A.panel("tournament.roster", `<div class="stack">
                     <div class="actions">
                         ${A.btn("tournament.selectAll", "select-all", "small")}
@@ -195,9 +196,9 @@
             A.query(form, "[data-legs]").hidden = !roundRobin;
             fields.legs.disabled = !roundRobin;
             const count = selected.size;
-            A.query(form,"[data-compact]").hidden = count <= 32;
+            A.query(form,"[data-compact]").hidden = count <= 32 || A.store.data.settings.detail==="full";
             seriesOptions.hidden = seriesOptions.disabled = !A.hasBracket(format);
-            prizeFieldset.hidden = prizeFieldset.disabled = format === "cycle";
+            prizeFieldset.parentElement.hidden = prizeFieldset.disabled = format === "cycle";
             const pool = Number(fields.prizePool.value), split = fields.prizeSplit.value;
             fields.prizeSplit.disabled = !pool;
             A.query(form,"[data-paid]").hidden = !pool || split !== "professional";
@@ -537,7 +538,7 @@
                 render(); return;
             }
             if (action === "archive-event") {
-                A.exportJSON("chess-arena-" + id + ".json", A.store.backup(id), 0);
+                A.exportJSON("chess-arena-" + id + ".json", await A.store.backup(id), 0);
                 return;
             }
             if (action === "show-prizes") {

@@ -183,7 +183,7 @@
             matchmaking.byElo = true;
             matchmaking.random = false;
         }
-        if (matchmaking.initial > matchmaking.maximum) A.fail("club.rangeError");
+        if (matchmaking.byElo && matchmaking.initial > matchmaking.maximum) A.fail("club.rangeError");
         const queueId = id(raw.id);
         const arenaId = choice(raw.arenaId, A.ratedArenas);
         const tempo = choice(raw.tempo, A.arenas[arenaId].controls.map(row => row.id));
@@ -355,7 +355,7 @@
             if (match.source !== "autoplay") A.fail("error.data");
             match.queueId = id(raw.queueId);
         }
-        if (raw.compact === true && match.event && moves.every(m=>!m.why && !m.info && !m.variations.length)) match.compact = true;
+        if (raw.compact === true && moves.every(m=>!m.why && !m.info && !m.variations.length)) match.compact = true;
         if (match.compact && raw.styleTotals) {
             match.styleTotals = {};
             for (const color of ["w","b"]) {
@@ -390,6 +390,7 @@
         for (const key of ["autosave", "animation", "highlight", "checkHighlight", "coordinates", "soundMove", "soundCapture", "soundCheck", "soundEnd"]) {
             if (A.own(raw, key)) settings[key] = flag(raw[key]);
         }
+        if (raw.detail != null) settings.detail = choice(raw.detail, ["eco","standard","full"]);
         if (raw.profileName) settings.profileName = word(raw.profileName, 48);
         settings.lang = raw.lang == null ? null : choice(raw.lang, A.i18n.languages());
         if (raw.arena != null) settings.arena = choice(raw.arena, Object.keys(A.arenas));

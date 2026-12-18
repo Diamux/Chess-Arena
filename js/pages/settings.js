@@ -12,8 +12,9 @@
             ${selection("arena", "settings.defaultArena", A.arenaOptions(current.arena))}
             ${selection("tempo", "settings.defaultTempo", "")}
             ${selection("speed", "settings.defaultSpeed", A.speedOptions(current.speed))}
+            ${selection("detail","archive.detail",options(["eco","standard","full"],"archive.",current.detail))}
             ${checks(["autosave"], "settings.")}
-        </div>`;
+        </div><p class="note">${tr("archive.hint")}</p>`;
         const appearance = `<div class="form-grid">
             ${selection("boardTheme", "settings.boardTheme", options(["green", "wood", "gray"], "theme.", current.boardTheme))}
             ${selection("pieceStyle", "settings.pieceStyle", options(["classic", "sepia"], "pieceStyle.", current.pieceStyle))}
@@ -52,6 +53,7 @@
             </div>`;
         const data = `<div class="stack">
             <p data-storage-state></p>
+            <div class="actions">${A.btn("archive.retry","retry-save")}${A.btn("archive.persist","persist")}</div>
             <div data-usage class="loading-rows"></div>
             <div class="actions">
                 ${A.btn("settings.backup", "backup", "", "download")}
@@ -59,6 +61,7 @@
                     <input type="file" accept=".json,application/json" data-import-backup data-aria="settings.restore"></label>
                 ${A.btn("settings.check", "integrity")}${A.btn("settings.recount", "recount")}
             </div><div class="actions">${A.btn("settings.emergencyStop", "stop-automation", "danger")}
+                ${A.btn("archive.trim","trim")}
                 ${A.btn("settings.clearHistory", "clear-history")}${A.btn("settings.clearAll", "clear-all", "danger")}</div>
             ${A.note("settings.storageHint")}
         </div>`;
@@ -101,12 +104,21 @@
         let usageTimer;
         function usage() {
             clearTimeout(usageTimer);
-            usageTimer = setTimeout(() => {
+            usageTimer = setTimeout(async () => {
+                const store=A.store, archive=store.archive;
+                const estimate=await navigator.storage?.estimate?.().catch(()=>null);
+                const persistent=await navigator.storage?.persisted?.().catch(()=>null);
+                if (!root.isConnected) return;
                 const { players, matches, queues, tournaments, ...other } = A.store.data;
                 const bytes = x => new Blob([JSON.stringify(x)]).size;
                 const size = n => n >= 1048576 ? A.num(n / 1048576, 2) + " MiB" : A.num(n / 1024, 2) + " KiB";
-                let games = 0, reviews = 0, count = 0;
+                let games = archive?.blocks.reduce((n,b)=>n+b.raw,0) || 0, reviews = 0, count = 0;
                 for (const { review, ...game } of matches) {
+                    if (game.archive) {
+                        const n=game.archive.reviewBytes;
+                        if (n) { reviews+=n; games-=n; count++; }
+                        continue;
+                    }
                     games += bytes(game);
                     if (review) { reviews += bytes(review); count++; }
                 }
@@ -116,20 +128,33 @@
                     ["other", null, bytes(other)]];
                 const total = rows.reduce((sum, row) => sum + row[2], 0);
                 const area = el("[data-usage]");
+                const saved=store.saved ? new Blob([store.saved]).size : 0;
+                const disk=archive ? archive.blocks.reduce((n,b)=>n+b.size,0)+(archive.manifestSize||0) : saved;
+                const used=archive ? estimate?.usage : saved;
+                const quota=archive ? estimate?.quota : 5*1024*1024;
+                const warning=quota && used>=quota*.8;
+                const backup=store.data.lastBackup;
                 area.className = "usage";
                 area.innerHTML = '<strong>' + A.txt("usage.title") + ' · ' + size(total) + '</strong>' +
                     rows.map(([key, n, amount]) => '<div><span>' + A.txt("usage." + key) +
                         (n == null ? "" : " (" + A.num(n) + ")") + '</span><meter min="0" max="' + total +
                         '" value="' + amount + '" aria-label="' + A.txt("usage." + key) + '"></meter><b>' + size(amount) + '</b></div>').join("") +
-                    '<p>' + A.txt("usage.saved") + ' · ' + (A.store.saved ? size(new Blob([A.store.saved]).size) : A.txt("usage.empty")) + '</p>';
+                    '<p>'+ (archive ? "OPFS" : "localStorage")+' · '+A.txt("usage.saved")+' '+size(disk)+'</p>'+
+                    (quota ? '<div><span>'+A.txt("archive.space")+'</span><meter min="0" max="'+quota+'" value="'+used+'"></meter><b>'+size(Math.max(0,quota-used))+'</b></div>' : "")+
+                    (warning ? '<p class="note warn">'+A.txt("archive.low")+'</p>' : "")+
+                    '<p>'+A.txt("archive.average")+' '+(matches.length ? size((games+reviews)/matches.length) : "—")+
+                    ' · '+A.txt("archive.last")+' '+(backup ? A.escape(A.date(backup,true)) : "—")+'</p>'+
+                    '<p>'+A.txt(persistent ? "archive.kept" : "archive.normal")+'</p>';
+                el('[data-action="persist"]').hidden=!!persistent || !navigator.storage?.persist;
             }, 100);
         }
         function display() {
+            el('[data-action="retry-save"]').hidden=!A.store.dirty;
             el("[data-storage-state]").textContent = A.t(A.store.issue || "storage.ready");
             for (const action of ["engine-test", "engine-restart"]) {
                 el('[data-action="' + action + '"]').disabled = Boolean(A.liveMatches().length || busy || A.reviewActive() || changingData);
             }
-            for (const action of ["clear-history", "clear-all", "stop-automation"]) {
+            for (const action of ["trim", "clear-history", "clear-all", "stop-automation"]) {
                 el('[data-action="' + action + '"]').disabled = changingData;
             }
             el('[data-action="stop-automation"]').hidden = !A.store.data.queues.length &&
@@ -161,7 +186,7 @@
             A.formError(form, null);
             try {
                 const patch = { profileName: fields.profileName.value.trim() };
-                for (const name of ["lang", "arena", "tempo", "boardTheme", "pieceStyle", "contrast", "textSize", "motion"]) patch[name] = fields[name].value;
+                for (const name of ["detail", "lang", "arena", "tempo", "boardTheme", "pieceStyle", "contrast", "textSize", "motion"]) patch[name] = fields[name].value;
                 for (const name of ["speed", "boardSize", "animationMs", "volume", "tables"]) patch[name] = Number(fields[name].value);
                 if (!fields.searchThreads.disabled) patch.searchThreads = Math.min(A.searchThreadLimit(), Number(fields.searchThreads.value));
                 for (const name of ["autosave", "animation", "highlight", "checkHighlight", "coordinates",
@@ -169,7 +194,7 @@
                 patch.engine = A.engineFromForm(form, current.engine || A.defaults.engine);
                 await A.store.settings(patch);
                 A.i18n.setLanguage(patch.lang);
-                A.notice("notice.settingsSaved");
+                if (!A.store.dirty) A.notice("notice.settingsSaved");
             } catch (error) { A.formError(form, A.errorText(error)); }
         });
         async function runDiagnostic() {
@@ -189,8 +214,21 @@
         A.onAction(root, async action => {
             try {
                 if (action === "audio-test") A.liveAudio("move", { volume: Number(fields.volume.value) });
+                else if (action==="persist") {
+                    if (!await navigator.storage.persist()) A.notice("archive.denied","warn");
+                    usage();
+                } else if (action==="retry-save") await A.store.retry();
+                else if (action==="trim") {
+                    if (!changingData && await A.confirm("archive.confirm")) {
+                        changingData=true;
+                        display();
+                        try { await A.store.clearAnalysis(); }
+                        finally { changingData=false; display(); }
+                    }
+                }
                 else if (action === "backup") {
-                    A.exportJSON("szacharena-backup-" + new Date().toISOString().slice(0, 10) + ".json", A.store.backup(), 0);
+                    A.exportJSON("szacharena-backup-" + new Date().toISOString().slice(0, 10) + ".json", await A.store.backup(), 0);
+                    await A.store.transact("backup", db=>{db.lastBackup=new Date().toISOString();});
                 }
                 else if (["stop-automation", "clear-history", "clear-all"].includes(action)) {
                     if (changingData) return;
@@ -224,10 +262,14 @@
                 } else if (action === "integrity" || action === "recount") {
                     const db = A.store.data;
                     db.players.forEach(player => A.checkedPlayer(player));
-                    db.matches.forEach(match => A.checkedMatch(match));
+                    if (action==="integrity") for (const [i,match] of db.matches.entries()) {
+                        if (match.archive) await A.store.detail(match);
+                        else A.checkedMatch(match);
+                        if (i%8===7) await new Promise(resolve=>setTimeout(resolve,0));
+                    }
                     db.tournaments.forEach(A.checkedTournament);
                     A.checkedQueues(db.queues);
-                    A.store.ratings = A.getRatingIndex(db.matches);
+                    A.store.ratings = A.getRatingIndex(A.store.data.matches);
                     A.notice(action === "integrity" ? "notice.integrity" : "notice.recounted");
                 }
             } catch (error) { A.notice(A.errorText(error), "warn"); }

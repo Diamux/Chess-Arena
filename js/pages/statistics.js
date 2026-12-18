@@ -101,10 +101,11 @@
             ${A.linkBtn("stats.compare", "#statistics/compare", "", "people")}</header>
             <p class="page-intro">${tr("stats.intro")}</p>
             ${group?`<div class="note" data-group-info>${tr("groups.scope")} · ${group.size} ${A.btn("player.all","clear-group","small")}</div>`:""}
-            ${A.panel("stats.filters", `<div class="form-grid" data-stat-filters>
+            ${A.panel("stats.filters", `<div class="stack" data-stat-filters><div class="form-grid three">
                 ${A.field("common.arena", `<select name="arena">${A.keyOption("", "common.all", "")}${A.arenaOptions("")}</select>`)}
                 ${A.field("common.tempo", '<select name="tempo"></select>')}
                 ${A.field("common.player", `<select name="player">${A.historyPlayerOptions("")}</select>`)}
+                </div><details class="info" data-extra><summary>${tr("ui.filters")}</summary><div class="details-body form-grid">
                 ${A.field("player.revision", '<select name="revision"></select>')}
                 ${A.field("common.style", `<select name="style">${A.styleOptions("", true)}</select>`)}
                 ${A.field("stats.color", `<select name="color">${A.keyOption("", "common.all", "")}${A.keyOption("w", "common.white", "")}
@@ -118,14 +119,14 @@
                     ${["on","off","unknown","na"].map(key=>A.keyOption(key,"target."+key,"")).join("")}</select>`)}
                 ${A.field("stats.termination", `<select name="termination">${A.keyOption("", "common.all", "")}
                     ${A.finishedTerminations.map(key => A.keyOption(key, "end." + key, "")).join("")}</select>`)}
-            </div>`, { icon: "tools" })}
+            </div></details></div>`, { icon: "tools" })}
             ${A.panel("report.title", `<div class="stack">
                 <nav class="lab-tabs">${A.statViews.map((key,i)=>`<button class="btn small" type="button" data-action="lab-tab" data-tab="${i}">${tr(key)}</button>`).join("")}</nav>
                 <div class="stack" data-explore aria-live="polite"></div>
-                <div class="actions" data-exports>${A.btn("report.xlsx","export-xlsx","primary","download")}
+                <details class="info"><summary>${tr("ui.export")}</summary><div class="details-body actions" data-exports>${A.btn("report.xlsx","export-xlsx","primary","download")}
                     ${A.btn("report.games","export-games")}
                     ${A.btn("report.players","export-players")}${A.btn("report.html","export-report")}</div>
-                <p class="subtle">${tr("report.help")}</p></div>`, { icon: "chart" })}
+                <p class="subtle">${tr("report.help")}</p></details></div>`, { icon: "chart" })}
             <div class="stack" data-overview>
             <div class="columns">
                 ${A.panel("stats.summary", '<div data-stats-summary></div>', { icon: "chart" })}
@@ -317,6 +318,7 @@
                 }
             }
             if (action === "filter-ending") {
+                el("[data-extra]").open=true;
                 const filter = field("termination");
                 filter.value = filter.value === node.dataset.ending ? "" : node.dataset.ending;
                 endingPage = 0;

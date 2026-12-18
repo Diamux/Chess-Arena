@@ -109,6 +109,7 @@
             styleChanges+=sample.changes;
             styleLoss+=sample.loss;
             styleSamples+=sample.lossesCp;
+            for (const grade of match.archive?.grades[color] || []) { grades.set(grade,(grades.get(grade)||0)+1); reviewed++; }
             for (const [index, row] of (match.review?.rows || []).entries()) {
                 if (!row?.grade || match.moves[index]?.color !== color) continue;
                 grades.set(row.grade, (grades.get(row.grade) || 0) + 1);

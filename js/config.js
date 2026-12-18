@@ -28,7 +28,7 @@
         },
         categories: ["aggressive", "defensive", "gambit", "other"].map(id => ({ id, name: null })),
         settings: {
-            lang: null, arena: "blitz", tempo: "3+2", speed: 1, autosave: true,
+            lang: null, arena: "blitz", tempo: "3+2", speed: 1, autosave: true, detail: "standard",
             boardTheme: "green", pieceStyle: "classic", boardSize: 440, animation: true,
             contrast: "system", textSize: "normal", motion: "system", tables: 0, searchThreads: 1,
             animationMs: 140, highlight: true, checkHighlight: true, coordinates: true,
@@ -45,7 +45,7 @@
     }
     const tableLimit = (settings, hardware) => Math.min(hardware.tables, settings.tables || hardware.automatic);
     window.Arena = {
-        version: "2.13.0", schemaVersion: 2, engineBuild: "Stockfish 17.1 Lite WASM", startFen, arenas, defaults,
+        version: "2.14.0", schemaVersion: 2, engineBuild: "Stockfish 17.1 Lite WASM", startFen, arenas, defaults,
         speeds: [0.25, 0.5, 1, 2, 5, 10, 100],
         avatars: ["wN", "bN", "wK", "bK", "wQ", "bQ", "wR", "bR", "wB", "bB", "wP", "bP"],
         profileColors: ["#597a32", "#436b8c", "#8d5433", "#793e56", "#635c92", "#505a5e", "#236b64", "#9b6b18", "#993d35", "#485577", "#695343", "#48683f"],

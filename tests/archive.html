@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' file: 'wasm-unsafe-eval'; style-src 'self' file:; worker-src 'self' blob:; connect-src 'none'">
+    <title>SzachArena.pl tests</title>
+    <link rel="stylesheet" href="../css/layout.css">
+    <link rel="stylesheet" href="../css/components.css">
+    <script defer src="../js/config.js"></script>
+    <script defer src="../js/core/utils.js"></script>
+    <script defer src="../js/i18n/i18n.js"></script>
+    <script defer src="../js/i18n/locales/pl.js"></script>
+    <script defer src="../js/i18n/locales/en.js"></script>
+    <script defer src="../js/i18n/formatters.js"></script>
+    <script defer src="../vendor/chess/chess.js"></script>
+    <script defer src="../js/players/personality-presets.js"></script>
+    <script defer src="../js/game/game-rules.js"></script>
+    <script defer src="../js/game/chess-clock.js"></script>
+    <script defer src="../js/ratings/ratings.js"></script>
+    <script defer src="../js/ratings/reports.js"></script>
+    <script defer src="../js/ratings/insights.js"></script>
+    <script defer src="../js/ratings/workbook.js"></script>
+    <script defer src="../js/game/tournament-prizes.js"></script>
+    <script defer src="../js/storage/validators.js"></script>
+    <script defer src="../js/engine/uci-parser.js"></script>
+    <script defer src="../js/engine/stockfish-adapter.js"></script>
+    <script defer src="../js/engine/position-features.js"></script>
+    <script defer src="../js/engine/personality-engine.js"></script>
+    <script defer src="../js/engine/game-review.js"></script>
+    <script defer src="../js/game/game-controller.js"></script>
+    <script defer src="../js/game/swiss.js"></script>
+    <script defer src="../js/game/bracket.js"></script>
+    <script defer src="../js/game/tournaments.js"></script>
+    <script defer src="../js/game/autoplay.js"></script>
+    <script defer src="../js/game/match-playback.js"></script>
+    <script defer src="../js/ui/components.js"></script>
+    <script defer src="../js/ui/analytics.js"></script>
+    <script defer src="../js/ui/event-report.js"></script>
+    <script defer src="../js/storage/archive.js"></script>
+    <script defer src="../js/storage/store.js" data-test="archive"></script>
+    <script defer src="archive.js"></script>
+</head>
+<body>
+<main class="portal prose">
+<h1>Chess Arena · Archive test</h1>
+<p>Uses a separate test directory. Repeats one 70-ply game with unique IDs. Reloads once and clears test games after verification.</p>
+<button class="btn" id="run">Test 10,000 games</button>
+<p id="status" role="status">Ready</p>
+</main>
+</body></html>

@@ -1,9 +1,9 @@
 (function (A) {
     "use strict";
-    const storageKey = "SzachArena.offline.v2";
+    const storageKey = document.currentScript?.dataset?.test === "archive" ? "SzachArena.archive-test" : "SzachArena.offline.v2";
     const copy = typeof structuredClone === "function" ? data => structuredClone(data) : A.clone;
     const fresh = () => ({
-        schemaVersion: A.schemaVersion, gameEpoch: null, players: [], matches: [], presets: [],
+        schemaVersion: A.schemaVersion, gameEpoch: null, lastBackup:null, players: [], matches: [], presets: [],
         categories: A.clone(A.defaults.categories), settings: A.clone(A.defaults.settings), tournaments: [], queues: []
     });
     function checkedData(data) {
@@ -12,7 +12,7 @@
             !Array.isArray(data.presets) || !A.isObject(data.settings)) A.fail("error.data");
         if (data.players.some(item => !item?.engine || !item.personality || !A.validId(item.id)) ||
             data.matches.some(item => !item?.white?.personality || !item.black?.personality || !item.control ||
-                !A.own(A.arenas, item.arenaId) || !A.validId(item.id) || !Array.isArray(item.moves) ||
+                !A.own(A.arenas, item.arenaId) || !A.validId(item.id) || (!item.archive && !Array.isArray(item.moves)) ||
                 typeof item.startedAt !== "string" || (item.endedAt != null && typeof item.endedAt !== "string")) ||
             data.categories.some(item => !A.validId(item?.id)) || data.presets.some(item => !A.validId(item?.id)) ||
             (data.tournaments != null && !Array.isArray(data.tournaments))) {
@@ -25,7 +25,7 @@
         data.settings = A.checkedSettings(data.settings);
         return data;
     }
-    // Keep a single atomic localStorage entry. Compress large histories with the browser codec.
+    // Fallback for browsers without writable OPFS.
     async function encode(json) {
         if (json.length < 200000 || !window.CompressionStream || !window.DecompressionStream) return json;
         const stream = new Blob([json]).stream().pipeThrough(new CompressionStream("gzip"));
@@ -42,6 +42,15 @@
     const storageIssue = error => error.name === "SecurityError" ? "storage.unavailable" :
         error.name === "QuotaExceededError" ? "storage.quota" :
         error.message === "error.version" ? "storage.version" : "storage.corrupt";
+    function compact(match,styles) {
+        const totals=styles && A.compactStyles(match);
+        if (totals) match.styleTotals=totals;
+        match.compact=true;
+        for (const move of match.moves) {
+            move.info=move.why=null;
+            move.variations=[];
+        }
+    }
     A.Store = class Store {
         constructor() {
             this.changed = A.createSignal();
@@ -57,7 +66,28 @@
                 this.issue = error.name === "QuotaExceededError" ? "storage.quota" : "storage.unavailable";
             }
             this.ratings = A.getRatingIndex([]);
-            this.ready = this.readDurable().then(data => this.install(data, "external"))
+            const init = async () => {
+                if (document.readyState==="loading") await new Promise(done=>document.addEventListener("DOMContentLoaded",done,{once:true}));
+                const previous = localStorage.getItem(storageKey);
+                const pointer = previous?.startsWith("opfs:");
+                try {
+                    const archive = new A.Archive(storageKey);
+                    await archive.open(pointer);
+                    this.archive = archive;
+                } catch (error) {
+                    if (pointer) throw error;
+                }
+                const data = await this.readDurable();
+                if (previous && !pointer && this.archive) {
+                    try {
+                        await this.writeDurable(data);
+                        this.issue=null;
+                    }
+                    catch { this.archive = null; this.issue = "storage.migration"; }
+                }
+                return data;
+            };
+            this.ready = (navigator.locks?.request ? navigator.locks.request(storageKey,init) : init()).then(data => this.install(data, "external"))
                 .catch(error => { this.issue = storageIssue(error); });
             this.chain = this.ready;
             if (typeof window !== "undefined") window.addEventListener("storage", event => {
@@ -66,11 +96,20 @@
         }
         async readDurable() {
             const value = localStorage.getItem(storageKey);
-            if (value === null) { this.saved = this.json = null; return fresh(); }
-            const json = value === this.saved ? this.json : await decode(value);
+            if (value === null) { this.saved = null; return fresh(); }
+            if (value === this.saved) return this.data;
+            if (value.startsWith("opfs:")) {
+                const data = checkedData(await this.archive.load(value));
+                this.saved = value;
+                return data;
+            }
+            const json = await decode(value);
             const data = checkedData(JSON.parse(json));
+            if (data.packed) {
+                data.matches=data.matches.map(A.checkedMatch);
+                delete data.packed;
+            }
             this.saved = value;
-            this.json = json;
             return data;
         }
         refresh() {
@@ -84,11 +123,15 @@
             return this.chain;
         }
         async writeDurable(data) {
-            const json = JSON.stringify(data);
+            if (this.archive) {
+                this.saved = await this.archive.commit(data,this.saved,data.matches===this.data.matches);
+                return;
+            }
+            if (localStorage.getItem(storageKey) !== this.saved) A.fail("error.conflict");
+            const json = JSON.stringify({...data,packed:true,matches:data.matches.map(A.packGame)});
             const value = await encode(json);
             localStorage.setItem(storageKey, value);
             this.saved = value;
-            this.json = json;
         }
         install(data, reason, ratings) {
             const updates = ["match", "history", "import", "external", "reset", "tournament-delete"].includes(reason);
@@ -103,16 +146,15 @@
                 if (!this.dirty && !["storage.corrupt", "storage.version"].includes(this.issue)) {
                     try { base = await this.readDurable(); } catch (error) { this.issue = storageIssue(error); }
                 }
-                const data = base === this.data ? copy(base) : base;
-                const result = mutate(data);
+                const {matches,...state} = base;
+                const data = {...copy(state),matches:["draft","match","review","import"].includes(reason) ? matches.slice() : matches};
+                const result = await mutate(data);
                 const ratingUpdate = ["match", "import", "tournament-delete"].includes(reason);
                 const last = data.matches.at(-1);
                 const append = reason === "match" && priorSave === this.saved && last && result === last &&
                     (!this.ratings.latest || A.byFinish(this.ratings.latest,last) <= 0);
                 const ratings = append ? A.getRatingIndex([last], this.ratings) : ratingUpdate ? A.getRatingIndex(data.matches) : null;
-                if (ratings) {
-                    for (const match of append ? [last] : data.matches) match.ratingChanges = ratings.changes.get(match.id) || null;
-                }
+
                 if (repair || !["storage.corrupt", "storage.version"].includes(this.issue)) {
                     try {
                         await this.writeDurable(data);
@@ -191,8 +233,30 @@
                 db.matches = db.matches.filter(row => row.event?.tournamentId !== id);
             });
         }
+        async detail(match) {
+            return match.archive ? A.checkedMatch(await this.archive.packed(match)) : match;
+        }
+        retry() { return this.transact("retry",()=>{}); }
+        clearAnalysis() {
+            return this.transact("review",async db=>{
+                for (const [i,row] of db.matches.entries()) {
+                    if (row.status==="in_progress") continue;
+                    const match=copy(await this.detail(row));
+                    delete match.review;
+                    compact(match,true);
+                    db.matches[i]=match;
+                }
+            });
+        }
         backup(eventId = null) {
-            const { matches, gameEpoch, ...state } = this.data;
+            const read=()=>this.readBackup(eventId);
+            const task=this.chain.then(()=>navigator.locks?.request ?
+                navigator.locks.request(storageKey,{mode:"shared"},read) : read());
+            this.chain=task.catch(()=>{});
+            return task;
+        }
+        async readBackup(eventId) {
+            const { matches, gameEpoch, lastBackup, ...state } = this.data;
             if (eventId) {
                 state.tournaments = state.tournaments.filter(t => t.id === eventId);
                 const roster = new Set(state.tournaments.flatMap(t=>t.roster.map(row=>row.playerId)));
@@ -203,11 +267,12 @@
                 state.presets = [];
                 state.categories = state.categories.filter(c => c.id === "other" || state.players.some(p => p.category === c.id));
             }
-            return { kind: "szacharena-backup", savedAt: new Date().toISOString(), ...copy(state),
-                matches: matches.filter(m => !eventId || m.event?.tournamentId === eventId).map(match => {
-                    if (!match.compact) return A.exportableMatch(match, this.ratings);
-                    return { ...match, moves: match.moves.map(({uci,san,analysisMs,clocks}) => ({uci,san,analysisMs,clocks})) };
-                }) };
+            const records=[];
+            for (const match of matches) {
+                if (eventId && match.event?.tournamentId!==eventId) continue;
+                records.push(match.archive ? await this.archive.packed(match) : A.packGame(match));
+            }
+            return {kind:"szacharena-backup", savedAt:new Date().toISOString(), ...copy(state), matches:records};
         }
         reset(historyOnly) {
             return this.transact(historyOnly ? "history" : "reset", db => {
@@ -230,15 +295,7 @@
                 if (match.event && match.status === "finished" && db.matches.some(row =>
                     row.id !== match.id && row.status === "finished" && !row.imported &&
                     A.fixtureKey(row) === A.fixtureKey(match))) return;
-                if (match.event && db.tournaments.find(t=>t.id===match.event.tournamentId)?.roster.length > 32) {
-                    match.compact = true;
-                    const totals = A.compactStyles(match);
-                    if (totals) match.styleTotals = totals;
-                    for (const move of match.moves) {
-                        move.info = move.why = null;
-                        move.variations = [];
-                    }
-                }
+                if (db.settings.detail !== "full" && match.status !== "in_progress") compact(match,db.settings.detail==="standard");
                 const index = db.matches.findIndex(item => item.id === match.id);
                 if (index < 0) { db.matches.push(match); return match; }
                 else if (db.matches[index].status === "in_progress") db.matches[index] = match;
@@ -266,12 +323,15 @@
         }
         saveReview(record, review) {
             const cache = A.clone(review);
-            return this.transact("review", db => {
-                const match = db.matches.find(row => row.id === record.id);
+            return this.transact("review", async db => {
+                const index = db.matches.findIndex(row => row.id === record.id);
+                if (index<0) return;
+                const match = copy(await this.detail(db.matches[index]));
                 if (!match || match.status === "in_progress" || match.initialFen !== record.initialFen ||
                     match.moves.length !== record.moves.length ||
                     match.moves.some((move, index) => move.uci !== record.moves[index].uci)) return;
                 match.review = A.preferredReview(match.review, cache);
+                db.matches[index]=match;
             });
         }
     };

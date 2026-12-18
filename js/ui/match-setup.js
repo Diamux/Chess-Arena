@@ -20,10 +20,11 @@
             <div data-search="depth">${input("depth", "engine.depth", ...A.searchRanges.depth)}</div>
             <div data-search="movetime">${input("moveTimeMs", "engine.moveTime", ...A.searchRanges.movetime)}</div>
             <div data-search="nodes">${input("nodeLimit", "engine.nodes", ...A.searchRanges.nodes)}</div>
+            <details class="info"><summary>${A.label("ui.advanced")}</summary><div class="details-body form-grid two">
             ${input("hashMB", "engine.hash", ...getEngineRange("Hash", [1, 128]))}
             <p class="note warn" data-single-line hidden>${A.label("club.oneLine")}</p>
             ${input("multiPV", "engine.multiPV", ...getEngineRange("MultiPV", [1, 12]))}
-            ${options.small ? "" : A.note("tips.ponder")}
+            ${options.small ? "" : A.note("tips.ponder")}</div></details>
         </div>`;
     };
     A.bindEngineFields = form => {

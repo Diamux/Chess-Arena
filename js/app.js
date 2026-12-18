@@ -1,6 +1,9 @@
 (async function (A) {
     "use strict";
     await A.store.ready;
+    document.addEventListener("invalid",event=>{
+        for (let node=event.target.parentElement;node;node=node.parentElement) if (node.tagName==="DETAILS") node.open=true;
+    },true);
     const main = A.query(document, "#content"), nav = A.query(document, "#main-nav");
     const sidebar = A.query(document, "#sidebar"), crumbs = A.query(document, "#breadcrumbs");
     const navIcons = {

@@ -208,6 +208,17 @@
             <div class="subtle">${tr("battle.evalHint")}</div>`;
     }
     A.matchView = (root, target, replay) => {
+        if (target.archive) {
+            root.innerHTML='<div class="loading-rows" aria-busy="true"></div>';
+            let view, closed=false;
+            A.store.detail(target).then(match=>{
+                if (closed) return;
+                view=A.matchView(root,match,true);
+                A.localize(root);
+            }).catch(()=>{ if (!closed) root.innerHTML=A.empty("storage.corrupt"); });
+            return { destroy(){closed=true;view?.destroy?.();}, store(reason){view?.store?.(reason);},
+                language(){view?.language?.();}, active(){view?.active?.();}, engine(){view?.engine?.();} };
+        }
         const record = target.record || target, current = replay ? null : target;
         const state = current?.viewer || { mode: "manual", cursor: 0, speed: A.store.data.settings.speed };
         const historicalSelfPlay = A.isSelfPlay(record.white, record.black);

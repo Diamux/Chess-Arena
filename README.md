@@ -1,6 +1,13 @@
-# Chess Arena · SzachArena 2.13.0
+# Chess Arena · SzachArena 2.14.0
 
 A local chess club for autonomous Stockfish matches, tournaments and casual practice. The interface supports Polish and English.
+
+## New in 2.14.0
+
+- Store games in a local file archive. Choose compact, standard or detailed recording in Settings. All modes preserve moves, results and clock readings for validation. Standard retains style summaries. Detailed retains engine search lines. Post-game reviews are optional in all modes.
+- Choose a queue preset or expand pairing rules. The Competitive preset limits the gap to 100 Elo. The 50% preset keeps its existing 100 Elo guard. Presets do not change game results.
+- Open Help for Privacy, project source and version history. Statistics groups extra filters and export formats under separate controls.
+- Run the [isolated archive test](tests/archive.html) to check 10,000 copies of a 70-ply game, including reload, Elo, backup and sampled replays. The test uses its own key and directory. It requires writable OPFS.
 
 ## New in 2.13.0
 
@@ -18,9 +25,9 @@ A local chess club for autonomous Stockfish matches, tournaments and casual prac
 3. Choose PL or EN. Start a quick match or open Players to create a group of bots.
 4. To play as White, select **Play the computer**. Set a local display name in Settings or play as a guest. Practice uses Stockfish skill 6. Leaving the page ends this unrated, unsaved game.
 
-## Upgrade from 2.9–2.12.1
+## Upgrade from 2.9–2.13
 
-Export a full JSON backup in the old version **before** moving folders. Open the new version and restore it from Settings. Check your counts before deleting any old installation. Versions 2.10 through 2.13 share a storage key. The app uses a separate key from 2.9 and never opens an old IndexedDB archive. Restored queues start paused. Imported engine profiles retain their previous limits. Choose automatic clock management for each old bot that still has depth 9. Editing the engine creates a new rated revision.
+Export a full JSON backup in the old version **before** moving folders. Open the new version and restore it from Settings. Check your counts before deleting any old installation. Versions 2.10 through 2.14 share a storage key. Close older tabs before upgrading. After migration, older versions cannot read the archive directly. The app uses a separate key from 2.9 and never opens an old IndexedDB archive. Restored queues start paused. Imported engine profiles retain their previous limits. Choose automatic clock management for each old bot that still has depth 9. Editing the engine creates a new rated revision.
 
 ## Run a club
 
@@ -66,11 +73,15 @@ Swiss, Swiss with playoffs, single elimination and double elimination accept up 
 
 With 16 paid places, Professional awards 40%, 20%, 12% and 8% to the first four, then 3% each to places 5–8 and 1% each to places 9–16. Major pays 50%, 22%, 12%, 8% and four shares of 2%. Weights are normalized for the paid field. Custom percentages must total 100.
 
-Events above 32 entries save moves and clocks without detailed engine lines. The entry limit does not guarantee enough browser storage for a complete season. Export regularly. A tournament export includes the event, its players, their categories and event games. Importing it preserves your settings. Use a full backup to transfer the whole club.
+The entry limit does not guarantee enough browser storage for a complete season. Export regularly. A tournament export includes the event, its players, their categories and event games. Importing it preserves your settings. Use a full backup to transfer the whole club.
 
 ## Local data
 
-The application uses localStorage with a single save per installation. Large saves use browser-native gzip and Base64 when available. Settings estimates each category from uncompressed JSON and shows the last stored payload size in UTF-8. Browser quota accounting may differ. If storage fills up, export a backup immediately. Unsaved changes can be lost when closing the tab. Use one tab and export regularly, especially before changing browsers, moving files or clearing browser data. Backups are plain JSON. Keep them private.
+When a read/write probe succeeds, the app uses the browser’s Origin Private File System (OPFS). It stores up to 64 games per block with a separate index for history and stats. It loads moves on demand. New files are written before switching a localStorage pointer. The first migration verifies the written files before switching. Without OPFS the app uses a smaller localStorage save with gzip when available. If an existing archive is inaccessible, return to the original browser and location.
+
+Storage varies by browser, especially on file URLs and in private browsing. Settings shows estimates and can request persistence. Keep regular JSON backups. Export before clearing data, changing domain, moving the folder or switching browsers. The app cannot transfer data across origins. Avoid simultaneous editing in multiple tabs. A failed save can leave changes in memory. Export and retry before closing. Import supports files up to 256 MiB, 50,000 games and two million plies. For larger clubs, export individual tournaments regularly.
+
+The app runs Stockfish locally and uses no analytics. GitHub Pages logs visitor IP addresses for security. See [GitHub Pages documentation](https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages).
 
 ## Verification
 

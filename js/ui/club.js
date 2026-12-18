@@ -68,7 +68,7 @@
             const key = "tip."+args[method==="field"?0:1];
             const field = render(...args);
             return A.i18n.has(key) ? `<div class="hint-field">${field}<button type="button" class="hint-key"
-                data-hint="${key}" data-aria="${key}" aria-describedby="field-help">?</button></div>` : field;
+                data-hint="${key}" data-aria="${key}" aria-describedby="field-help"></button></div>` : field;
         };
     }
     const box = document.createElement("div");

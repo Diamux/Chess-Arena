@@ -7,7 +7,7 @@
     const isActiveFixture = match => A.isAutomated(match.record) && (match.live || match.saving);
     const runningEvents = () => A.store.data.tournaments.filter(event => event.phase === "running" && !pausing.has(event.id));
     const runningQueues = () => A.store.data.queues.filter(queue => queue.enabled && !pausing.has("queue/" + queue.id));
-    const canRun = () => runningQueues().length > 0 || runningEvents().length > 0;
+    const canRun = () => !A.store.dirty && (runningQueues().length > 0 || runningEvents().length > 0);
     const rotate = (rows, id) => {
         const pivot = rows.findIndex(row => row.id === id) + 1;
         return [...rows.slice(pivot), ...rows.slice(0, pivot)];
@@ -150,7 +150,7 @@
             for (const id of retries.keys()) if (!A.queueById(id)?.enabled) retries.delete(id);
         }
         if (["tournament", "tournament-delete", "queues", "automation-stop", "settings", "import", "external", "players",
-            "history", "reset"].includes(reason)) A.wakeAutomation();
+            "history", "reset", "retry"].includes(reason)) A.wakeAutomation();
     });
     A.engineChanged.on(A.wakeAutomation.bind(null, 0));
     A.gameChanged.on(({ kind, match }) => {

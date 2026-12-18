@@ -24,7 +24,7 @@
         if (!db.categories.some(category => category.id === player.category)) player.category = "other";
         return merge(db.players, player);
     }
-    function applyMatch(db, match, backup) {
+    async function applyMatch(db, match, backup, positions) {
         const wantedRating = match.rated && !match.imported;
         match.imported = !backup || match.imported;
         if (!wantedRating || match.imported) match.rated = false;
@@ -33,14 +33,14 @@
             !playerVersionMatches(match.white, db.players) || !playerVersionMatches(match.black, db.players))) {
             A.fail("error.ratingData");
         }
-        const added = merge(db.matches, match, sameMatch);
-        if (added) return true;
-        const index = db.matches.findIndex(entry => entry.id === match.id);
-        const existing = db.matches[index];
+        const index = positions ? positions.get(match.id) : db.matches.findIndex(row=>row.id===match.id);
+        if (index == null || index<0) { db.matches.push(match); return true; }
+        const existing = await A.store.detail(db.matches[index]);
+        if (!sameMatch(existing,match)) A.fail("error.conflict");
         const restoredRating = backup && !match.imported && existing.imported;
         const review = A.preferredReview(existing.review, match.review);
         const addedReview = review !== existing.review;
-        const target = restoredRating ? match : existing;
+        const target = restoredRating ? match : {...existing};
         if (review) target.review = review;
         db.matches[index] = target;
         return restoredRating || addedReview;
@@ -72,7 +72,7 @@
             matches.push(match);
             if (matches.length % 8 === 0) await new Promise(resolve=>setTimeout(resolve,0));
         }
-        return A.store.transact("import", db => {
+        return A.store.transact("import", async db => {
             let count = 0;
             for (const category of categories) {
                 const found = db.categories.find(row => row.id === category.id);
@@ -86,7 +86,8 @@
                 if (event.phase === "running") event.phase = "paused";
                 count += Number(merge(db.tournaments, event, (a, b) => A.same(preferences(a), preferences(b))));
             }
-            for (const match of matches) count += Number(applyMatch(db, match, true));
+            const positions=new Map(db.matches.map((m,i)=>[m.id,i]));
+            for (const match of matches) count += Number(await applyMatch(db, match, true,positions));
             const affected = new Set(matches.filter(match => match.event && !match.imported).map(match => match.event.tournamentId));
             for (const eventId of affected) {
                 const event = db.tournaments.find(row => row.id === eventId);
@@ -118,7 +119,7 @@
         }
         if ((raw.kind === "szacharena-match" || Array.isArray(raw.moves)) && ["all", "match"].includes(accept)) {
             const match = A.checkedMatch(raw);
-            return A.store.transact("import", db => Number(applyMatch(db, match, false)));
+            return A.store.transact("import", async db => Number(await applyMatch(db, match, false)));
         }
         A.fail("error.type");
     };
