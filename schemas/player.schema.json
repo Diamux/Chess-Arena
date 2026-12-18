@@ -177,7 +177,7 @@
           "enum": [
             "full",
             "elo",
-            "skill"
+            "skill", "rookie"
           ]
         },
         "targetElo": {

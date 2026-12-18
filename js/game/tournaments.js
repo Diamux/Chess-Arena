@@ -217,7 +217,7 @@
                 else if (games < Math.max(rules.games, rules.established ? 10 : 0)) reason = "games";
                 else if (rules.top && rank > rules.top) reason = "top";
                 else if (rules.wins && (!games || 100*r.wins < games*rules.wins)) reason = "wins";
-                else if (rules.skill && (e.strengthMode === "elo" || e.strengthMode === "skill" && e.skillLevel < rules.skill)) reason = "skill";
+                else if (rules.skill && (e.strengthMode === "rookie" || e.strengthMode === "elo" || e.strengthMode === "skill" && e.skillLevel < rules.skill)) reason = "skill";
             }
             return { player, reason, snapshot: { playerId: player.id, rank, games, elo: r ? Math.round(r.current) : null } };
         });

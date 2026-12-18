@@ -7,10 +7,11 @@
     const columns = ["stats.games","lab.white","stats.draws","lab.black","stats.avgMoves"];
     const list = (map,name=x=>x) => A.orderedRows(map).map(r=>[name(r.key),r.games,r.wins,r.draws,r.losses,ratio(r.plies,r.games*2)]);
     const styleKeys=["common.style","stats.games","stats.wins","stats.draws","stats.losses","report.score",
-        "lab.checks","lab.takes","lab.castle","lab.promotions","club.samples","lab.changes","lab.loss"];
+        "lab.checks","lab.takes","lab.castle","lab.promotions","club.samples","lab.changes","lab.loss","lab.check100","lab.trade100","lab.offer100","lab.only"];
     const styles = data => A.orderedRows(data.styles).map(r=>[A.styleName(r.key),r.games,r.wins,r.draws,r.losses,A.pointsPct(r),
         ratio(r.checks,r.games),ratio(r.takes,r.games),ratio(100*r.castle,r.games),r.promotions,r.samples,
-        ratio(100*r.changes,r.samples),ratio(r.loss,r.lossesCp)]);
+        ratio(100*r.changes,r.samples),ratio(r.loss,r.lossesCp),ratio(100*r.checks,r.turns),ratio(100*r.recaptures,r.tracked),
+        ratio(100*r.offers,r.tracked),ratio(100*r.single,r.choices)]);
     const metric = (key,n) => A.metric(key,num(n,1));
     A.formPanel = (games,id) => {
         if (!games.length) return "";
@@ -82,7 +83,7 @@
         }
         if (tab===4) {
             const keys=[...new Set([...d.matrix.keys(),...[...d.matrix.values()].flatMap(r=>[...r.keys()])])];
-            return table(styleKeys,styles(d))+A.note("lab.matrix")+A.table(["common.style",...keys.map(k=>"style."+k)],
+            return table(styleKeys,styles(d))+A.note("lab.proxy")+A.note("lab.matrix")+A.table(["common.style",...keys.map(k=>"style."+k)],
                 [...d.matrix].map(([k,row])=>[esc(A.styleName(k)),...keys.map(key=>{
                     const r=row.get(key);
                     return r ? `<span class="matrix-cell" title="${r.games}">${num(A.pointsPct(r),1)}% <small>(${r.games})</small></span>` : "—";

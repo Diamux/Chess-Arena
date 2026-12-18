@@ -43,6 +43,7 @@
             const mode = engine.searchMode, value = engine[searchValue[mode]];
             limits[mode] = Math.min(limits[mode] ?? Infinity, value);
         }
+        if (engine.strengthMode==="rookie") limits.depth=Math.min(3,limits.depth??3);
         const tokens = ["go"];
         let softStop = null;
         if (clock.timed) {
@@ -381,6 +382,7 @@
         }
     }
     A.startMatch = async plan => {
+        if (A.store.data.pending || A.generatorJob) A.fail("sim.locked");
         if (!A.matchSlots()) A.fail("error.matchSlots");
         if (A.isSelfPlay(plan.white, plan.black)) A.fail("error.selfPlay");
         if ([plan.white, plan.black].some(side => A.playerBusy(side?.playerId))) A.fail("error.playerBusy");

@@ -39,7 +39,7 @@
         return {
             type: "stockfish",
             version: raw.version == null ? null : word(raw.version, 100),
-            strengthMode: choice(raw.strengthMode, ["full", "elo", "skill"]),
+            strengthMode: choice(raw.strengthMode, ["full", "elo", "skill", "rookie"]),
             targetElo: value(raw.targetElo, 0, 5000),
             skillLevel: value(raw.skillLevel, 0, 20),
             searchMode: choice(raw.searchMode, ["clock", "depth", "movetime", "nodes"]),
@@ -243,8 +243,8 @@
             if (raw.traits?.[trait] != null) traits[trait] = value(raw.traits[trait], -1000, 1000);
         }
         return {
-            uci: selected, best: uci(raw.best), bestScore: score(raw.bestScore), selectedScore: score(raw.selectedScore),
-            loss: measured(raw.loss), reason: choice(raw.reason, ["perfect", "personality", "fallback", "limited", "kept"]),
+            ...(raw.single==null?{}:{single:flag(raw.single)}), uci: selected, best: uci(raw.best), bestScore: score(raw.bestScore), selectedScore: score(raw.selectedScore),
+            loss: measured(raw.loss), reason: choice(raw.reason, ["perfect", "personality", "fallback", "limited", "kept", "rookie"]),
             bonus: value(raw.bonus, -10000, 10000), risk: value(raw.risk, 0, 10000), noise: value(raw.noise, -1000, 1000), traits,
             candidates: array(raw.candidates, 50).map(row => ({
                 uci: uci(row.uci), score: score(row.score), loss: measured(row.loss),
@@ -287,6 +287,7 @@
         const initialFen = raw.initialFen===A.startFen ? A.startFen : A.validFen(raw.initialFen);
         const arenaId = choice(raw.arenaId, Object.keys(A.arenas));
         const control = A.checkedControl(raw.control);
+        if (!A.simulation && raw.sample!=null) A.fail("sim.invalid");
         const sample=raw.sample==null ? null : A.lines[value(raw.sample,0,A.lines.length-1)];
         const quick=sample && summaryOnly===true && raw.review==null;
         if (sample) {
@@ -366,7 +367,7 @@
         }
         if (sample) Object.assign(match,A.sampleFields(raw.sample));
         if (raw.batch===true) { if (!A.simulation || sample) A.fail("sim.invalid"); match.batch=true; }
-        if (!sample && raw.compact === true && moves.every(m=>!m.why && !m.info && !m.variations.length)) match.compact = true;
+        if (!sample && raw.compact === true && moves.every(m=>!m.why?.candidates.length && !m.info && !m.variations.length)) match.compact = true;
         if (!sample && match.compact && raw.styleTotals) {
             match.styleTotals = {};
             for (const color of ["w","b"]) {
@@ -398,7 +399,7 @@
     A.checkedSettings = raw => {
         object(raw);
         const settings = { ...A.defaults.settings };
-        for (const key of ["autosave", "animation", "highlight", "checkHighlight", "coordinates", "soundMove", "soundCapture", "soundCheck", "soundEnd"]) {
+        for (const key of ["ornaments","autosave", "animation", "highlight", "checkHighlight", "coordinates", "soundMove", "soundCapture", "soundCheck", "soundEnd"]) {
             if (A.own(raw, key)) settings[key] = flag(raw[key]);
         }
         if (raw.detail != null) settings.detail = choice(raw.detail, ["eco","standard","full"]);
@@ -407,6 +408,7 @@
         if (raw.arena != null) settings.arena = choice(raw.arena, Object.keys(A.arenas));
         if (raw.tempo != null) settings.tempo = idForControl(raw.tempo);
         if (raw.speed != null) settings.speed = choice(raw.speed, A.speeds);
+        if (raw.season!=null) settings.season=choice(raw.season,A.seasons);
         if (raw.boardTheme != null) settings.boardTheme = choice(raw.boardTheme, ["green", "wood", "gray"]);
         if (raw.pieceStyle != null) settings.pieceStyle = choice(raw.pieceStyle, ["classic", "sepia"]);
         if (raw.contrast != null) settings.contrast = choice(raw.contrast, ["system", "normal", "high"]);
@@ -417,7 +419,7 @@
             if (raw[key] != null) settings[key] = value(raw[key], min, max);
         }
         if (raw.engine != null) settings.engine = A.checkedEngine(raw.engine);
-        if (raw.folders != null) settings.folders = { arenas: flag(raw.folders.arenas), players: flag(raw.folders.players) };
+        if (raw.folders != null) settings.folders = { arenas: flag(raw.folders.arenas), players: flag(raw.folders.players), stars: flag(raw.folders.stars??true) };
         return settings;
     };
 })(Arena);

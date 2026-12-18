@@ -41,6 +41,72 @@
         p.personality.aggression--;
         check(!A.librarySide(p,"aggressive"));
     });
+    test("Calendar overrides, Easter and the classic theme",()=>{
+        for (const [month,day,name] of [[1,6,"christmas"],[1,7,"winter"],[4,5,"easter"],[4,9,"spring"],
+            [7,1,"summer"],[10,24,"autumn"],[10,31,"halloween"],[12,15,"christmas"]]) {
+            const date=new Date(2026,month-1,day);
+            check(A.seasonAt(date)===name && A.seasonAt(date,"classic")==="classic");
+        }
+        check(A.seasonAt(new Date(2027,2,28))==="easter");
+        check(A.checkedSettings({}).season==="auto");
+    });
+    test("Strength distributions stay in range without changing the search limit",()=>{
+        const engine={...A.defaults.engine,searchMode:"nodes",nodeLimit:1122};
+        for (const mode of ["skill","elo","bell","weighted"]) {
+            const [low,high]=mode==="elo"?[1320,2200]:[1,20];
+            const spec={mode,engine,low,high,weights:[0,0,0,1,0,0,0]};
+            const values=new Set();
+            for (let i=0;i<1024;i++) {
+                const bot=A.drawEngine(spec,"test",i);
+                check(A.same(bot,A.drawEngine(spec,"test",i)) && bot.nodeLimit===1122);
+                const n=mode==="elo"?bot.targetElo:bot.skillLevel;
+                check(n>=low && n<=high);
+                values.add(n);
+            }
+            check(mode==="weighted"?values.size===1 && values.has(12):values.size>10);
+        }
+    });
+    test("Standard explanations survive compact storage",()=>{
+        const why=A.shortWhy({single:true,reason:"kept",uci:"e2e4",best:"e2e4",bestScore:null,selectedScore:null,
+            loss:0,bonus:3,risk:0,noise:0,traits:{aggression:8,kingSafety:-5,defense:0},candidates:[{}]});
+        const m={id:"x",compact:true,control:{},moves:[{uci:"e2e4",why,clocks:{w:null,b:null}}]};
+        const row=A.unpackBlock(m,A.moveBlock(m)).moves[0];
+        check(A.same(row.why,why) && Object.keys(row.why.traits).length===2 && !row.why.candidates.length);
+    });
+    test("Checkpoints resume a tournament and rollback preserves prior history",async()=>{
+        const previous=A.store, mode=A.simulation;
+        const db={players:[],queues:[],tournaments:[],matches:[]};
+        const cfg={players:32,games:150,days:2,cups:1,size:16,queues:2,calendar:"weekend",
+            matchmaking:{target50:true,initial:100,maximum:100}};
+        const signal=new AbortController().signal;
+        try {
+            A.simulation=true;
+            A.store={data:db,saved:null,transact:async(reason,fn)=>{
+                const draft=A.clone(A.store.data);
+                await fn(draft);
+                A.store.data=A.clone(draft);
+                A.store.saved=A.id();
+            }};
+            A.pauseRequested=false;
+            await A.generateCommunity(cfg,n=>{if(n>=1) A.pauseRequested=true;},signal);
+            const first=A.store.data.matches.map(m=>m.id);
+            check(first.length>0 && A.store.data.pending.done===first.length);
+            A.pauseRequested=false;
+            await A.generateCommunity(null,()=>{},signal);
+            const result=A.store.data;
+            check(!result.pending && result.matches.length===150 && first.every((id,i)=>result.matches[i].id===id));
+            check(A.tournamentProgress(result.tournaments[0],result.matches).complete);
+            const ratings=A.getRatingIndex(result.matches);
+            for (const m of result.matches.filter(m=>m.source)) {
+                const {w,b}=ratings.changes.get(m.id);
+                check(m.target50 && Math.abs(w.before-b.before)<=100);
+            }
+            await new Promise(resolve=>setTimeout(resolve,100));
+            await A.generateCommunity({...cfg,games:8,cups:0,useRoster:true},()=>{A.pauseRequested=true;},signal);
+            await A.finishCommunity(true);
+            check(A.same(result,A.store.data));
+        } finally { A.pauseRequested=false; A.store=previous; A.simulation=mode; }
+    });
     test("Generator defaults to fresh games and renders both locales",()=>{
         const players=A.players, mode=A.simulation, lang=A.i18n.language;
         try {

@@ -41,7 +41,7 @@
             const filters = { arena: value("arena"), player: value("player"), status: value("status"), mode: value("mode"), source: value("source") };
             const origin=A.simulation && value("origin");
             const records = A.store.data.matches.filter(match =>
-                (!origin || A.originLabel(match)===origin) &&
+                (A.matchesOrigin(match,origin)) &&
                 (!filters.arena || match.arenaId === filters.arena) && (!filters.player || A.playerColor(match, filters.player)) &&
                 (!filters.status || match.status === filters.status) && (!filters.mode || match.rated === (filters.mode === "rated")) &&
                 (!filters.source || A.gameSource(match) === filters.source) &&

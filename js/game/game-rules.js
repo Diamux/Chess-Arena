@@ -1,5 +1,10 @@
 (function (A) {
     "use strict";
+    A.shortWhy = why => {
+        if (!why) return null;
+        const traits=Object.entries(why.traits).filter(([,v])=>v).sort((a,b)=>Math.abs(b[1])-Math.abs(a[1]));
+        return {...why,candidates:[],traits:Object.fromEntries(traits.slice(0,2))};
+    };
     A.opponent = color => color === "w" ? "b" : "w";
     A.win = color => color === "w" ? "1-0" : "0-1";
     A.finishedTerminations = ["checkmate", "stalemate", "deadPosition", "repeat3", "repeat5", "rule50", "rule75", "flag", "flagDraw"];

@@ -200,7 +200,7 @@
             const matches = A.completed(A.store.data.matches).filter(match => {
                 if ((filters.arena && match.arenaId !== filters.arena) || (filters.tempo && match.control.id !== filters.tempo) ||
                     (filters.target && A.targetState(match) !== filters.target) ||
-                    (filters.origin && A.originLabel(match)!==filters.origin) ||
+                    (!A.matchesOrigin(match,filters.origin)) ||
                     (filters.source && A.gameSource(match) !== filters.source) ||
                     (filters.termination && match.termination !== filters.termination) ||
                     (filters.mode && match.rated !== (filters.mode === "rated")) ||

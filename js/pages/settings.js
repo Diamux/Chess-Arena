@@ -2,7 +2,8 @@
     "use strict";
     const tr = A.label;
     const selection = (name, key, options) => A.field(key, `<select name="${name}">${options}</select>`);
-    A.pages.settings = root => {
+    A.pages.settings = (root,id) => {
+        const tabs=["general","appearance","accessibility","audio","engine","data","tools"];
         const current = A.store.data.settings;
         const checks = (keys, prefix) => keys.map(name => A.toggle(name, prefix + name, current[name])).join("");
         const options = (keys, prefix, selected) => keys.map(key => A.keyOption(key, prefix + key, selected)).join("");
@@ -16,6 +17,8 @@
             ${checks(["autosave"], "settings.")}
         </div><p class="note">${tr("archive.hint")}</p>`;
         const appearance = `<div class="form-grid">
+            ${selection("season","season.title",options(["auto","classic","spring","summer","autumn","winter","christmas","halloween","easter"],"season.",current.season))}
+            ${A.toggle("ornaments","season.ornaments",current.ornaments)}
             ${selection("boardTheme", "settings.boardTheme", options(["green", "wood", "gray"], "theme.", current.boardTheme))}
             ${selection("pieceStyle", "settings.pieceStyle", options(["classic", "sepia"], "pieceStyle.", current.pieceStyle))}
             ${A.numberField("boardSize", "settings.boardSize", current.boardSize, 260, 640)}
@@ -72,7 +75,8 @@
             ${A.note("settings.storageHint")}
         </div>`;
         root.innerHTML = `<header class="page-title"><h1>${A.icon("cog")}${tr("nav.settings")}</h1></header>
-            ${A.communityPanel()}
+            <nav class="title-tabs settings-tabs">${tabs.map(k=>`<a href="#settings/${k}" data-section="${k}">${tr("settings."+k)}</a>`).join("")}</nav>
+            <select class="settings-jump" data-aria="nav.settings">${options(tabs,"settings.",id||"general")}</select>
             <form class="stack" id="settings-form">
                 ${A.panel("settings.general", general, { icon: "cog" })}
                 ${A.panel("settings.appearance", appearance, { icon: "house" })}
@@ -82,7 +86,8 @@
                 <div class="inline-error" data-error role="alert" hidden></div>
                 <button type="submit" class="btn primary">${A.icon("status")}${tr("settings.save")}</button>
             </form>
-            ${A.panel("settings.data", data, { icon: "archive" })}`;
+            ${A.panel("settings.data", data, { icon: "archive" })}
+            ${A.communityPanel()}`;
         const el = selector => A.query(root, selector);
         const generator=A.bindCommunity(root);
         const form = el("#settings-form"), fields = form.elements;
@@ -109,9 +114,30 @@
                 A.keyOption("custom", "arena.custom", "custom");
             fields.tempo.disabled = !controls.length;
         }
-        let usageTimer;
+        let usageTimer, selected;
+        const jump=el(".settings-jump");
+        jump.onchange=()=>{location.hash="#settings/"+jump.value;};
+        function section(key) {
+            selected=tabs.includes(key) ? key : "general";
+            jump.value=selected;
+            for (const link of root.querySelectorAll("[data-section]")) {
+                if (link.dataset.section===selected) link.setAttribute("aria-current","page");
+                else link.removeAttribute("aria-current");
+            }
+            const i=tabs.indexOf(selected);
+            form.hidden=i>=5;
+            [...form.children].slice(0,5).forEach((panel,j)=>panel.hidden=i!==j);
+            form.nextElementSibling.hidden=i!==5;
+            root.lastElementChild.hidden=i!==6;
+            usage();
+        }
+        form.addEventListener("invalid",e=>{
+            const i=[...form.children].findIndex(x=>x.contains(e.target));
+            if (i>=0 && i<5) section(tabs[i]);
+        },true);
         function usage() {
             clearTimeout(usageTimer);
+            if (selected!=="data") return;
             usageTimer = setTimeout(async () => {
                 const store=A.store, archive=store.archive;
                 const estimate=await navigator.storage?.estimate?.().catch(()=>null);
@@ -121,13 +147,14 @@
                 const bytes = x => new Blob([JSON.stringify(x)]).size;
                 const size = n => n >= 1048576 ? A.num(n / 1048576, 2) + " MiB" : A.num(n / 1024, 2) + " KiB";
                 let games = archive?.blocks.reduce((n,b)=>n+b.raw,0) || 0, reviews = 0, count = 0;
-                for (const { review, ...game } of matches) {
+                for (const game of matches) {
+                    const review=game.review;
                     if (game.archive) {
                         const n=game.archive.reviewBytes;
                         if (n) { reviews+=n; games-=n; count++; }
                         continue;
                     }
-                    games += bytes(game);
+                    games += bytes({...game,review:undefined});
                     if (review) { reviews += bytes(review); count++; }
                 }
                 const rows = [["games", matches.length, games], ["reviews", count, reviews],
@@ -194,10 +221,10 @@
             A.formError(form, null);
             try {
                 const patch = { profileName: fields.profileName.value.trim() };
-                for (const name of ["detail", "lang", "arena", "tempo", "boardTheme", "pieceStyle", "contrast", "textSize", "motion"]) patch[name] = fields[name].value;
+                for (const name of ["season","detail", "lang", "arena", "tempo", "boardTheme", "pieceStyle", "contrast", "textSize", "motion"]) patch[name] = fields[name].value;
                 for (const name of ["speed", "boardSize", "animationMs", "volume", "tables"]) patch[name] = Number(fields[name].value);
                 if (!fields.searchThreads.disabled) patch.searchThreads = Math.min(A.searchThreadLimit(), Number(fields.searchThreads.value));
-                for (const name of ["autosave", "animation", "highlight", "checkHighlight", "coordinates",
+                for (const name of ["ornaments","autosave", "animation", "highlight", "checkHighlight", "coordinates",
                     "soundMove", "soundCapture", "soundCheck", "soundEnd"]) patch[name] = fields[name].checked;
                 patch.engine = A.engineFromForm(form, current.engine || A.defaults.engine);
                 await A.store.settings(patch);
@@ -301,10 +328,10 @@
         });
         A.bindImport(el("[data-import-backup]"), "backup", A.refreshRoute,backupProgress);
         tempos();
-        usage();
+        section(id);
         display();
         return {
-            engine: display, active: display, store() { display(); usage(); }, destroy() { generator?.destroy(); clearTimeout(usageTimer); },
+            section, engine: display, active: display, store() { display(); usage(); }, destroy() { generator?.destroy(); clearTimeout(usageTimer); },
             language() {
                 generator?.update();
                 usage();

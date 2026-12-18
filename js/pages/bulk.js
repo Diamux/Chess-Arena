@@ -27,7 +27,6 @@
 
     A.bulkCreator = root => {
         const defaults = A.effectiveEngine(A.store.data.settings.engine || A.defaults.engine);
-        const [minSkill, maxSkill] = A.engineRange("Skill Level", [0, 20]);
         const seed = A.id();
         root.innerHTML = `<header class="page-title"><h1>${A.icon("people")}${tr("bulk.title")}</h1>
             ${A.linkBtn("nav.creator", "#creator", "", "pen")}</header>
@@ -50,12 +49,7 @@
                     ${A.field("player.category", `<select name="group">${A.store.data.categories.map(c=>A.option(c.id,A.categoryName(c.id),"other")).join("")}</select>`)}
                     </div>
                     <fieldset class="fieldset" data-palette><legend>${tr("theme.palette")}</legend>${A.swatches("palette","",true)}</fieldset>
-                    ${A.field("bulk.strength", `<select name="strengthType">${A.keyOption("fixed", "bulk.fixedStrength", "fixed")}
-                        ${A.keyOption("random", "bulk.randomStrength", "fixed")}</select>`)}
-                    <div class="form-grid two" data-skill-range>
-                        ${A.numberField("lowestSkill", "bulk.lowestSkill", Math.max(1, minSkill), minSkill, maxSkill)}
-                        ${A.numberField("highestSkill", "bulk.highestSkill", maxSkill, minSkill, maxSkill)}
-                    </div>
+                    ${A.distributionFields()}
                     <details class="info"><summary>${tr("creator.engine")}</summary><div class="details-body">
                         ${A.engineFields(defaults)}
                     </div></details>
@@ -72,8 +66,7 @@
         const preview = A.query(root, "[data-bulk-preview]");
         const read = () => ({
             source: fields.source.value, prefix: fields.prefix.value, count: Number(fields.count.value), names: fields.names.value,
-            style: fields.style.value, engine: A.engineFromForm(form, defaults), random: fields.strengthType.value === "random",
-            low: fields.lowestSkill.valueAsNumber, high: fields.highestSkill.valueAsNumber
+            style: fields.style.value, engine: A.engineFromForm(form, defaults)
         });
         function appearance(i, style) {
             const theme = fields.theme.value;
@@ -87,14 +80,7 @@
         }
         const styleFor = (style, i) => style === "mixed" ? mixed[i % mixed.length] : style;
         const styleLabel = style => A.store.data.presets.find(row => style === "user:" + row.id)?.name || A.styleName(style);
-        const engineFor = (input, i) => !input.random ? input.engine : { ...input.engine,
-            strengthMode: "skill", skillLevel: input.low + Math.floor(A.seeded(seed, "skill/" + i) * (input.high - input.low + 1)) };
-        function validateSkillRange(input) {
-            const [low, high] = A.engineRange("Skill Level", [minSkill, maxSkill]);
-            if (input.random && (!A.integer(input.low, low, high) || !A.integer(input.high, input.low, high))) {
-                A.fail("bulk.skillRangeError");
-            }
-        }
+        const engineFor = (input,i) => A.drawEngine(input.distribution,seed,i);
         let saving = false;
         A.bindEngineFields(form);
         function update(clearError = true) {
@@ -104,17 +90,9 @@
             A.query(form, "[data-bulk-names]").hidden = !named;
             fields.names.disabled = !named;
             fields.prefix.disabled = fields.count.disabled = named;
-            A.query(form, "[data-skill-range]").hidden = !input.random;
-            fields.lowestSkill.disabled = fields.highestSkill.disabled = !input.random;
-            (fields.strengthMode.closest(".hint-field") || fields.strengthMode.closest("label")).hidden = input.random;
-            for (const [mode, field] of [["skill", fields.skillLevel], ["elo", fields.targetElo]]) {
-                const hidden = input.random || fields.strengthMode.value !== mode;
-                field.closest("[data-strength]").hidden = hidden;
-                field.disabled = hidden;
-            }
             let valid = false, size = 0;
             try {
-                validateSkillRange(input);
+                input.distribution=A.distribution(form,input.engine);
                 const names = batchNames(input, A.players());
                 size = names.length;
                 preview.innerHTML = A.table(["player.name", "common.style", "engine.strength"],
@@ -142,7 +120,7 @@
             update();
             try {
                 const input = read();
-                validateSkillRange(input);
+                input.distribution=A.distribution(form,input.engine);
                 const ids = await A.store.transact("players", db => {
                     const names = batchNames(input, db.players);
                     if (intoTournament && !A.integer(names.length, 2, A.maxTournamentPlayers)) A.fail("tournament.playersError");

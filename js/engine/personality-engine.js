@@ -5,7 +5,7 @@
         if (best.kind === "mate" && candidate.kind === "mate" && best.value === candidate.value) return 0;
         return Infinity;
     }
-    A.strengthLimited = engine => engine?.strengthMode === "elo" || (engine?.strengthMode === "skill" && engine.skillLevel < 20);
+    A.strengthLimited = engine => engine?.strengthMode === "rookie" || engine?.strengthMode === "elo" || (engine?.strengthMode === "skill" && engine.skillLevel < 20);
     function scoreCandidate(game, move, row, preset, before, loss, random, positions) {
         const color = game.turn();
         const played = A.playUci(game, A.uciMove(move));
@@ -82,8 +82,15 @@
         const fallback = reason => ({
             uci: analysis.bestmove, best: analysis.bestmove, bestScore: exactBestmove?.score || null,
             selectedScore: exactBestmove?.score || null, loss: exactBestmove ? 0 : null, reason,
-            bonus: 0, risk: 0, noise: 0, traits: {}, candidates: []
+            single:rows.length===1, bonus: 0, risk: 0, noise: 0, traits: {}, candidates: []
         });
+        // An explicitly uncalibrated beginner occasionally overlooks the engine shortlist.
+        if (engine?.strengthMode==="rookie" && legal.size>1 && A.seeded(seed,"miss/"+ply)<0.16) {
+            const alternatives=[...legal.keys()].filter(m=>m!==analysis.bestmove);
+            const uci=alternatives[Math.floor(A.seeded(seed,"pick/"+ply)*alternatives.length)];
+            const score=rows.find(row=>row.pv[0]===uci)?.score || null;
+            return {...fallback("rookie"),uci,selectedScore:score,loss:null};
+        }
         if (preset.preset === "perfect") return fallback("perfect");
         if (!best || rows.length < 2) return fallback(limited ? "limited" : "fallback");
 
@@ -116,7 +123,7 @@
             reason: row === selected ? "chosen" : "lower"
         });
         return {
-            uci: selected.uci, best: analysis.bestmove, bestScore: exactBestmove?.score || null,
+            single:considered.length===1, uci: selected.uci, best: analysis.bestmove, bestScore: exactBestmove?.score || null,
             selectedScore: selected.score, loss: Number.isFinite(evaluationLoss(engineMove.score, selected.score))
                 ? evaluationLoss(engineMove.score, selected.score) : null,
             reason: selected.uci === analysis.bestmove ? (limited ? "limited" : "kept") : "personality",

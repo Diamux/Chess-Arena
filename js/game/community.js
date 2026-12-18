@@ -1,6 +1,7 @@
 (function(A) {
     "use strict";
     const styles=["aggressive","defensive","gambit","positional","tactical","king_hunter","balanced","simplifier"];
+    A.simStyles=styles;
     const day=86400000;
     A.communityControl=()=>A.arenas.unlimited.controls.find(c=>c.id==="depth4");
     A.librarySide=(side,key)=>side && styles.includes(key) && A.same(side.personality,A.presets[key]) &&
@@ -12,16 +13,25 @@
     };
     A.originLabel=m=>m.sample!=null ? "sim.library" : m.batch ? "sim.fresh" : "sim.live";
     A.originFilter=()=>A.simulation ? A.field("sim.origin",'<select name="origin">'+
-        A.keyOption("","common.all","")+["library","fresh","live"].map(k=>A.keyOption("sim."+k,"sim."+k,"")).join("")+'</select>') : "";
+        A.keyOption("","common.all","")+["computed","library","fresh","live"].map(k=>A.keyOption("sim."+k,"sim."+k,"")).join("")+'</select>') : "";
+    A.matchesOrigin=(m,key)=>!key || (key==="sim.computed" ? m.sample==null && !m.imported : A.originLabel(m)===key);
     const iso=ms=>new Date(ms).toISOString();
     const alias=["Amber","Ivory","North","Onyx","Silver","Royal","Iron","Pine","Red","White","Blue","Grey","Jade","Black","Gold","Green"];
     const piece=["Fox","Rook","Knight","Bishop","Pawn","Lynx","Owl","Bear","Wolf","Hawk","King","Queen","Gale","Oak","Lake","Hill"];
-    function player(i,when) {
-        const name=alias[i%16]+piece[(i>>4)%16]+(1+(i>>8));
-        const p=A.makePlayer(name,styles[(i+(i>>4))%styles.length]);
+    function player(i,when,options,seed) {
+        const name=options.prefix ? options.prefix+" "+(i+1) : alias[i%16]+piece[(i>>4)%16]+(1+(i>>8));
+        let style=options.style && options.style!=="mixed" ? options.style : styles[(i+(i>>4))%styles.length];
+        if (style==="weighted") {
+            let at=A.seeded(seed,"style"+i)*options.mix.reduce((a,b)=>a+b,0);
+            style=styles[options.mix.findIndex(w=>(at-=w)<0)];
+        }
+        const custom=A.store.data.presets?.find(x=>"user:"+x.id===style);
+        const engine=options.distribution ? A.drawEngine(options.distribution,seed,i) : {};
+        const p=A.makePlayer(name,custom?"custom":style,engine);
+        if (custom) p.personality=A.clone(custom.personality);
         p.createdAt=p.updatedAt=iso(when);
-        p.avatar=A.avatars[(i*7)%A.avatars.length];
-        p.color=A.profileColors[(i*5)%A.profileColors.length];
+        p.avatar=A.avatars[options.randomLook ? Math.floor(A.seeded(seed,"avatar"+i)*A.avatars.length) : (i*7)%A.avatars.length];
+        p.color=A.profileColors[options.randomLook ? Math.floor(A.seeded(seed,"color"+i)*A.profileColors.length) : (i*5)%A.profileColors.length];
         return A.checkedPlayer(p);
     }
     function libraryMatch(white,black,cursors) {
@@ -31,8 +41,8 @@
         return {...A.sampleFields(sample),seed:"arena-"+sample,result,termination,moves:{length}};
     }
     // A real, untimed search on every ply. No fixed outcome or preassigned opening.
-    async function play(engine,white,black,signal) {
-        const seed=A.id(), game=new Chess(), positions=new Map([[A.positionKey(game),1]]);
+    async function play(engine,white,black,signal,control,seed,detail) {
+        const game=new Chess(), positions=new Map([[A.positionKey(game),1]]);
         const moves=[], history=[];
         const profiles=A.searchProfiles(white,black), reset=!A.same(profiles.w,profiles.b);
         const runtime={threads:1,backend:"portable",hashMB:profiles.w.hashMB};
@@ -41,20 +51,27 @@
             signal.throwIfAborted();
             const side=game.turn()==="w" ? white : black;
             if (reset && ply) await engine.configure(profiles[game.turn()],1,true);
-            const request=A.goCommand(A.communityControl(),{timed:false},{},side.engine);
+            const request=A.goCommand(control,{timed:false},{},side.engine);
             const analysis=await engine.analyze({position:"position startpos"+(ply ? " moves "+history.join(" ") : ""),
-                ...request,generation:ply,expected:Math.min(side.engine.multiPV,game.moves().length),timeout:30000});
+                ...request,generation:ply,expected:Math.min(side.engine.multiPV,game.moves().length),timeout:120000});
             const why=A.selectMove(game,analysis,side.personality,seed,ply,positions,side.engine);
             const move=why && A.playUci(game,why.uci);
             if (!move) A.fail("error.move");
             history.push(why.uci);
-            moves.push({uci:why.uci,san:move.san,color:move.color,why,clocks:{w:null,b:null}});
+            moves.push({uci:why.uci,san:move.san,color:move.color,why,
+                ...(detail==="full"?{info:analysis.info,variations:analysis.rows}:{}),clocks:{w:null,b:null}});
             const key=A.positionKey(game), n=(positions.get(key)||0)+1;
             positions.set(key,n);
             const end=A.endedPosition(game,n);
             if (end) {
                 const styleTotals=A.compactStyles({moves});
-                return {batch:true,seed,runtime,...end,compact:true,styleTotals,moves:moves.map(({why,...row})=>row)};
+                const record={batch:true,seed,runtime,...end,moves};
+                if (detail!=="full") {
+                    record.compact=true;
+                    if (detail==="standard") record.styleTotals=styleTotals;
+                    for (const move of moves) move.why=detail==="standard" ? A.shortWhy(move.why) : null;
+                }
+                return record;
             }
         }
         A.fail("error.move");
@@ -62,108 +79,228 @@
     const busy=db=>db.queues.some(q=>q.enabled) || db.tournaments.some(t=>t.phase==="running") ||
         A.currentMatches().some(m=>m.live || m.saving) || A.reviewActive();
     A.communityBusy=busy;
-    A.buildCommunity=async (options,progress,signal)=>{
+    A.drawEngine=(spec,seed,i)=>{
+        const {engine,mode,low,high,weights}=spec;
+        if (mode==="fixed") return engine;
+        const roll=A.seeded(seed,"strength/"+i);
+        if (mode==="weighted") {
+            let at=roll*weights.reduce((a,b)=>a+b,0);
+            const index=weights.findIndex(w=>(at-=w)<0);
+            return {...engine,strengthMode:"skill",skillLevel:[1,4,8,12,16,19,20][index]};
+        }
+        const u=mode==="bell" ? (roll+A.seeded(seed,"other/"+i))/2 : roll;
+        const value=low+Math.floor(u*(high-low+1));
+        return mode==="elo" ? {...engine,strengthMode:"elo",targetElo:value} :
+            {...engine,strengthMode:"skill",skillLevel:value};
+    };
+    A.workerCount=(mode,players)=>Math.min(Math.floor(players/2),A.tableLimit(),
+        mode==="eco"?1:mode==="fast"?8:Math.max(1,Math.floor(A.hardware.automatic/2)));
+    // A monotone calendar maps each completed fixture to one unique interval.
+    function calendar(start,end,games,{calendar:pattern,fromHour,toHour}) {
+        const uniform=i=>Math.floor(start+(end-start)*i/games);
+        if (!pattern || pattern==="flat") return uniform;
+        const hours=[0];
+        for (let at=start;at<end;at+=3600000) {
+            const d=new Date(at);
+            const busy=pattern==="hours" ? d.getHours()>=fromHour && d.getHours()<toHour : pattern==="evening" ? d.getHours()>=17 && d.getHours()<23 :
+                pattern==="season" ? d.getDate()<=7 : [0,6].includes(d.getDay());
+            hours.push(hours.at(-1)+(busy?4:1)*Math.min(1,(end-at)/3600000));
+        }
+        return i=>{
+            if (i===games) return end;
+            const x=hours.at(-1)*i/games;
+            let l=0,r=hours.length-1;
+            while (l+1<r) { const mid=(l+r)>>1; if (hours[mid]<=x) l=mid; else r=mid; }
+            const fraction=(x-hours[l])/(hours[r]-hours[l]);
+            return Math.floor(start+l*3600000+fraction*Math.min(3600000,end-start-l*3600000));
+        };
+    }
+    function remember(history,m) {
+        const {white,black}=m, key=[white.playerId,black.playerId].sort().join("/");
+        history.meetings.set(key,(history.meetings.get(key)||0)+1);
+        for (const [a,b,color] of [[white,black,"w"],[black,white,"b"]]) {
+            const prev=history.form.get(a.playerId)||{games:0,balance:0};
+            history.form.set(a.playerId,{games:prev.games+1,balance:prev.balance+(color==="w"?1:-1),
+                lastOpponent:b.playerId,lastColor:color});
+            history.activity.set(a.playerId,Date.parse(m.endedAt));
+            if (!m.source) continue;
+            const k=A.ratingKey(a), scores=history.recent.get(k)||[];
+            scores.push(m.result==="1/2-1/2"?.5:Number(m.result===A.win(color)));
+            if (scores.length>20) scores.shift();
+            history.recent.set(k,scores);
+        }
+    }
+    A.buildCommunity=async (options,progress,signal,save,resume)=>{
         const {players,games,days,cups,queues,size,live=false,fresh=false,useRoster=false}=options;
         const db=A.store.data;
         signal.throwIfAborted();
         if (!A.simulation || A.store.issue || busy(db)) A.fail("sim.busy");
+        const base=resume?.base || Object.fromEntries(["players","matches","queues","tournaments"].map(k=>[k,db[k].length]));
         if (!A.integer(games,1,50000) || !A.integer(days,1,3650) || !A.integer(players,2,1024) ||
             !A.integer(cups,0,100) || !A.integer(queues,1,32) || !A.integer(size,2,32) ||
-            db.queues.length+queues>A.maxQueues || db.tournaments.length+cups>1000 ||
-            db.matches.length+games>50000 || cups*size*(size-1)/2+queues>games) A.fail("sim.bounds");
-        if (!useRoster && db.players.length) A.fail("sim.existing");
-        const end=Date.now()-1;
+            base.queues+queues>A.maxQueues || base.tournaments+cups>1000 ||
+            base.matches+games>50000 || cups*size*(size-1)/2+queues>games) A.fail("sim.bounds");
+        if (!useRoster && base.players) A.fail("sim.existing");
+        const end=resume?.end ?? Date.now()-1, seed=resume?.seed || A.id();
         const last=db.matches.reduce((at,m)=>Math.max(at,Date.parse(m.endedAt||m.startedAt)),0);
-        const start=Math.max(end-days*day,last+1);
-        if (end-start<games*2) A.fail("sim.period");
-        const roster=useRoster ? db.players.filter(p=>!p.archived) : Array.from({length:players},(_,i)=>player(i,start));
+        const start=resume?.start ?? Math.max(end-days*day,last+1);
+        if (end-start<games*8) A.fail("sim.period");
+        const roster=useRoster || resume ? db.players.filter(p=>!p.archived) : Array.from({length:players},(_,i)=>player(i,start,options,seed));
         if (roster.length<2*queues || roster.length>1024 || (cups && size>roster.length)) A.fail("sim.bounds");
         if (!fresh && roster.some(p=>!A.librarySide(p,p.personality.preset))) A.fail("sim.custom");
-        const arenaId="unlimited",control=A.communityControl();
+        const arenaId="unlimited",control=A.arenas.unlimited.controls.find(c=>c.id===(fresh && options.tempo || "depth4"));
+        if (control?.id==="depth80" && roster.some(p=>p.engine.searchMode==="clock")) A.fail("sim.manualLimit");
+        if (!control) A.fail("error.limit");
         const sides=new Map(roster.map(p=>[p.id,A.snapshot(p)]));
         const ratings=A.getRatingIndex(db.matches), pool=ratings.pools[arenaId];
         const elo=side=>pool.get(A.ratingKey(side))?.current ?? 1500;
-        const cursors=Array.from({length:64},()=>Math.floor(Math.random()*8));
-        const tournaments=[], matches=[], groups=Array.from({length:queues},()=>[]);
-        A.shuffleRoster([...roster]).forEach((p,i)=>groups[i%queues].push(p));
-        const configs=groups.map((group,i)=>A.checkedQueue({...A.defaults.queue,id:A.id(),arenaId,tempo:control.id,
-            name:"SIM · "+A.t("nav.queues")+" "+(db.queues.length+i+1),parallel:1,rest:0,enabled:live,
-            playerIds:group.map(p=>p.id),matchmaking:{...A.matchDefaults,initial:250}}));
+        const cursors=resume?.cursors.slice() || Array.from({length:64},(_,i)=>Math.floor(A.seeded(seed,i+"")*8));
+        const tournaments=db.tournaments.slice(base.tournaments).map(t=>({...t}));
+        const matches=[], groups=Array.from({length:queues},()=>[]);
+        const byId=new Map(roster.map(p=>[p.id,p]));
+        if (resume) db.queues.slice(base.queues).forEach((q,i)=>groups[i]=q.playerIds.map(id=>byId.get(id)));
+        else A.shuffleRoster([...roster]).forEach((p,i)=>groups[i%queues].push(p));
+        const configs=resume ? db.queues.slice(base.queues) : groups.map((group,i)=>A.checkedQueue({...A.defaults.queue,id:A.id(),arenaId,tempo:control.id,
+            name:"SIM · "+A.t("nav.queues")+" "+(base.queues+i+1),parallel:1,rest:0,enabled:live,
+            playerIds:group.map(p=>p.id),matchmaking:{...A.matchDefaults,initial:250,...options.matchmaking}}));
         const history=A.autoplayHistory(db.matches,arenaId);
         const batches=groups.map(()=>[]);
         const cupGames=size*(size-1)/2, ordinary=games-cups*cupGames;
-        const instant=i=>Math.floor(start+(end-start)*i/games);
-        let engine, q=0, next=0;
-        const stop=()=>engine?.close();
-        async function add(white,black,source) {
+        const instant=calendar(start,end,games,options);
+        const detail=resume?.detail || db.settings?.detail || "standard";
+        const width=fresh ? A.workerCount(options.power,roster.length) : 1;
+        const engines=[], stop=()=>engines.forEach(e=>e.close());
+        const chunk=fresh ? (control.search.value>=9 ? 6 : 20) : 960;
+        let done=resume?.done||0, next=0, savedAt=performance.now();
+        const state={options,base,seed,start,end,cursors,detail};
+        async function checkpoint() {
+            if (!save) return;
             signal.throwIfAborted();
-            const i=matches.length;
-            const played=fresh ? await play(engine,white,black,signal) : libraryMatch(white,black,cursors);
-            const record={schemaVersion:A.schemaVersion,id:A.id(),initialFen:A.startFen,arenaId,control,white,black,
-                status:"finished",rated:true,imported:false,engineVersion:A.engineBuild,finalClocks:{w:null,b:null},
-                startedAt:iso(instant(i)),endedAt:iso(instant(i+1)-1),...source,...played};
-            const pairKey=[white.playerId,black.playerId].sort().join("/");
-            history.meetings.set(pairKey,(history.meetings.get(pairKey)||0)+1);
-            matches.push(record);
-            A.getRatingIndex([record],ratings);
-            for (const [a,b,color] of [[white,black,"w"],[black,white,"b"]]) {
-                const prev=history.form.get(a.playerId)||{games:0,balance:0};
-                history.form.set(a.playerId,{games:prev.games+1,balance:prev.balance+(color==="w"?1:-1),
-                    lastOpponent:b.playerId,lastColor:color});
-                history.activity.set(a.playerId,instant(i+1)-1);
+            await save({...state,done}, {matches,queues:configs,tournaments,players:useRoster?[]:roster});
+            matches.length=0;
+            savedAt=performance.now();
+        }
+        async function wave(plans) {
+            signal.throwIfAborted();
+            const results=await Promise.all(plans.map(({white,black},i)=>fresh ?
+                play(engines[i],white,black,signal,control,seed+"-"+(done+i),detail) : libraryMatch(white,black,cursors)));
+            for (const [i,plan] of plans.entries()) {
+                const record={schemaVersion:A.schemaVersion,id:A.id(),initialFen:A.startFen,arenaId,control,
+                    status:"finished",rated:true,imported:false,engineVersion:A.engineBuild,finalClocks:{w:null,b:null},
+                    startedAt:iso(instant(done)),endedAt:iso(instant(done+1)-1),...plan,...results[i]};
+                matches.push(record);
+                remember(history,record);
+                A.getRatingIndex([record],ratings);
+                done++;
+                if (plan.event?.fixture===cupGames-1) tournaments.at(-1).phase="finished";
             }
-            if (fresh || performance.now()>=next) {
-                progress(matches.length);
+            if (fresh || performance.now()>=next || done===games) {
+                progress(done,width);
                 await new Promise(resolve=>setTimeout(resolve,0));
-                next=performance.now()+14;
+                next=performance.now()+50;
             }
+            signal.throwIfAborted();
+            if (done===games || matches.length>=chunk || performance.now()-savedAt>=15000 || options.pause?.()) {
+                await checkpoint();
+                if (done<games && options.pause?.()) return false;
+            }
+            return true;
         }
         try {
             if (fresh) {
-                signal.throwIfAborted();
-                engine=new A.Stockfish(false);
                 signal.addEventListener("abort",stop,{once:true});
-                const info=await engine.init();
-                if (info.name!==A.engineBuild) A.fail("error.engineResponse");
+                for (let i=0;i<width;i++) engines.push(new A.Stockfish(false));
+                const infos=await Promise.all(engines.map(e=>e.init()));
+                if (infos.some(info=>info.name!==A.engineBuild)) A.fail("error.engineResponse");
                 if (roster.some(p=>!A.same(p.engine,A.effectiveEngine(p.engine)))) A.fail("error.updateEngine");
             }
+            if (!resume) await checkpoint();
+            if (options.pause?.()) return;
             for (let t=0;t<=cups;t++) {
-                const until=Math.round(ordinary*(t+1)/(cups+1));
-                while (q<until) {
-                    const j=q++%queues, config=configs[j];
-                    if (!batches[j].length) batches[j]=A.queuePairs(groups[j],new Set(),history,pool,0,instant(matches.length),
-                        config.matchmaking,"",64).pairs;
-                    const pair=batches[j].pop();
-                    if (!pair) A.fail("sim.gap");
-                    await add(sides.get(pair[0].id),sides.get(pair[1].id),{source:"autoplay",queueId:config.id,target50:false});
+                const until=Math.round(ordinary*(t+1)/(cups+1))+t*cupGames;
+                while (done<until) {
+                    const plans=[], used=new Set();
+                    while (done+plans.length<until && plans.length<width) {
+                        const j=(done+plans.length-t*cupGames)%queues, config=configs[j];
+                        const batch=batches[j];
+                        if (!batch.length) batch.push(...A.queuePairs(groups[j],used,history,pool,0,instant(done),
+                            config.matchmaking,"",config.matchmaking.target50 ? 1 : 64).pairs);
+                        const pair=batch.pop();
+                        if (!pair) {
+                            if (plans.length) break;
+                            if (matches.length) await checkpoint();
+                            A.fail("sim.gap");
+                        }
+                        const [white,black]=pair.map(p=>{used.add(p.id);return sides.get(p.id);});
+                        plans.push({white,black,source:"autoplay",queueId:config.id,target50:config.matchmaking.target50});
+                    }
+                    if (!await wave(plans)) return;
                 }
-                if (t===cups) break;
-                batches.forEach(batch=>batch.length=0);
-                const ranked=[...sides.values()].sort((a,b)=>elo(b)-elo(a));
-                const from=Math.floor(Math.random()*(ranked.length-size+1));
-                const entrants=ranked.slice(from,from+size);
-                const cup=A.checkedTournament({id:A.id(),name:"SIM · "+A.t("nav.tournaments")+" "+(db.tournaments.length+t+1),
-                    arenaId,control,format:"round-robin",createdAt:iso(instant(matches.length)),legs:1,parallel:1,
-                    roster:entrants,startRatings:entrants.map(s=>Math.round(elo(s))),rated:true,phase:"finished",pauseReason:null,
-                    prize:{pool:10000,split:"major"}});
-                tournaments.push(cup);
-                for (let fixture=0;fixture<cupGames;fixture++) {
-                    const {white,black}=A.tournamentFixture(cup,fixture);
-                    await add(white,black,{event:{tournamentId:cup.id,fixture}});
+                if (t===cups || done>=until+cupGames) continue;
+                batches.forEach(b=>b.length=0);
+                if (!tournaments[t]) {
+                    const ranked=[...sides.values()].sort((a,b)=>elo(b)-elo(a));
+                    const from=Math.floor(A.seeded(seed,"cup"+t)*(ranked.length-size+1));
+                    const entrants=ranked.slice(from,from+size);
+                    tournaments.push(A.checkedTournament({id:A.id(),name:"SIM · "+A.t("nav.tournaments")+" "+(base.tournaments+t+1),
+                        arenaId,control,format:"round-robin",createdAt:iso(instant(done)),legs:1,parallel:1,
+                        roster:entrants,startRatings:entrants.map(s=>Math.round(elo(s))),rated:true,phase:"paused",pauseReason:null,
+                        prize:{pool:10000,split:"major"}}));
+                }
+                while (done<until+cupGames) {
+                    const plans=[], used=new Set(), cup=tournaments[t];
+                    for (let fixture=done-until;fixture<cupGames && plans.length<width;fixture++) {
+                        const {white,black}=A.tournamentFixture(cup,fixture);
+                        if (used.has(white.playerId)||used.has(black.playerId)) break;
+                        used.add(white.playerId); used.add(black.playerId);
+                        plans.push({white,black,event:{tournamentId:cup.id,fixture}});
+                    }
+                    if (!await wave(plans)) return;
                 }
             }
         } finally { signal.removeEventListener("abort",stop); stop(); }
-        signal.throwIfAborted();
         return {players:useRoster?[]:roster,matches,tournaments,queues:configs};
     };
-    A.generateCommunity=async (options,progress,signal)=>{
-        const before=A.store.saved;
-        const batch=await A.buildCommunity(options,progress,signal);
-        await A.store.transact("import",db=>{
+    async function locked(action) {
+        if (!navigator.locks?.request) return action();
+        return navigator.locks.request("SzachArena.sim.generator",{ifAvailable:true},lock=>{
+            if (!lock) A.fail("sim.busy");
+            return action();
+        });
+    }
+    A.generateCommunity=(options,progress,signal)=>locked(async()=>{
+        const resume=A.store.data.pending;
+        if (options && resume || !options && !resume) A.fail("error.conflict");
+        const config=options || resume.options;
+        let previous=resume;
+        const initial=A.store.saved;
+        const save=async(state,batch)=>{
             signal.throwIfAborted();
-            if (A.store.saved!==before || A.store.dirty || busy(db)) A.fail("error.conflict");
-            for (const key of ["players","matches","queues","tournaments"]) db[key]=db[key].concat(batch[key]);
+            const {base,done}=state, final=done===config.games;
+            await A.store.transact("generation",db=>{
+                signal.throwIfAborted();
+                if (A.store.dirty || busy(db) || (!previous && A.store.saved!==initial) ||
+                    db.pending?.seed!==previous?.seed || db.pending?.done!==previous?.done ||
+                    db.matches.length!==base.matches+done-batch.matches.length) A.fail("error.conflict");
+                if (!previous) db.players.push(...batch.players);
+                db.queues=db.queues.slice(0,base.queues).concat(batch.queues.map(q=>({...q,enabled:final && !!config.live})));
+                db.tournaments=db.tournaments.slice(0,base.tournaments).concat(batch.tournaments.map(t=>({...t})));
+                db.matches=db.matches.concat(batch.matches);
+                db.pending=final ? null : A.clone(state);
+                return batch.matches;
+            });
+            if (A.store.dirty) A.fail(A.store.issue);
+            previous=state;
+        };
+        return A.buildCommunity({...config,pause:()=>A.pauseRequested},progress,signal,save,resume);
+    });
+    A.finishCommunity=discard=>locked(async()=>{
+        const prior=A.store.data.pending;
+        await A.store.transact("generation",db=>{
+            if (!prior || db.pending?.seed!==prior.seed || db.pending.done!==prior.done) A.fail("error.conflict");
+            if (discard) for (const [key,n] of Object.entries(prior.base)) db[key]=db[key].slice(0,n);
+            db.pending=null;
         });
         if (A.store.dirty) A.fail(A.store.issue);
-    };
+    });
 })(Arena);

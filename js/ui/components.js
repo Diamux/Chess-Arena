@@ -182,7 +182,7 @@
     A.metric = (key, value) => `<div class="metric"><strong>${A.escape(value)}</strong>${A.label(key)}</div>`;
     A.arenaElo = (arenaId, snapshot) => A.store.ratings.pools[arenaId]?.get(A.ratingKey(snapshot)) || null;
     A.ratingText = rating => rating ? A.num(Math.round(rating.current)) + (rating.provisional ? " *" : "") : A.t("player.unrated");
-    A.strength = (engine, compact = false) => engine.strengthMode === "elo" ? A.num(engine.targetElo) :
+    A.strength = (engine, compact = false) => engine.strengthMode === "rookie" ? A.t("strength.rookie") : engine.strengthMode === "elo" ? A.num(engine.targetElo) :
         engine.strengthMode === "skill" ? A.t("strength.skillValue", { value: engine.skillLevel }) :
         A.t(compact ? "strength.fullShort" : "strength.full");
     A.liveAudio = (type, settings = A.store.data.settings) => {

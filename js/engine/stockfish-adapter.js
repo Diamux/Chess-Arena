@@ -46,7 +46,7 @@
             ["UCI_ShowWDL", true], ["UCI_LimitStrength", config.strengthMode === "elo"]
         ];
         if (config.strengthMode === "elo") entries.push(["UCI_Elo", config.targetElo]);
-        entries.push(["Skill Level", config.strengthMode === "skill" ? config.skillLevel : available["Skill Level"]?.max]);
+        entries.push(["Skill Level", config.strengthMode === "rookie" ? 0 : config.strengthMode === "skill" ? config.skillLevel : available["Skill Level"]?.max]);
         if (available.Ponder) entries.push(["Ponder", false]);
         return entries.filter(([key, value]) => A.own(available, key) && value !== undefined)
             .map(([key, value]) => [key, available[key].type === "spin" ? bounded(key, value) : value]);

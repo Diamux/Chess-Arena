@@ -1,6 +1,7 @@
 (function (A) {
     "use strict";
     const storageKey = document.currentScript?.dataset?.test === "archive" ? "SzachArena.archive-test" : A.simulation ? "SzachArena.sim.v1" : "SzachArena.offline.v2";
+    const libraryURL=new URL("../game/library.js?v=2.16.0",document.currentScript?.src || location.href);
     const copy = typeof structuredClone === "function" ? data => structuredClone(data) : A.clone;
     const fresh = () => ({
         schemaVersion: A.schemaVersion, gameEpoch: null, lastBackup:null, players: [], matches: [], presets: [],
@@ -47,7 +48,8 @@
         if (totals) match.styleTotals=totals;
         match.compact=true;
         for (const move of match.moves) {
-            move.info=move.why=null;
+            move.why=styles ? A.shortWhy(move.why) : null;
+            move.info=null;
             move.variations=[];
         }
     }
@@ -68,6 +70,13 @@
             this.ratings = A.getRatingIndex([]);
             const init = async () => {
                 if (document.readyState==="loading") await new Promise(done=>document.addEventListener("DOMContentLoaded",done,{once:true}));
+                if (A.simulation && !A.lines) await new Promise((resolve,reject)=>{
+                    const script=document.createElement("script");
+                    script.onload=resolve;
+                    script.onerror=()=>reject(Error("sim.invalid"));
+                    script.src=libraryURL.href;
+                    document.head.append(script);
+                });
                 const previous = localStorage.getItem(storageKey);
                 const pointer = previous?.startsWith("opfs:");
                 try {
@@ -138,7 +147,7 @@
             this.saved = value;
         }
         install(data, reason, ratings) {
-            const updates = ["match", "history", "import", "external", "reset", "tournament-delete"].includes(reason);
+            const updates = ["generation","match", "history", "import", "external", "reset", "tournament-delete"].includes(reason);
             this.data = data;
             if (updates) this.ratings = ratings || A.getRatingIndex(data.matches);
             this.changed.emit(reason);
@@ -150,6 +159,8 @@
                 if (!this.dirty && !["storage.corrupt", "storage.version"].includes(this.issue)) {
                     try { base = await this.readDurable(); } catch (error) { this.issue = storageIssue(error); }
                 }
+                if (base.pending && !["generation","settings","backup","retry"].includes(reason)) A.fail("sim.locked");
+                if (reason==="generation" && this.issue) A.fail(this.issue);
                 const {matches,...state} = base;
                 const data = {...copy(state),matches:["draft","match","review","import"].includes(reason) ? matches.slice() : matches};
                 const result = await mutate(data);
@@ -165,11 +176,13 @@
                         this.dirty = false;
                         this.issue = null;
                     } catch (error) {
+                        if (reason==="generation") A.fail(error.name==="QuotaExceededError"?"storage.quota":"storage.unavailable");
                         this.dirty = true;
                         this.issue = error.name === "QuotaExceededError" ? "storage.quota" : "storage.unavailable";
                     }
                 } else this.dirty = true;
-                this.install(data, reason, ratings);
+                const added=reason==="generation" && result && priorSave===this.saved;
+                this.install(data, reason, added ? A.getRatingIndex(result,this.ratings) : ratings);
                 return result;
             };
             const task = this.chain.then(async () => {
@@ -248,6 +261,7 @@
                     const match=copy(await this.detail(row));
                     delete match.review;
                     compact(match,true);
+                    for (const move of match.moves) move.why=null;
                     db.matches[i]=match;
                 }
             });
@@ -260,7 +274,7 @@
             return task;
         }
         async readBackup(eventId) {
-            const { matches, gameEpoch, lastBackup, ...state } = this.data;
+            const { matches, gameEpoch, lastBackup, pending, ...state } = this.data;
             if (eventId) {
                 state.tournaments = state.tournaments.filter(t => t.id === eventId);
                 const roster = new Set(state.tournaments.flatMap(t=>t.roster.map(row=>row.playerId)));

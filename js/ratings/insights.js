@@ -19,12 +19,19 @@
         if (match.sample!=null) return A.lines[match.sample].totals;
         if (match.archive) return match.archive.totals;
         if (cache.has(match)) return cache.get(match);
-        const zero = () => ({ checks:0, takes:0, castle:0, promotions:0, samples:0, changes:0, loss:0, lossesCp:0, ms:0, timed:0, nodes:0, analyzed:0 });
+        const zero = () => ({ tracked:0,recaptures:0,offers:0,single:0,choices:0,checks:0, takes:0, castle:0, promotions:0, samples:0, changes:0, loss:0, lossesCp:0, ms:0, timed:0, nodes:0, analyzed:0 });
         const totals = {w:zero(), b:zero()};
-        for (const move of match.moves) {
+        for (const [i,move] of match.moves.entries()) {
             const row = totals[move.color];
             if (!row) continue;
             const san = move.san || "";
+            row.tracked++;
+            const prior=match.moves[i-1], reply=match.moves[i+1];
+            if (move.uci && prior?.uci?.slice(2,4)===move.uci.slice(2,4) && prior.san?.includes("x") && san.includes("x")) row.recaptures++;
+            // Proxy only: a non-capturing move to a square immediately captured without recapture.
+            if (move.uci && !san.includes("x") && reply?.san?.includes("x") &&
+                reply.uci?.slice(2,4)===move.uci.slice(2,4) && match.moves[i+2]?.uci?.slice(2,4)!==move.uci.slice(2,4)) row.offers++;
+            if (move.why?.single!=null) { row.choices++; row.single+=Number(move.why.single); }
             row.checks += +/[+#]/.test(san);
             row.takes += +san.includes("x");
             row.promotions += +san.includes("=");
@@ -109,6 +116,7 @@
                 const style=side.personality.preset, row=tally(styles,style,outcome);
                 if (!matrix.has(style)) matrix.set(style,new Map());
                 tally(matrix.get(style),enemy.personality.preset,outcome);
+                row.turns=(row.turns||0)+Math.floor((length+(color==="w"?1:0))/2);
                 for (const [k,v] of Object.entries(moves[color])) row[k]=(row[k]||0)+v;
                 totals.ms+=moves[color].ms; totals.timed+=moves[color].timed;
                 const id=side.playerId;

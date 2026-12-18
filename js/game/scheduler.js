@@ -145,11 +145,11 @@
     }
 
     A.store.changed.on(reason => {
-        if (["queues", "automation-stop", "reset", "import", "external", "history"].includes(reason)) {
+        if (["queues", "automation-stop", "reset", "generation", "import", "external", "history"].includes(reason)) {
             A.clearQueueWindows();
             for (const id of retries.keys()) if (!A.queueById(id)?.enabled) retries.delete(id);
         }
-        if (["tournament", "tournament-delete", "queues", "automation-stop", "settings", "import", "external", "players",
+        if (["tournament", "tournament-delete", "queues", "automation-stop", "settings", "generation", "import", "external", "players",
             "history", "reset", "retry"].includes(reason)) A.wakeAutomation();
     });
     A.engineChanged.on(A.wakeAutomation.bind(null, 0));

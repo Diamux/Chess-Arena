@@ -24,6 +24,9 @@
     function applyAppearance() {
         const { contrast, textSize, motion } = A.store.data.settings;
         const html = document.documentElement;
+        const season=A.seasonAt(new Date(),A.store.data.settings.season);
+        html.dataset.season=season;
+        html.dataset.ornaments=String(A.store.data.settings.ornaments);
         html.dataset.contrast = contrast === "high" || (contrast === "system" && systemContrast.matches) ? "high" : "normal";
         html.dataset.textSize = textSize;
         html.dataset.motion = motion;
@@ -80,8 +83,8 @@
     };
     function renderSidebar() {
         const settings = A.store.data.settings;
-        const arenas = Object.values(A.arenas).map(arena =>
-            treeLink(A.route("arenas", arena.id), A.arenaName(arena.id), arena.icon, true)).join("");
+        const pinned=A.players().filter(p=>p.favorite && !p.archived).slice(0,5)
+            .map(p=>treeLink("#players/"+p.id,p.name,"people",true)).join("");
         const categories = A.store.data.categories.map(category =>
             treeLink(A.route("players", "cat-" + category.id), A.categoryName(category.id), "folder", true)).join("");
         const fold = (id, label, children) =>
@@ -90,18 +93,15 @@
         sidebar.innerHTML =
             `<a class="live-shortcut" href="#live" hidden>${A.icon("play")} <span data-live-shortcut></span></a>` +
             A.panel("shell.myArena", `<nav class="tree" data-aria="shell.sidebar">
-                ${treeLink("#home", "nav.home", "house")}
-                ${fold("arenas", "nav.arenas", arenas)}
+                ${treeLink("#creator","nav.creator","add")}
+                ${treeLink("#battle","setup.newMatch","play")}
+                ${treeLink("#queues/new","bulk.queueSetup","people")}
+                ${pinned?fold("stars","groups.favorite",pinned+treeLink("#players/smart-favorite","sim.showAll","folder")):""}
                 ${fold("players", "shell.myPlayers", A.folderTree(categories,current.id))}
-                ${treeLink("#live", "nav.live", "play")}
-                ${treeLink("#queues", "nav.queues", "people")}
-                ${treeLink("#tournaments", "nav.tournaments", "cup")}
-                ${treeLink("#leaderboard", "nav.leaderboard", "cup")}
-                ${treeLink("#history", "nav.history", "archive")}
-                ${treeLink("#statistics", "nav.statistics", "chart")}
+                <div class="tree-children" data-live-links></div>
             </nav>`, { icon: "folder", flush: true }) +
             A.panel("shell.summary", `<div class="side-summary"><dl>
-                ${["home.playerCount", "home.gameCount", "home.ratedCount"].map(key => `<div><dt>${tr(key)}</dt><dd data-side-stat></dd></div>`).join("")}
+                ${["home.playerCount", "home.gameCount", "home.ratedCount","nav.tournaments","usage.saved"].map(key => `<div><dt>${tr(key)}</dt><dd data-side-stat></dd></div>`).join("")}
                 </dl></div>`, { icon: "chart", flush: true }) +
             A.panel("shell.help", `<div class="stack"><p class="subtle">${tr("shell.helpText")}</p>
                 <a href="#help">${tr("home.guide")}</a></div>`, { icon: "help" });
@@ -117,10 +117,14 @@
         A.countFolders(sidebar);
         const live = A.liveMatches().length, shortcut = A.query(sidebar, ".live-shortcut");
         const counts = [A.players().filter(player => !player.archived).length, A.completed(A.store.data.matches).length,
-            A.store.ratings.changes.size];
+            A.store.ratings.changes.size,A.store.data.tournaments.filter(t=>t.phase==="running").length];
+        const archive=A.store.archive;
+        const bytes=archive ? archive.blocks.reduce((sum,b)=>sum+b.size,0)+(archive.manifestSize||0) : A.store.saved?.length||0;
+        A.query(sidebar,"[data-live-links]").innerHTML=A.liveMatches().slice(0,3).map(({record:m})=>
+            treeLink("#battle/"+m.id,m.white.name+" – "+m.black.name,"play",true)).join("");
         shortcut.hidden = !live;
         A.query(shortcut, "[data-live-shortcut]").textContent = A.t("live.counter", { count: A.num(live), max: A.num(A.tableLimit()) });
-        A.list(sidebar, "[data-side-stat]").forEach((node, i) => { node.textContent = A.num(counts[i]); });
+        A.list(sidebar, "[data-side-stat]").forEach((node, i) => { node.textContent = i<counts.length ? A.num(counts[i]) : A.num(bytes/1048576,2)+" MiB"; });
     }
     function renderBreadcrumb() {
         const { page, id } = current;
@@ -143,14 +147,18 @@
         offline.title = A.engineInfo?.name || A.t("engine." + A.engineStatus);
         for (const node of A.list(document, "[data-lang]")) node.setAttribute("aria-pressed", String(node.dataset.lang === A.i18n.language));
         const issue = A.query(document, "#storage-warning");
+        A.generatorStatus();
         issue.hidden = !A.store.issue;
-        if (!issue.hidden) issue.innerHTML = A.txt(A.store.issue) + ' <a href="#settings">' + A.txt("settings.backup") + "</a>";
+        if (!issue.hidden) issue.innerHTML = A.txt(A.store.issue) + ' <a href="#settings/data">' + A.txt("settings.backup") + "</a>";
     }
     function navigate() {
         if (location.hash === "#content" && current) { main.focus(); return; }
         if (location.hash === "#live/autoplay") history.replaceState(null, "", A.route("queues", A.queueById(A.legacyQueueId)?.id));
         const route = getRoute();
         if (current?.page === route.page && current?.id === route.id) return;
+        if (route.page==="settings" && current?.page==="settings" && view?.section) {
+            current=route; view.section(route.id); renderBreadcrumb(); return;
+        }
         const pageChange = Boolean(current);
         view?.destroy?.();
         current = route;
@@ -202,10 +210,10 @@
             const lang = A.store.data.settings.lang || A.i18n.browserLanguage();
             if (A.i18n.language !== lang) A.i18n.setLanguage(lang);
         }
-        if (["players", "categories", "reset", "import", "external"].includes(reason)) { renderSidebar(); renderBreadcrumb(); }
+        if (["players", "categories", "reset", "import", "external","generation"].includes(reason)) { renderSidebar(); renderBreadcrumb(); }
         else if (reason !== "review") updateSidebarCounts();
         if (reason === "queues" && current?.page === "queues") renderBreadcrumb();
-        view?.store?.(reason);
+        view?.store?.(reason==="generation"?"import":reason);
     });
     A.gameChanged.on(({ kind }) => {
         if (["phase", "finish", "saved"].includes(kind)) {
@@ -219,6 +227,8 @@
         if (skip) { event.preventDefault(); main.focus(); }
     });
     window.addEventListener("hashchange", navigate);
+    document.addEventListener("visibilitychange",()=>{if(!document.hidden)applyAppearance();});
+    setInterval(applyAppearance,3600000);
     applyAppearance();
     navigate();
     renderStatus();

@@ -99,11 +99,11 @@
                 ${A.panel("battle.moves", `<div class="move-row move-columns">
                     <span>#</span><strong>${tr("common.white")}</strong><strong>${tr("common.black")}</strong>
                 </div><div class="moves" data-moves></div>`, { icon: "archive", flush: true })}
-                ${A.reviewMarkup()}
+                ${A.panel("battle.why", '<div data-why></div>', { icon: "help" })}
                 ${A.panel("battle.analysis", '<div data-analysis></div>', { icon: "timer" })}
                 ${A.panel("battle.chart", '<canvas class="chart" data-chart width="600" height="164" role="img" data-aria="battle.chart"></canvas><div data-chart-legend></div>' +
                     '<p class="subtle">' + tr("battle.chartHint") + '</p>', { icon: "chart" })}
-                ${A.panel("battle.why", '<div data-why></div>', { icon: "help" })}
+                ${A.reviewMarkup()}
             </div>
         </div>`;
     }
@@ -185,12 +185,15 @@
             ${line("battle.engineBest", why.best + " · " + A.scoreLabel(why.bestScore))}
             ${line("battle.chosen", why.uci + " · " + A.scoreLabel(why.selectedScore))}
             ${line("battle.loss", A.num(why.loss))}
+            </dl>
+            ${traits.length ? "<p>"+traits.slice(0,2).map(([k,v])=>A.txt("trait."+k)+" "+A.signed(v)).join(" · ")+"</p>" : ""}
+            <details class="info"><summary>${tr("ui.advanced")}</summary><dl class="detail-list reason-row">
             ${line("battle.bonus", A.signed(why.bonus))}
             ${line("battle.risk", A.num(why.risk))}
             ${line("battle.noise", A.signed(why.noise))}
             </dl>
             ${traits.length ? "<dl class=\"detail-list\">" + traits.map(([trait, value]) => line("trait." + trait, A.signed(value))).join("") + "</dl>" : ""}
-            ${candidates}`;
+            ${candidates}</details>`;
     }
     function renderInfo(info, color, best, record, variations) {
         if (!info) return A.empty("empty.analysis");

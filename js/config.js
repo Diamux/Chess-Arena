@@ -10,7 +10,7 @@
         blitz: { name: "Blitz", icon: "timer", controls: [time(3), time(3, 2), time(5), time(5, 3)] },
         rapid: { name: "Rapid", icon: "clock", controls: [time(10), time(10, 5), time(15), time(15, 10)] },
         classical: { name: "Classical", icon: "cup", controls: [time(30), time(30, 20), time(60)] },
-        unlimited: { name: "Unlimited", icon: "infinity", controls: [limit("depth", 8, "depth8"), limit("movetime", 180, "time180"), limit("nodes", 30000, "nodes30000"), limit("depth", 4, "depth4")] },
+        unlimited: { name: "Unlimited", icon: "infinity", controls: [limit("depth", 8, "depth8"), limit("movetime", 180, "time180"), limit("nodes", 30000, "nodes30000"), limit("depth", 4, "depth4"), ...[3,6,9,12,80].map(n=>limit("depth",n,"depth"+n))] },
         custom: { name: "Custom", icon: "tools", controls: [] }
     };
     for (const [id, arena] of Object.entries(arenas)) {
@@ -29,11 +29,11 @@
         categories: ["aggressive", "defensive", "gambit", "other"].map(id => ({ id, name: null })),
         settings: {
             lang: null, arena: "blitz", tempo: "3+2", speed: 1, autosave: true, detail: "standard",
-            boardTheme: "green", pieceStyle: "classic", boardSize: 440, animation: true,
+            season:"auto", ornaments:true, boardTheme: "green", pieceStyle: "classic", boardSize: 440, animation: true,
             contrast: "system", textSize: "normal", motion: "system", tables: 0, searchThreads: 1,
             animationMs: 140, highlight: true, checkHighlight: true, coordinates: true,
             soundMove: false, soundCapture: false, soundCheck: false, soundEnd: false, volume: 35,
-            engine: null, folders: { arenas: true, players: true }
+            engine: null, folders: { arenas: true, players: true, stars:true }
         }
     };
     function hardwareCapacity(cores, memory) {
@@ -45,7 +45,8 @@
     }
     const tableLimit = (settings, hardware) => Math.min(hardware.tables, settings.tables || hardware.automatic);
     window.Arena = {
-        simulation: new URLSearchParams(location.search).get("club")==="sim", version: "2.15.0", schemaVersion: 2, engineBuild: "Stockfish 17.1 Lite WASM", startFen, arenas, defaults,
+        seasons:["auto","classic","spring","summer","autumn","winter","christmas","halloween","easter"],
+        simulation: new URLSearchParams(location.search).get("club")==="sim", version: "2.16.0", schemaVersion: 2, engineBuild: "Stockfish 17.1 Lite WASM", startFen, arenas, defaults,
         speeds: [0.25, 0.5, 1, 2, 5, 10, 100],
         avatars: ["wN", "bN", "wK", "bK", "wQ", "bQ", "wR", "bR", "wB", "bB", "wP", "bP"],
         profileColors: ["#597a32", "#436b8c", "#8d5433", "#793e56", "#635c92", "#505a5e", "#236b64", "#9b6b18", "#993d35", "#485577", "#695343", "#48683f"],
@@ -61,6 +62,20 @@
         searchRanges: { depth: [1, 80], movetime: [10, 60000], nodes: [100, 10000000] }
     };
     const A = window.Arena;
+    // Gregorian Easter, local calendar. Holidays override northern hemisphere seasons.
+    A.seasonAt=(date,choice="auto")=>{
+        if (choice!=="auto") return choice;
+        const y=date.getFullYear(),m=date.getMonth()+1,d=date.getDate();
+        if (m===12 && d>=15 || m===1 && d<=6) return "christmas";
+        if (m===10 && d>=25) return "halloween";
+        const a=y%19,b=Math.floor(y/100),c=y%100;
+        const h=(19*a+b-Math.floor(b/4)-Math.floor((b-Math.floor((b+8)/25)+1)/3)+15)%30;
+        const l=(32+2*(b%4)+2*Math.floor(c/4)-h-c%4)%7;
+        const v=h+l-7*Math.floor((a+11*h+22*l)/451)+114;
+        const delta=(Date.UTC(y,m-1,d)-Date.UTC(y,Math.floor(v/31)-1,1+v%31))/86400000;
+        if (delta>=-3 && delta<=1) return "easter";
+        return ["winter","spring","summer","autumn"][Math.floor(m%12/3)];
+    };
     A.tableLimit = (settings = A.store?.data.settings || defaults.settings) => tableLimit(settings, A.hardware);
     A.autoTableLimit = settings => Math.max(1, A.tableLimit(settings) - 1);
     A.sharedHashLimit = settings => Math.max(4, Math.floor(A.hardware.hashBudget / A.tableLimit(settings)));

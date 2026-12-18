@@ -4,12 +4,33 @@
     const getSelected = (form, name) => form.elements[name]?.value;
     const searchModes = ["clock", "depth", "movetime", "nodes"];
     const getEngineRange = (name, fallback) => A.engineRange(name, fallback);
+    const levels=[1,4,8,12,16,19,20];
+    A.distributionFields=()=>`<div data-distribution class="stack">
+        ${A.field("bulk.strength",'<select name="strengthType">'+["fixed","skill","elo","bell","weighted"]
+            .map(k=>A.keyOption(k,"dist."+k,"fixed")).join("")+'</select>')}
+        <div class="form-grid two" data-range hidden>
+            ${A.numberField("lowestSkill","dist.low",1,0,20)}
+            ${A.numberField("highestSkill","dist.high",20,0,20)}
+        </div>
+        <div data-weights hidden>${A.note("dist.weights")}<div class="form-grid three">
+            ${levels.map((n,i)=>A.numberField("weight"+i,"level."+n,[5,15,30,25,15,8,2][i],0,100)).join("")}
+        </div></div></div>`;
+    A.distribution=(form,engine)=>{
+        const f=form.elements, mode=f.strengthType.value;
+        const low=f.lowestSkill.valueAsNumber, high=f.highestSkill.valueAsNumber;
+        const weights=levels.map((_,i)=>f["weight"+i].valueAsNumber);
+        const [min,max]=mode==="elo"?A.engineRange("UCI_Elo",[1320,3190]):[0,20];
+        if (mode==="weighted" && (weights.some(n=>!A.integer(n,0,100)) || !weights.some(Boolean))) A.fail("dist.invalid");
+        if (!["weighted","fixed"].includes(mode) && (!A.integer(low,min,max) || !A.integer(high,low,max))) A.fail("dist.invalid");
+        return {engine,mode,weights,low,high};
+    };
     A.engineFields = (engine, prefix = "", options = {}) => {
         const input = (key, label, min, max) => A.numberField(prefix + key, label, A.clamp(engine[key], min, max), min, max);
         const available = A.engineInfo?.options;
-        const strength = ["full", "elo", "skill"].filter(x => x === "full" || !available ||
+        const strength = ["full", "elo", "skill","rookie"].filter(x => x === "full" || !available ||
             (x === "elo" ? Boolean(available.UCI_Elo) : Boolean(available["Skill Level"])));
         return `<div class="form-grid engine-fields" data-engine-prefix="${prefix}">
+            ${options.small?"":A.field("dist.preset",'<select data-level><option value="">—</option>'+levels.map(n=>A.keyOption(n,"level."+n,"")).join("")+'</select>')}
             ${A.field("engine.strength", `<select name="${prefix}strengthMode">
                 ${strength.map(key => A.keyOption(key, "strength." + key, engine.strengthMode)).join("")}</select>`)}
             <div data-strength="elo">${input("targetElo", "engine.elo", ...getEngineRange("UCI_Elo", [1320, 3190]))}
@@ -28,19 +49,46 @@
         </div>`;
     };
     A.bindEngineFields = form => {
-        function update() {
+        function update(event) {
+            const f=form.elements, mode=f.strengthType?.value || "fixed", fixed=mode==="fixed";
+            if (f.strengthType) {
+                const range=!fixed && mode!=="weighted";
+                form.querySelector("[data-range]").hidden=!range;
+                form.querySelector("[data-weights]").hidden=mode!=="weighted";
+                for (const [i,field] of [f.lowestSkill,f.highestSkill].entries()) {
+                    field.disabled=!range;
+                    const elo=mode==="elo";
+                    field.min=elo?1320:0; field.max=elo?3190:20;
+                    if (range && (field.dataset.unit!==String(elo))) {
+                        field.value=i ? (elo?2200:20) : (elo?1320:1);
+                        field.dataset.unit=String(elo);
+                    }
+                }
+                levels.forEach((_,i)=>f["weight"+i].disabled=mode!=="weighted");
+            }
             for (const group of A.list(form, ".engine-fields")) {
                 const { enginePrefix: prefix } = group.dataset;
+                const level=group.querySelector("[data-level]"), strength=f[prefix+"strengthMode"];
+                if (level) {
+                    if (event?.target===level && level.value) {
+                        strength.value="skill";
+                        f[prefix+"skillLevel"].value=level.value;
+                    } else if (event?.target===strength || event?.target===f[prefix+"skillLevel"]) level.value="";
+                    level.closest("label").hidden=!fixed;
+                }
+                strength.closest("label").hidden=!fixed;
                 const updateMode = (attribute, selected) => {
                     for (const box of A.list(group, "[data-" + attribute + "]")) {
                         box.hidden = box.dataset[attribute] !== selected;
+                        for (const input of box.querySelectorAll("input")) input.disabled=box.hidden;
                     }
                 };
                 A.query(group, "[data-single-line]").hidden = Number(form.elements[prefix + "multiPV"].value) !== 1;
-                updateMode("strength", getSelected(form, prefix + "strengthMode"));
+                updateMode("strength",fixed ? strength.value : "");
                 updateMode("search", getSelected(form, prefix + "searchMode"));
             }
         }
+        form.addEventListener("input", update);
         form.addEventListener("change", update);
         update();
     };

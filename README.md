@@ -1,20 +1,29 @@
-# Chess Arena · SzachArena 2.15.0
+# Chess Arena · SzachArena 2.16.0
 
 A local chess club for autonomous Stockfish matches, tournaments and casual practice. The interface supports Polish and English.
 
-## New in 2.15.0
+## New in 2.16.0
 
-Open **Settings → Simulation club → Open community generator**. The simulation club has its own local save, ratings, automation and backups. Return to the main club using the link in the banner. Both saves share the browser's storage quota.
+- In **Settings → Tools**, choose Fresh Stockfish for new games or Style library for storage tests. Under Advanced, set peak hours, pairing rules, worker usage and a search ceiling. The Economy profile runs one worker. Balanced and Performance use up to four and eight respectively, subject to device, roster and table limits. Independent games can run concurrently. Elo updates follow the schedule.
+- Watch the saved count. Pause finishes the active group and checkpoints it. Stop interrupts the workers and keeps the last successful save. Return to Tools on the same origin to resume. End and keep results releases the club for edits and leaves partial tournaments paused. Discard removes only the new batch. Use one tab. Browsers can suspend background work.
+- The generator saves after groups of up to roughly 960 library games, 20 regular searches or six deep games, or after about 15 seconds at a group boundary. Long searches can exceed this interval. Time and size estimates use measured progress. Keep a backup. Restored backups contain committed results and exclude the active resume cursor.
+- New rosters support uniform and weighted skill levels, center-weighted ranges and native UCI Elo ranges. A style determines how moves are selected. Skill and UCI Elo control engine strength. The first active search limit ends calculation. UCI Elo 1320–3190 is a Stockfish setting, distinct from a club rating. Experimental Novice uses Skill 0, depth up to 3 and seeded oversights without a calibrated Elo value.
+- Check **Why this move?** below the moves. Standard saves retain short reasons for new games. Existing compact games and library templates have no original per-move explanations. The statistics screen labels immediate material losses as a proxy that can also include mistakes.
+- Set Appearance to Classic to disable automatic seasonal colors. Holiday dates use the local calendar. The sidebar links to favorites, categories and active tables.
 
-- **Fresh Stockfish games** is the default. Start with 32 players, 32 games, four four-player round robins and four queues. Each game starts from the initial position. Stockfish searches every turn up to depth 4 in Unlimited. The normal candidate selector applies the current side's personality and engine limits. Use this mode to measure a bot's play. You can create or import your own profiles in the simulation club before starting.
+## Simulation club
+
+Open **Settings → Tools → Open community generator**. The simulation club has its own local save, ratings, automation and backups. Return to the main club using the link in the banner. Both saves share the browser's storage quota.
+
+- **Fresh Stockfish games** is the default. Start with 32 players, 32 games, four four-player round robins and four queues. Each game starts from the initial position. The default search ceiling is depth 4 in Unlimited. The normal candidate selector applies the current side's personality and engine limits. Use this mode to measure a bot's play. You can create or import your own profiles in the simulation club before starting.
 - **Style library** is for testing storage, rankings and reports quickly. It reuses 512 complete Stockfish 17.1 Lite games at depth 4 and MultiPV 4. Each of 64 ordered style pairs has eight games, one from the initial position and seven with a fixed first move by each side. The starts are 1.e4 e5, 1.d4 d5, 1.e4 c5, 1.c4 e5, 1.Nf3 d5, 1.e4 e6 and 1.d4 Nf6. Both profiles must match exactly. The library contains 504 distinct sequences. Repeated games are unsuitable for estimating independent win rates. Keep the bundled indices stable for existing saves.
 - **Advanced** sets the roster size (up to 1,024), games, days, tournaments (up to 100 per batch), entrants (2–32) and queues (up to 32 total). Tournament games count toward the batch total. The scheduler partitions the roster among queues, pauses their schedule during tournaments and updates Elo after every result. The optional switch starts ordinary live queues after saving. Their concurrency depends on the device.
-- Both modes assign historical dates. Later batches use active players and the available time since the last game. A batch saves at the end. Stay on the generator page and avoid other edits during the run. Leaving cancels unfinished work. Large fresh batches can take hours and use substantial memory. Try smaller batches first.
+- Both modes assign historical dates. Later batches use active players and the available time since the last game. You can browse other views during generation. Pause before closing the tab. Large fresh batches can take hours and use substantial memory. Try smaller batches first.
 - In History and Statistics, filter by origin to separate library games, fresh games and regular play. The game export includes origin and library ID. Simulated dates are excluded from duration measurements. Library results affect only the simulation club's ratings.
 
 ## New in 2.14.0
 
-- Store games in a local file archive. Choose compact, standard or detailed recording in Settings. All modes preserve moves, results and clock readings for validation. Standard retains style summaries. Detailed retains engine search lines. Post-game reviews are optional in all modes.
+- Store games in a local file archive. Choose compact, standard or detailed recording in Settings. All modes preserve moves, results and clock readings for validation. Standard retains style summaries and brief explanations. Detailed retains engine search lines. Post-game reviews are optional in all modes.
 - Choose a queue preset or expand pairing rules. The Competitive preset limits the gap to 100 Elo. The 50% preset keeps its existing 100 Elo guard. Presets do not change game results.
 - Open Help for Privacy, project source and version history. Statistics groups extra filters and export formats under separate controls.
 - Run the [isolated archive test](tests/archive.html) to check 10,000 copies of a 70-ply game, including reload, Elo, backup and sampled replays. The test uses its own key and directory. It requires writable OPFS.
@@ -35,9 +44,9 @@ Open **Settings → Simulation club → Open community generator**. The simulati
 3. Choose PL or EN. Start a quick match or open Players to create a group of bots.
 4. To play as White, select **Play the computer**. Set a local display name in Settings or play as a guest. Practice uses Stockfish skill 6. Leaving the page ends this unrated, unsaved game.
 
-## Upgrade from 2.9–2.14
+## Upgrade from 2.9–2.15
 
-Export a full JSON backup in the old version **before** moving folders. Open the new version and restore it from Settings. Check your counts before deleting any old installation. Versions 2.10 through 2.15 share a storage key. Close older tabs before upgrading. After migration, older versions cannot read the archive directly. The app uses a separate key from 2.9 and never opens an old IndexedDB archive. Restored queues start paused. Imported engine profiles retain their previous limits. Choose automatic clock management for each old bot that still has depth 9. Editing the engine creates a new rated revision.
+Export a full JSON backup in the old version **before** moving folders. Open the new version and restore it from Settings. Check your counts before deleting any old installation. Versions 2.10 through 2.16 share a storage key. Close older tabs before upgrading. After migration, older versions cannot read the archive directly. The app uses a separate key from 2.9 and never opens an old IndexedDB archive. Restored queues start paused. Imported engine profiles retain their previous limits. Choose automatic clock management for each old bot that still has depth 9. Editing the engine creates a new rated revision.
 
 ## Run a club
 
@@ -55,7 +64,7 @@ Use MultiPV of at least two to give a personality several candidate moves. Stock
 
 ## Optional 50% score target
 
-Enable **50% score target** in a queue's pairing settings. It is off by default. It requires Elo matching and switches off random selection. The scheduler adjusts opponent preferences automatically as games finish. It leaves the engine, openings, clocks, results and rating formula unchanged. Tournament and manual pairings are unaffected.
+Enable **50% Winrate — Losers’ Queue** in a queue's pairing settings. The name refers to a player theory about League of Legends and Marvel Rivals. It is off by default. It requires Elo matching and switches off random selection. The scheduler adjusts opponent preferences automatically as games finish. It leaves the engine, openings, clocks, results and rating formula unchanged. Tournament and manual pairings are unaffected.
 
 With the target enabled, the active window has an absolute ceiling of 100 Elo, even if the configured maximum is higher. Lower user limits still apply. In queues of three or more players, the upper and lower quarters of the eligible roster cannot meet. Each band contains at least one player and includes ties at its boundary. If the boundaries coincide, only the distinct highest and lowest ratings are separated. Busy players count towards these boundaries. When no eligible opponent is available the bot waits. Two-player queues still enforce the Elo ceiling.
 
