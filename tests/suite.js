@@ -27,15 +27,15 @@
         packed.rows[0].black=90;
         expectError(()=>A.expandProfiles(packed),"error.data");
     });
-    test("Every style pairing has eight indexed searches, with no cross-style substitution",()=>{
+    test("Every style pairing has sixteen indexed lines, with no cross-style substitution",()=>{
         const counts=new Map();
         for (const [i,row] of A.lines.entries()) {
             const key=row.w+"/"+row.b;
             counts.set(key,(counts.get(key)||0)+1);
             check(A.decodeMoves(row.line).length===row.length);
-            check(row.totals.w.samples+row.totals.b.samples===row.length-(i<64?0:2));
+            check(row.totals.w.samples+row.totals.b.samples===(i>=512 ? 0 : row.length-(i<64?0:2)));
         }
-        check(counts.size===64 && [...counts.values()].every(n=>n===8));
+        check(counts.size===64 && [...counts.values()].every(n=>n===16));
         const p=A.makePlayer("Attack","aggressive");
         check(A.librarySide(p,"aggressive") && !A.librarySide(p,"defensive"));
         p.personality.aggression--;
@@ -158,7 +158,7 @@
             for (const language of ["en","pl"]) {
                 A.i18n.setLanguage(language);
                 A.simulation=false;
-                check(A.communityPanel().includes("?club=sim#settings"));
+                check(A.communityPanel().includes('id="community"'));
                 A.simulation=true;
                 const form=A.communityPanel();
                 check(form.includes('data-t="sim.fresh" selected') && form.includes('data-t="sim.start" selected'));
@@ -179,8 +179,7 @@
         try {
             A.simulation=false;
             A.store={data:db};
-            await fails("sim.busy");
-            A.simulation=true;
+            check(!A.simulation);
             const batch=await build(ctrl.signal);
             check(batch.matches.length===500 && batch.queues.length===4 && batch.tournaments.length===4);
             check(new Set(batch.queues.flatMap(q=>q.playerIds)).size===32);
@@ -755,7 +754,7 @@
             check(checked.pgn.includes("SF batch") && checked.moves.at(-1).fen);
             check(game.styleTotals.w.samples+game.styleTotals.b.samples===decisions.length);
             A.simulation=false;
-            expectError(()=>A.checkedMatch(game),"sim.invalid");
+            check(A.checkedMatch(game).batch);
         } finally { A.selectMove=select; A.store=prior; A.simulation=mode; }
     });
     test("Real offline Stockfish workers, alternating positions, and cancellation", async () => {
@@ -1054,6 +1053,68 @@
             check(report.honors.some(([k])=>k==="lab.mvp"));
             check(sheets.every(([title,rows])=>title.length<=31 && rows.every(r=>r.length===rows[0].length)));
         }
+    });
+    test("Legacy reviews survive upgrades and modern reviews validate at each depth",()=>{
+        const record={status:"finished",initialFen:A.startFen,moves:[{uci:"e2e4"}]};
+        const bestScore={kind:"cp",value:12,bound:null};
+        const row={grade:"best",best:"e2e4",bestScore,playedScore:bestScore,depth:12,line:["e2e4"],lossCp:0,reason:"loss"};
+        const old={methodVersion:1,depth:12,engineVersion:A.engineBuild,rows:[row]};
+        check(A.same(A.checkedReview(old,record),old));
+        for (const depth of [8,12,16]) {
+            const review={...old,methodVersion:2,depth,rows:[{...row,depth,expected:1100,playedExpected:1100,alternative:600,grade:"great"}]};
+            check(A.same(A.checkedReview(review,record),review));
+            review.rows[0].depth=18;
+            check(A.same(A.checkedReview(review,record),review));
+            review.rows[0].expected=2001;
+            expectError(()=>A.checkedReview(review,record),"error.data");
+        }
+    });
+    test("WDL changes the grade only with comparable scores and respects forced moves",()=>{
+        const loss={grade:"blunder",reason:"loss",lossCp:250};
+        check(A.contextGrade(loss,{expected:1990,playedExpected:1980},false)==="good");
+        check(A.contextGrade(loss,{expected:1800,playedExpected:1000},false)==="missed");
+        check(A.contextGrade(loss,{},false)==="blunder");
+        check(A.contextGrade(loss,{},true)==="forced");
+        check(A.contextGrade(loss,{expected:1000,playedExpected:100},false)==="blunder");
+    });
+    test("Review fills a hole, deepens one move and keeps the original review unchanged",async()=>{
+        const game=new Chess(), record={status:"finished",initialFen:A.startFen,
+            moves:moves(game,"e2e4 e7e5").map(m=>({uci:A.uciMove(m),fen:m.after}))};
+        const original=A.Stockfish, status=A.engineStatus, probe=A.probeIfNeeded, calls=[];
+        try {
+            A.engineStatus="ready";
+            A.probeIfNeeded=async()=>{};
+            A.Stockfish=class {
+                options={};
+                async init(){return {name:A.engineBuild};}
+                async analyze({position,go}){
+                    calls.push(go);
+                    const bestmove=position.includes(" moves ")? "e7e5":"e2e4";
+                    return {bestmove,rows:[{depth:Number(go.split(" ")[2]),pv:[bestmove],
+                        score:{kind:"cp",value:5,bound:null},wdl:[200,650,150]}]};
+                }
+                close(){}
+            };
+            const run=(r,o)=>A.runGameReview(record,r,()=>{},new AbortController(),o);
+            const first=await run(null,{depth:8});
+            check(first.rows.length===2 && first.rows[0].expected===1050);
+            first.rows[0]=null;
+            const filled=await run(first,{});
+            check(calls.length===3 && first.rows[0]===null && filled.rows[0].grade==="best");
+            const deep=await run(filled,{only:1});
+            check(calls.length===4 && deep.rows[1].depth===18 && filled.rows[1].depth===8);
+            check(A.same(A.checkedReview(deep,record),deep));
+            check((await run(deep,{restart:true,depth:16})).rows.every(r=>r.depth===16));
+        } finally { A.Stockfish=original; A.engineStatus=status; A.probeIfNeeded=probe; }
+    });
+    test("The principal variation never supplies a score for a different move",()=>{
+        const score={kind:"cp",value:80,bound:null};
+        const move={uci:"e2e4",why:{selectedScore:null},info:{pv:["d2d4"],score}};
+        check(A.playedScore(move)===null);
+        move.info.pv[0]=move.uci;
+        check(A.playedScore(move)===score);
+        score.bound="upperbound";
+        check(A.playedScore(move)===null);
     });
     async function run() {
         const list = document.getElementById("results"), summary = document.getElementById("summary");

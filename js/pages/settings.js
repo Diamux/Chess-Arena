@@ -103,10 +103,9 @@
                 </div>
             </form>
             <div class="stack" data-management>
-                ${A.simulation ? A.communityPanel() : ""}
+                ${A.communityPanel()}
                 ${A.panel("prefs.storage",data,{icon:"archive"})}
                 ${A.panel("prefs.copies",backup,{icon:"download"})}
-                ${A.simulation ? "" : A.communityPanel()}
                 ${A.panel("prefs.remove",`<div class="actions">${A.btn("settings.emergencyStop", "stop-automation", "danger")}
                 ${A.btn("archive.trim","trim")}
                 ${A.btn("settings.clearHistory", "clear-history")}${A.btn("settings.clearAll", "clear-all", "danger")}</div>`,{className:"danger-panel"})}
@@ -152,7 +151,7 @@
             for (const group of form.querySelectorAll("[data-group]")) group.hidden=group.dataset.group!==selected;
             el("[data-management]").hidden=!form.hidden;
             usage();
-            if (key==="tools" && !A.simulation) requestAnimationFrame(()=>el(".club-entry")?.scrollIntoView({block:"nearest"}));
+
         }
         form.addEventListener("invalid",e=>{
             const group=e.target.closest("[data-group]");
@@ -162,7 +161,7 @@
             const box=el(".theme-preview");
             box.dataset.season=A.seasonAt(new Date(),fields.season.value);
             box.dataset.ornaments=String(fields.ornaments.checked);
-            fields.snowfall.disabled=!fields.ornaments.checked || fields.motion.value==="reduce";
+            fields.snowfall.disabled=box.dataset.season==="classic" || !fields.ornaments.checked || fields.motion.value==="reduce";
         }
         const values=()=>JSON.stringify([...new FormData(form)]);
         let saved;

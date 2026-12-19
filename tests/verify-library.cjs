@@ -11,7 +11,7 @@ for (const path of ["js/config.js","js/core/utils.js","vendor/chess/chess.js","j
 }
 const styles = ["aggressive","defensive","gambit","positional","tactical","king_hunter","balanced","simplifier"];
 const A = Arena;
-assert.equal(A.lines.length,512);
+assert.equal(A.lines.length,1024);
 let plies = 0;
 const checks = Object.fromEntries(styles.map(s=>[s,0]));
 for (const [i,row] of A.lines.entries()) {

@@ -12,8 +12,8 @@
         return {sample,opening,compact:true,styleTotals:{w:style(totals.w),b:style(totals.b)}};
     };
     A.originLabel=m=>m.sample!=null ? "sim.library" : m.batch ? "sim.fresh" : "sim.live";
-    A.originFilter=()=>A.simulation ? A.field("sim.origin",'<select name="origin">'+
-        A.keyOption("","common.all","")+["computed","library","fresh","live"].map(k=>A.keyOption("sim."+k,"sim."+k,"")).join("")+'</select>') : "";
+    A.originFilter=()=>A.field("sim.origin",'<select name="origin">'+
+        A.keyOption("","common.all","")+["computed","library","fresh","live"].map(k=>A.keyOption("sim."+k,"sim."+k,"")).join("")+'</select>');
     A.matchesOrigin=(m,key)=>!key || (key==="sim.computed" ? m.sample==null && !m.imported : A.originLabel(m)===key);
     const iso=ms=>new Date(ms).toISOString();
     const alias=["Amber","Ivory","North","Onyx","Silver","Royal","Iron","Pine","Red","White","Blue","Grey","Jade","Black","Gold","Green"];
@@ -36,7 +36,7 @@
     }
     function libraryMatch(white,black,cursors) {
         const pair=styles.indexOf(white.personality.preset)+8*styles.indexOf(black.personality.preset);
-        const sample=pair+64*(cursors[pair]++%8);
+        const sample=pair+64*(cursors[pair]++%(A.lines.length/64));
         const {result,termination,length}=A.lines[sample];
         return {...A.sampleFields(sample),seed:"arena-"+sample,result,termination,moves:{length}};
     }
@@ -134,7 +134,7 @@
         const {players,games,days,cups,queues,size,live=false,fresh=false,useRoster=false}=options;
         const db=A.store.data;
         signal.throwIfAborted();
-        if (!A.simulation || A.store.issue || busy(db)) A.fail("sim.busy");
+        if (A.store.issue || busy(db)) A.fail("sim.busy");
         const base=resume?.base || Object.fromEntries(["players","matches","queues","tournaments"].map(k=>[k,db[k].length]));
         if (!A.integer(games,1,50000) || !A.integer(days,1,3650) || !A.integer(players,2,1024) ||
             !A.integer(cups,0,100) || !A.integer(queues,1,32) || !A.integer(size,2,32) ||
@@ -179,7 +179,7 @@
         const sides=new Map(roster.map(p=>[p.id,A.snapshot(p)]));
         const ratings=A.getRatingIndex(db.matches), pool=ratings.pools[arenaId];
         const elo=side=>pool.get(A.ratingKey(side))?.current ?? 1500;
-        const cursors=resume?.cursors.slice() || Array.from({length:64},(_,i)=>Math.floor(A.seeded(seed,i+"")*8));
+        const cursors=resume?.cursors.slice() || Array.from({length:64},(_,i)=>Math.floor(A.seeded(seed,i+"")*(A.lines.length/64)));
         const tournaments=db.tournaments.slice(base.tournaments).map(t=>({...t}));
         const matches=[], groups=Array.from({length:queues},()=>[]);
         const byId=new Map(roster.map(p=>[p.id,p]));

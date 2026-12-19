@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 270 775">
+ <view id="spring" viewBox="0 0 270 155"/>
+ <view id="summer" viewBox="0 155 270 155"/>
+ <view id="autumn" viewBox="0 310 270 155"/>
+ <view id="easter" viewBox="0 465 270 155"/>
+ <view id="halloween" viewBox="0 620 270 155"/>
+ <defs>
+  <g id="tree">
+   <path fill="#60422e" d="M37 139L41 95 17 64 38 82 32 48 46 83 63 54 48 94 52 139Z"/>
+   <path fill="currentColor" d="M15 88Q-9 68 10 46Q3 23 25 22Q46-8 61 24Q82 24 78 49Q100 86 65 88Q42 105 15 88"/>
+   <path fill="#fff5c3" opacity=".3" d="M14 69Q2 51 18 42Q13 30 31 27Q44 3 58 26L39 35 45 45 27 47Z"/>
+   <path fill="#33271d" opacity=".19" d="M13 84Q49 87 76 41Q106 89 65 88Q33 105 13 84"/>
+  </g>
+  <g id="grove">
+   <use href="#tree" transform="translate(55 47) scale(.67)" opacity=".8"/>
+   <use href="#tree" transform="translate(1 5)"/>
+   <use href="#tree" transform="translate(200 29) scale(.84)"/>
+   <path fill="currentColor" d="M0 129Q39 118 92 137T198 134Q238 120 270 129V155H0Z"/>
+   <path fill="#fff7d1" opacity=".3" d="M0 129Q41 120 97 138L0 137ZM205 132Q242 119 270 129V135Z"/>
+  </g>
+  <g id="bloom">
+   <path fill="currentColor" d="M0-3C-9-13 9-13 3-3C15-9 13 8 3 2C10 13-7 14-2 3C-13 10-13-7 0-3"/>
+   <circle r="2.7" fill="#e7a235"/>
+  </g>
+  <g id="blossoms" color="#ffecdf">
+   <use href="#bloom" x="21" y="52"/><use href="#bloom" x="44" y="32"/>
+   <use href="#bloom" x="61" y="61"/><use href="#bloom" x="37" y="78"/>
+   <use href="#bloom" x="90" y="81"/><use href="#bloom" x="229" y="60"/>
+   <use href="#bloom" x="253" y="86"/><use href="#bloom" x="94" y="132"/>
+  </g>
+  <g id="gourd">
+   <path stroke="#749146" stroke-width="5" d="M0-8L5-23"/>
+   <ellipse rx="23" ry="15" fill="#ce5a1f"/><ellipse rx="15" ry="16" fill="#f58929"/>
+   <path fill="#ffdb6e" d="M-14-2L-9-9-4-2ZM4-2L10-9 14-2ZM-12 3L-5 6 0 3 6 6 12 3Q0 21-12 3"/>
+  </g>
+  <g id="bare" fill="#423543">
+   <path d="M31 143L40 81 20 57 4 57 18 53 6 31 32 62 30 36 37 66 44 73 47 44 29 9 48 33 65 12 52 44 51 75 71 55 74 29 78 53 92 43 75 63 52 87 54 143Z"/>
+  </g>
+ </defs>
+ <g color="#94b868"><use href="#grove"/><use href="#blossoms"/></g>
+ <g transform="translate(0 155)" color="#608e39">
+  <circle cx="158" cy="51" r="31" fill="#ffda74"/><circle cx="158" cy="51" r="39" fill="#ffe991" opacity=".28"/>
+  <use href="#grove"/><use href="#bloom" x="35" y="134" color="#fff4d8"/><use href="#bloom" x="189" y="139" color="#ffdb6e"/>
+ </g>
+ <g transform="translate(0 310)" color="#bc652c">
+  <use href="#grove"/><use href="#tree" color="#e2a53c" transform="translate(60 65) scale(.52)"/>
+  <path fill="#d89a39" d="M113 114Q112 90 132 103Q127 119 113 114M170 125Q148 102 146 128Q155 137 170 125"/>
+ </g>
+ <g transform="translate(0 465)" color="#85a750">
+  <use href="#grove"/><use href="#blossoms"/>
+  <g fill="#fff4dc" stroke="#b09a78" stroke-width="1.5">
+   <ellipse cx="149" cy="101" rx="9" ry="28" transform="rotate(-16 149 101)"/>
+   <ellipse cx="169" cy="99" rx="8" ry="26" transform="rotate(13 169 99)"/>
+   <ellipse cx="160" cy="126" rx="22" ry="19"/>
+  </g>
+  <path fill="#513e37" d="M151 121h4v5h-4zM166 121h4v5h-4zM156 129h8l-4 5z"/>
+  <path fill="#f9da87" d="M96 137C96 100 122 99 122 137Q109 155 96 137"/>
+  <path stroke="#b44d40" stroke-width="4" fill="none" d="M98 129l6 4 6-5 5 5 6-5"/>
+ </g>
+ <g transform="translate(0 620)">
+  <circle cx="97" cy="49" r="34" fill="#f4ce81"/><use href="#bare"/>
+  <use href="#bare" transform="translate(195 24) scale(.84)"/>
+  <path fill="#493547" d="M0 130Q67 116 131 137T270 130V155H0ZM75 48Q83 41 93 51L96 42 100 50Q113 37 122 44L112 48 110 56Q101 51 97 61Q91 52 84 57L84 51Z"/>
+  <use href="#gourd" x="47" y="124"/><use href="#gourd" transform="translate(80 134) scale(.64)"/><use href="#gourd" x="225" y="125"/>
+ </g>
+</svg>

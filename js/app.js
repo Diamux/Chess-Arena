@@ -146,8 +146,13 @@
             A.store.ratings.changes.size,A.store.data.tournaments.filter(t=>t.phase==="running").length];
         const archive=A.store.archive;
         const bytes=archive ? archive.blocks.reduce((sum,b)=>sum+b.size,0)+(archive.manifestSize||0) : A.store.saved?.length||0;
-        A.query(sidebar,"[data-live-links]").innerHTML=A.liveMatches().slice(0,3).map(({record:m})=>
-            treeLink("#battle/"+m.id,m.white.name+" – "+m.black.name,"play",true)).join("");
+        const links=A.query(sidebar,"[data-live-links]");
+        const priorScroll=links.scrollTop;
+        links.innerHTML=A.liveMatches().map(({record:m})=>
+            treeLink("#battle/"+m.id,m.white.name+" – "+m.black.name,"play",true)
+                .replace("</a>",'<small data-table-meta></small></a>')).join("");
+        links.scrollTop=priorScroll;
+        updateTableClocks();
         shortcut.hidden = !live;
         A.query(shortcut, "[data-live-shortcut]").textContent = A.t("live.counter", { count: A.num(live), max: A.num(A.tableLimit()) });
         A.list(sidebar, "[data-side-stat]").forEach((node, i) => { node.textContent = i<counts.length ? A.num(counts[i]) : A.num(bytes/1048576,2)+" MiB"; });
@@ -185,7 +190,8 @@
         if (route.page==="settings" && current?.page==="settings" && view?.section) {
             current=route; view.section(route.id); renderBreadcrumb(); return;
         }
-        const pageChange = Boolean(current);
+        const switching = current?.page==="battle" && route.page==="battle" && A.matchById(route.id) && A.matchById(current.id);
+        const pageChange = Boolean(current) && !switching;
         view?.destroy?.();
         current = route;
         nav.innerHTML = navLinks();
@@ -203,6 +209,17 @@
             main.focus({ preventScroll: true });
         }
     }
+    A.switchTable = match => {
+        if (!match?.live) return;
+        match.viewer.mode = "live";
+        const focus = document.activeElement?.dataset.action;
+        const top = window.scrollY;
+        history.replaceState(null,"",A.route("battle",match.record.id));
+        navigate();
+        window.scrollTo(0,top);
+        const target = focus==="table-next" || focus==="table-prev" ? '[data-action="'+focus+'"]' : "[data-tables]";
+        main.querySelector(target)?.focus({preventScroll:true});
+    };
     A.currentRoute = () => current;
     A.refreshRoute = () => { current = null; navigate(); };
     for (const version of A.list(document, ".version")) version.textContent = "v" + A.version;
@@ -243,6 +260,20 @@
         if (reason === "queues" && current?.page === "queues") renderBreadcrumb();
         view?.store?.(reason==="generation"?"import":reason);
     });
+    function updateTableClocks() {
+        if (document.hidden) return;
+        for (const meta of A.list(sidebar,"[data-table-meta]")) {
+            const match=A.matchById(meta.parentElement.hash.slice("#battle/".length));
+            if (!match?.live) continue;
+            const clocks=match.clock.snapshot(), row=match.record.moves.at(-1);
+            const score=A.whiteScore(A.playedScore(row),row?.color);
+            const value=[match.game.turn()==="w"?"○":"●", A.num(match.record.moves.length),
+                match.clock.timed ? A.clockLabel(clocks.w)+" / "+A.clockLabel(clocks.b) : "",
+                score ? A.scoreLabel(score) : ""].filter(Boolean).join(" · ");
+            if (meta.textContent!==value) meta.textContent=value;
+        }
+    }
+    setInterval(updateTableClocks,1000);
     A.gameChanged.on(({ kind }) => {
         if (["phase", "finish", "saved"].includes(kind)) {
             updateSidebarCounts();

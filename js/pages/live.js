@@ -60,7 +60,7 @@
             });
             const tile = { match, shell, players, holder: A.query(shell, "[data-mini-board]"), board: null, fen: null,
                 visible: !viewport, status: A.query(shell, "[data-tile-status]") };
-            A.query(shell, ".tile-footer .btn").addEventListener("click", () => { match.viewer.mode = "live"; });
+            A.query(shell, ".tile-footer .btn").addEventListener("click", () => { match.viewer.mode = "live"; match.viewer.filters = {...A.liveView}; });
             grid.append(shell);
             tiles.set(match.record.id, tile);
             viewport?.observe(shell);

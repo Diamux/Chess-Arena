@@ -1,7 +1,7 @@
 (function (A) {
     "use strict";
     const storageKey = document.currentScript?.dataset?.test === "archive" ? "SzachArena.archive-test" : A.simulation ? "SzachArena.sim.v1" : "SzachArena.offline.v2";
-    const libraryURL=new URL("../game/library.js?v=2.17.0",document.currentScript?.src || location.href);
+    const libraryURL=new URL("../game/library.js?v=2.18.0",document.currentScript?.src || location.href);
     const copy = typeof structuredClone === "function" ? data => structuredClone(data) : A.clone;
     const fresh = () => ({
         schemaVersion: A.schemaVersion, gameEpoch: null, lastBackup:null, players: [], matches: [], presets: [],
@@ -87,7 +87,7 @@
             this.ratings = A.getRatingIndex([]);
             const init = async () => {
                 if (document.readyState==="loading") await new Promise(done=>document.addEventListener("DOMContentLoaded",done,{once:true}));
-                if (A.simulation && !A.lines) await new Promise((resolve,reject)=>{
+                if (!A.lines) await new Promise((resolve,reject)=>{
                     const script=document.createElement("script");
                     script.onload=resolve;
                     script.onerror=()=>reject(Error("sim.invalid"));
@@ -365,7 +365,7 @@
                 if (!match || match.status === "in_progress" || match.initialFen !== record.initialFen ||
                     match.moves.length !== record.moves.length ||
                     match.moves.some((move, index) => move.uci !== record.moves[index].uci)) return;
-                match.review = A.preferredReview(match.review, cache);
+                match.review = cache;
                 db.matches[index]=match;
             });
         }

@@ -1,6 +1,8 @@
 (function (A) {
     "use strict";
     const tr = A.label;
+    const whyOpen = new Map();
+    let continuous = "off", arrows = false;
     const order = ["depth", "seldepth", "nodes", "nps", "time", "hashfull", "multipv", "wdl"];
     const sideKey = color => color === "w" ? "common.white" : "common.black";
     const sideOf = (record, color) => color === "w" ? record.white : record.black;
@@ -8,12 +10,14 @@
     function controls(replay) {
         return `<div class="battle-actions">
             <div class="battle-toolbar" data-aria="battle.controls">
-                ${replay ? A.btn("battle.play", "play", "primary", "play") : [
+                ${A.btn("battle.play", "play", "primary", "play")}
+                ${A.btn("battle.flip", "flip")}
+                ${!replay ? A.btn("watch.pin","pin","small") : ""}
+            </div>
+            ${replay ? "" : `<details class="info"><summary>${tr("watch.manage")}</summary><div class="battle-toolbar">${[
                     A.btn("battle.pauseMatch", "pause"), A.btn("battle.resumeMatch", "resume", "primary", "play"), A.btn("battle.step", "step"),
                     A.btn("battle.stop", "stop"), A.btn("battle.restart", "restart"), A.btn("common.save", "save")
-                ].join("")}
-                ${A.btn("battle.flip", "flip")}
-            </div>
+                ].join("")}</div></details>`}
             <div class="battle-toolbar">
                 ${A.btn("battle.first", "first", "small")}${A.btn("battle.back", "back", "small")}
                 ${A.btn("battle.forward", "forward", "small")}${A.btn("battle.latest", "latest", "small")}
@@ -57,6 +61,13 @@
         return `<header class="page-title"><h1>${A.icon(replay ? "archive" : "play")}${tr(replay ? "history.replay" : "battle.title")}</h1>
             <div class="actions">${A.linkBtn("nav.watch", "#live", "", "play")}
                 ${A.linkBtn("setup.newMatch", A.route("battle", record.arenaId), "", "add")}</div></header>
+        ${replay ? "" : `<div class="table-switch">
+            ${A.btn("watch.prev","table-prev","small","back")}
+            <select data-tables data-aria="watch.tables"></select>
+            ${A.btn("watch.next","table-next","small","forward")}
+            <label>${tr("watch.auto")} <select data-continuous>${["off","next","event","queue"].map(k=>A.keyOption(k,"watch."+k,continuous)).join("")}</select></label>
+            <span data-countdown role="status"></span>
+        </div>`}
         <section class="battle-header">
             <div class="match-meta"><strong class="arena-name">${A.escape(A.arenaName(record.arenaId))}</strong>
                 <span data-match-control>${A.escape(A.controlLabel(record.control))}</span>
@@ -99,10 +110,10 @@
                 ${A.panel("battle.moves", `<div class="move-row move-columns">
                     <span>#</span><strong>${tr("common.white")}</strong><strong>${tr("common.black")}</strong>
                 </div><div class="moves" data-moves></div>`, { icon: "archive", flush: true })}
-                ${A.panel("battle.why", '<div data-why></div>', { icon: "help" })}
-                ${A.panel("battle.analysis", '<div data-analysis></div>', { icon: "timer" })}
                 ${A.panel("battle.chart", '<canvas class="chart" data-chart width="600" height="164" role="img" data-aria="battle.chart"></canvas><div data-chart-legend></div>' +
                     '<p class="subtle">' + tr("battle.chartHint") + '</p>', { icon: "chart" })}
+                ${A.panel("battle.why", '<div data-why></div>', { icon: "help" })}
+                ${A.panel("battle.analysis", '<div data-analysis></div>', { icon: "timer" })}
                 ${A.reviewMarkup()}
             </div>
         </div>`;
@@ -171,19 +182,20 @@
             }
         };
     }
-    function renderWhy(move) {
+    function renderWhy(move,fen) {
         const why = move?.why;
         if (!why) return A.empty("empty.why");
         const line = (key, value) => `<div><dt>${A.txt(key)}</dt><dd>${A.escape(value)}</dd></div>`;
+        const names = new Map(new Chess(fen).moves({verbose:true}).map(m=>[A.uciMove(m),m.san]));
         const traits = Object.entries(why.traits).filter(([, value]) => value).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]));
         const candidates = why.candidates.length ? `<details class="info reason-details"><summary>${tr("battle.candidates")}</summary>
             ${A.table(["battle.move", "battle.eval", "battle.loss", "battle.why"], why.candidates.map(row => [
-                A.escape(row.uci), A.escape(A.scoreLabel(row.score)), A.num(row.loss), A.txt("why." + row.reason)
+                A.escape(names.get(row.uci)||row.uci), A.escape(A.scoreLabel(row.score)), A.num(row.loss), A.txt("why." + row.reason)
             ]))}
-            </details>` : "";
-        return `<p class="subtle">${tr("why." + why.reason)}</p><dl class="detail-list reason-row">
-            ${line("battle.engineBest", why.best + " · " + A.scoreLabel(why.bestScore))}
-            ${line("battle.chosen", why.uci + " · " + A.scoreLabel(why.selectedScore))}
+            </details>` : A.note("watch.noCandidates");
+        return `<p class="subtle">${tr("why." + why.reason)} · ${tr("review.perspective")}</p><dl class="detail-list reason-row">
+            ${line("battle.engineBest", (names.get(why.best)||why.best) + " · " + A.scoreLabel(why.bestScore))}
+            ${line("battle.chosen", move.san + " · " + A.scoreLabel(why.selectedScore))}
             ${line("battle.loss", A.num(why.loss))}
             </dl>
             ${traits.length ? "<p>"+traits.slice(0,2).map(([k,v])=>A.txt("trait."+k)+" "+A.signed(v)).join(" · ")+"</p>" : ""}
@@ -231,7 +243,7 @@
             if (!cache) return null;
             try { return A.checkedReview(cache, record); } catch { return null; }
         };
-        let review = readReview(record.review), savedRows = review?.rows.length || 0;
+        let review = readReview(record.review);
         root.innerHTML = matchMarkup(record, replay, state.speed);
         const el = selector => A.query(root, selector);
         const settings = () => A.store.data.settings;
@@ -245,6 +257,63 @@
         const shownFen = () => variant ? variant.line[variant.step - 1]?.after || variant.fen :
             selectedMove()?.fen || record.initialFen;
         const viewLive = () => Boolean(current?.live && playback.mode === "live" && !variant);
+        const picker = el("[data-tables]"), auto = el("[data-continuous]");
+        let countdown, remaining, nextId;
+        function tables(scope="next") {
+            const {arena,source,queue} = state.filters || {};
+            return A.liveMatches().filter(({record:m})=>{
+                if (scope==="event") return record.event && m.event?.tournamentId===record.event.tournamentId;
+                if (scope==="queue") return A.queueIdFor(record) && A.queueIdFor(m)===A.queueIdFor(record);
+                if (!state.filters && record.event) return m.event?.tournamentId===record.event.tournamentId;
+                if (!state.filters && record.source==="autoplay") return A.queueIdFor(m)===A.queueIdFor(record);
+                return (!arena || m.arenaId===arena) && (!source || A.gameSource(m)===source) && (!queue || A.queueIdFor(m)===queue);
+            });
+        }
+        function updateTables() {
+            if (!picker) return;
+            const list=tables();
+            const i=list.indexOf(current);
+            if (i>=0 && list.length>1) nextId=list[(i+1)%list.length].record.id;
+            const items=i<0 ? [current,...list] : list;
+            const options=items.map(({record:m},n)=>A.option(m.id,(n+1)+"/"+items.length+" · "+m.white.name+" – "+m.black.name,record.id)).join("");
+            if (picker.innerHTML!==options) picker.innerHTML=options;
+            for (const key of ["table-prev","table-next"]) setButton(key,items.length<2);
+            auto.querySelector('[value="event"]').disabled=!record.event;
+            auto.querySelector('[value="queue"]').disabled=record.source!=="autoplay";
+            if (auto.selectedOptions[0]?.disabled) auto.value=continuous="off";
+        }
+        function stepTable(delta,scope) {
+            const list=tables(scope), i=list.indexOf(current);
+            const next=i<0 ? list.find(m=>m.record.id===nextId) || list.at(delta<0?-1:0) : list[(i+delta+list.length)%list.length];
+            if (next && next!==current) {
+                next.viewer.filters=state.filters;
+                A.switchTable(next);
+            }
+        }
+        function cancelNext() {
+            clearInterval(countdown);
+            if (picker) el("[data-countdown]").textContent="";
+        }
+        function scheduleNext() {
+            cancelNext();
+            if (!current || current.live || continuous==="off" || playback.mode==="manual" || !viewedFinish() || variant || job) return;
+            remaining=5;
+            const tick=()=>{
+                if (document.hidden || document.querySelector("dialog[open]")) return;
+                if (!remaining) { cancelNext(); stepTable(1,continuous); return; }
+                el("[data-countdown]").textContent=A.t("watch.soon",{n:remaining--});
+            };
+            countdown=setInterval(tick,1000);
+            tick();
+        }
+        if (picker) {
+            picker.onchange=()=>{
+                const target=A.matchById(picker.value);
+                if (target?.live) { target.viewer.filters=state.filters; A.switchTable(target); }
+                else updateTables();
+            };
+            auto.onchange=()=>{ continuous=auto.value; scheduleNext(); };
+        }
         const textBoard = el("[data-board-text]");
         let lastTextPosition;
         function drawTextPosition() {
@@ -309,35 +378,54 @@
             drawClocks();
         }
 
+        const playedScore = A.playedScore;
         function drawAnalysis() {
             const move = selectedMove(), online = viewLive() && current.liveInfo;
             const info = online ? current.liveInfo : move?.info;
             const color = online ? current.liveColor : move?.color;
             const reviewed = playback.cursor > 0 && playback.cursor <= (review?.rows.length || 0);
-            const score = reviewed ? review.rows[playback.cursor - 1]?.playedScore :
-                online ? info?.score : (move?.why?.selectedScore || move?.info?.score);
+            const score = reviewed && review.rows[playback.cursor - 1] ? review.rows[playback.cursor - 1].playedScore :
+                online ? info?.score : playedScore(move);
             board.setScore(variant ? null : A.whiteScore(score, color));
+            el("[data-analysis]").hidden=!!variant;
             const vari = online ? current.liveVariations.filter(Boolean) : move?.variations;
             el("[data-analysis]").innerHTML = renderInfo(info, color, online ? null : move?.why?.best, record, vari);
         }
 
         function drawChart(visible) {
             const rows = record.moves.slice(0, visible);
-            const series = review?.rows.length ? [{
-                name: A.t("review.title"), color: "#3d7553",
-                points: rows.slice(0, review.rows.length).map((move, i) => ({
-                    x: i + 1, y: A.evaluationPoint(review.rows[i]?.playedScore, move.color)
-                }))
-            }] : ["w", "b"].map((side, i) => ({
-                name: sideOf(record, side).name + " (" + A.t(sideKey(side)) + ")",
-                color: ["#6b8f3f", "#97603c"][i],
-                points: rows.flatMap((move, index) => move.color === side ?
-                    [{ x: index + 1, y: A.evaluationPoint(move.why?.selectedScore || move.info?.score, side) }] : [])
+            const verified=review?.rows || [];
+            const series = ["w","b"].map((side,i)=>({
+                name:sideOf(record,side).name+" ("+A.t(sideKey(side))+")",
+                color:["#6b8f3f","#97603c"][i], dashed:!!verified.length,
+                points:rows.flatMap((move,index)=>move.color===side ? [{x:index+1,
+                    y:verified[index] ? null : A.evaluationPoint(playedScore(move),side)}] : [])
             }));
+            if (verified.length) series.push({
+                name:A.t("review.title"),color:"#3d7553",
+                points:rows.slice(0,verified.length).map((move,i)=>({x:i+1,
+                    y:A.evaluationPoint(verified[i]?.playedScore,move.color), alert:verified[i]?.grade==="blunder"}))
+            });
             A.drawChart(chart, series, { low: -11, high: 11, end: visible, cursor: playback.cursor });
             el("[data-chart-legend]").innerHTML = A.chartLegend(series);
         }
 
+        function chartPly(e) {
+            const rect=chart.getBoundingClientRect();
+            const x=(e.clientX-rect.left)*chart.width/rect.width;
+            return A.clamp(Math.round((x-45)*listedMoves()/(chart.width-58)),0,listedMoves());
+        }
+        chart.onclick=e=>show("manual",chartPly(e),true);
+        chart.onpointermove=e=>{
+            const n=chartPly(e), m=record.moves[n-1];
+            chart.title=m ? n+" · "+m.san+" · "+A.scoreLabel(A.whiteScore(review?.rows[n-1]?.playedScore ?? playedScore(m),m.color)) : A.t("battle.startPosition");
+        };
+        const depthPicker=el("[data-depth]");
+        depthPicker.value=review?.depth || A.reviewMethod.depth;
+        const arrowToggle=el('[name="reviewArrows"]');
+        arrowToggle.checked=arrows;
+        arrowToggle.onchange=()=>{ arrows=arrowToggle.checked; drawArrows(selectedMove()); };
+        depthPicker.onchange=()=>refreshReviewSummary();
         function refreshReviewSummary() {
             const buffered = current && playback.mode === "watch" && playback.cursor < record.moves.length;
             reviewPanel.hidden = record.status === "in_progress" || Boolean(buffered);
@@ -351,10 +439,11 @@
             const buffered = current && playback.mode === "watch" && playback.cursor < record.moves.length;
             const outcome = record.status === "finished" ?
                 A.t("battle.result." + ({ "1-0": "white", "0-1": "black" }[record.result] || "draw")) : A.t("phase." + phase);
-            const phaseText = buffered && !current.live ? A.t("battle.enginesDone") : [
+            let phaseText = buffered && !current.live ? A.t("battle.enginesDone") : [
                 outcome, record.result && record.result !== "*" ? record.result : "",
                 record.termination ? A.t("end." + record.termination) : ""
             ].filter(Boolean).join(" · ");
+            if (current?.live && playback.mode==="manual") phaseText+=" · "+A.t("watch.behind",{n:record.moves.length-playback.cursor});
             const phaseNode = el("[data-phase]");
             if (phaseNode.textContent !== phaseText) phaseNode.textContent = phaseText;
             const viewStatus = el("[data-view-status]");
@@ -380,7 +469,7 @@
                 if (button) button.setAttribute("aria-pressed", String(playback.mode === view));
             }
             buttonLabel("view-live", current?.live ? "battle.live" : "battle.goEnd");
-            buttonLabel("play", playback.mode === "watch" ? "battle.pause" : "battle.play");
+            buttonLabel("play", playback.mode !== "manual" ? "battle.pause" : "battle.play");
             const pausable = current?.canPause && ["playing", "loading"].includes(phase);
             setButton("pause", !pausable, A.isAutomated(record));
             setButton("resume", phase !== "paused", phase !== "paused");
@@ -388,10 +477,13 @@
             setButton("stop", !current?.live);
             setButton("save", !current || current.live || A.store.data.matches.some(match => match.id === record.id),
                 !current || current.autosave);
+            buttonLabel("pin",playback.mode==="manual" ? "battle.live" : "watch.pin");
+            setButton("pin",false,!current?.live);
+
             setButton("back", playback.cursor <= 0);
             setButton("forward", playback.cursor >= record.moves.length);
             setButton("first", playback.cursor <= 0);
-            setButton("latest", playback.cursor >= record.moves.length && (playback.mode !== "watch" || replay));
+            setButton("latest", playback.cursor >= record.moves.length && (playback.mode === "live" || replay));
             setButton("play", !record.moves.length);
             setButton("rematch", historicalSelfPlay || !A.matchSlots());
             setButton("restart", A.isAutomated(record) || (!current?.live && !A.matchSlots()), A.isAutomated(record));
@@ -401,6 +493,39 @@
             if (current?.error && !buffered) A.formError(root, A.errorText({ message: current.error }));
         }
 
+        const whyPanel=el("[data-why]");
+        function rememberWhy() {
+            for (const detail of whyPanel.querySelectorAll("details")) whyOpen.set(detail.className,detail.open);
+        }
+        function drawReason(move) {
+            rememberWhy();
+            const scroll=whyPanel.querySelector(".table-wrap")?.scrollLeft;
+            const focus=whyPanel.contains(document.activeElement) && document.activeElement.closest("details")?.className;
+            const fen=playback.cursor>1 ? record.moves[playback.cursor-2].fen : record.initialFen;
+            whyPanel.innerHTML=variant ? A.note("watch.variant") : renderWhy(move,fen);
+            const table=whyPanel.querySelector(".table-wrap");
+            if (table && scroll) table.scrollLeft=scroll;
+            for (const detail of whyPanel.querySelectorAll("details")) {
+                detail.open=!!whyOpen.get(detail.className);
+                if (detail.className===focus) detail.querySelector("summary").focus({preventScroll:true});
+            }
+        }
+        function drawArrows(move) {
+            board.grid.querySelector(".review-arrows")?.remove();
+            const row=review?.rows[playback.cursor-1];
+            if (!arrows || !row || !move || variant) return;
+            function point(square) {
+                const index=board.cells.get(square).index, i=flipped ? 63-index : index;
+                return [(i%8)*100+50, Math.floor(i/8)*100+50];
+            }
+            function arrow(code,color) {
+                const [x,y]=point(code.slice(0,2)),[u,v]=point(code.slice(2,4));
+                const angle=Math.atan2(v-y,u-x)*180/Math.PI, len=Math.hypot(u-x,v-y);
+                return `<g transform="translate(${x} ${y}) rotate(${angle})" fill="${color}"><path d="M0 -7 H${len-38} V-21 L${len-5} 0 L${len-38} 21 V7 H0Z"/></g>`;
+            }
+            board.grid.insertAdjacentHTML("beforeend",`<svg class="review-arrows" aria-hidden="true" viewBox="0 0 800 800">
+                ${row.best!==move.uci ? arrow(move.uci,"#d97512") : ""}${arrow(row.best,"#156238")}</svg>`);
+        }
         function drawPosition(scroll = false) {
             const move = selectedMove(), last = variant ? variant.line[variant.step - 1] : move;
             drawTextPosition();
@@ -438,7 +563,8 @@
                     `<img src="assets/pieces/${A.opponent(side) + row.captured.toUpperCase()}.png" alt="${A.txt("piece." + row.captured)}">`).join("")}</span>` : "";
             }).join("");
             drawChart(visible);
-            el("[data-why]").innerHTML = renderWhy(move);
+            drawReason(move);
+            drawArrows(move);
             drawAnalysis();
             refreshReviewSummary();
             A.renderReviewDetail(reviewDetail, record, review, playback.cursor, Boolean(variant));
@@ -473,54 +599,62 @@
                 else if (audio.soundMove) A.liveAudio("move");
             }
             drawPosition(automatic);
+            if (automatic && viewedFinish()) scheduleNext();
         }
 
         function show(mode, cursor = playback.cursor, scroll = false) {
+            cancelNext();
             variant = null;
             playback.show(mode, cursor, scroll);
         }
 
+        let dirtyRows=0, replacing=false;
         function persistReview() {
-            const count = review?.rows.length || 0;
-            if (!count || savedRows === count) return;
+            if (!dirtyRows || replacing || !review?.rows.length) return;
             if (current) current.record.review = review;
-            savedRows = count;
+            dirtyRows=0;
             if (!current || current.autosave || A.store.data.matches.some(match => match.id === record.id)) {
                 A.store.saveReview(record, review).catch(() => {
                     if (root.isConnected) A.notice("review.saveError", "warn");
-                    savedRows = 0;
+                    dirtyRows++;
                 });
             }
         }
 
-        async function startReview() {
+        async function startReview(deepen=false) {
             if (job) return;
             if (!A.canStartReview()) A.fail("review.wait");
+            const previous=review, depth=deepen ? review.depth : Number(depthPicker.value);
+            const restart=!!previous && !deepen && (depth!==previous.depth || !A.reviewMatchesEngine(previous) ||
+                previous.rows.length===record.moves.length && previous.rows.every(Boolean));
+            const only=deepen ? playback.cursor-1 : null;
             job = new AbortController();
+            replacing=restart;
             reviewFailure = null;
             show("manual");
             try {
-                review = await A.runGameReview(record, review, next => {
+                await A.runGameReview(record, previous, next => {
                     review = next;
-                    if (current) current.record.review = review;
-                    if (review.rows.length - savedRows >= 8) persistReview();
+                    if (current && !replacing) current.record.review=next;
+                    if (++dirtyRows>=8) persistReview();
                     if (!root.isConnected) return;
                     refreshReviewSummary();
                     drawMoves(listedMoves(), playback.cursor, review, false);
                     drawChart(listedMoves());
-                    if (review.rows.length === playback.cursor) drawAnalysis();
+                    drawAnalysis();
+                    drawArrows(selectedMove());
                     A.renderReviewDetail(reviewDetail, record, review, playback.cursor, Boolean(variant));
-                }, job);
+                }, job, {depth, restart, only});
+                if (job.signal.aborted && restart) review=previous;
             } catch (error) {
+                if (restart) review=previous;
                 reviewFailure = A.errorText(error);
             } finally {
+                if (restart && review===previous) dirtyRows=0;
+                replacing=false;
                 job = null;
                 persistReview();
-                if (root.isConnected) {
-                    refreshReviewSummary();
-                    drawAnalysis();
-                    A.renderReviewDetail(reviewDetail, record, review, playback.cursor, Boolean(variant));
-                }
+                if (root.isConnected) drawPosition();
             }
         }
 
@@ -546,12 +680,24 @@
             el('[data-action="' + action + '"]')?.setAttribute("aria-keyshortcuts", keys);
         }
         function navigateByKey(event) {
-            if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey ||
+            if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey ||
                 event.isComposing || event.target.isContentEditable ||
                 event.target.closest?.("input, textarea, select, [role=slider], [role=combobox], [role=textbox]") ||
                 document.querySelector("dialog[open]")) return;
             const outside = event.target !== document.body && event.target !== root.parentElement && !root.contains(event.target);
             if (outside) return;
+            if (event.shiftKey) {
+                if (picker && ["ArrowRight","ArrowLeft"].includes(event.key)) {
+                    event.preventDefault(); stepTable(event.key==="ArrowRight"?1:-1);
+                }
+                return;
+            }
+            const space = event.key===" " && !event.target.closest?.("button,a,summary");
+            if (space || event.key==="f" || (event.key==="l" && current)) {
+                event.preventDefault();
+                el('[data-action="'+(event.key==="f"?"flip":event.key==="l"?"view-live":"play")+'"]').click();
+                return;
+            }
             const motion = A.playbackKey(event.key);
             if (event.key === "Escape" && variant) {
                 event.preventDefault();
@@ -561,7 +707,7 @@
                 if (variant) {
                     variant.step = A.clamp(variant.step + motion, 0, variant.line.length);
                     drawPosition();
-                } else show("manual", A.clamp(playback.cursor + motion, 0, record.moves.length), true);
+                } else show(current && motion===Infinity ? "live" : "manual", A.clamp(playback.cursor + motion, 0, record.moves.length), true);
             } else return;
             const ply = variant?.step ?? playback.cursor;
             const move = variant?.line[ply - 1] || (!variant && record.moves[ply - 1]);
@@ -572,6 +718,9 @@
         A.onAction(root, async (action, node) => {
             try {
                 switch (action) {
+                    case "table-prev": stepTable(-1); break;
+                    case "table-next": stepTable(1); break;
+                    case "pin": show(playback.mode==="manual"?"live":"manual"); break;
                     case "flip": flipped = !flipped; drawPlayers(); drawPosition(); break;
                     case "view-live": show("live"); break;
                     case "view-watch": show("watch"); break;
@@ -579,10 +728,13 @@
                     case "back": show("manual", playback.cursor - 1); break;
                     case "forward": show("manual", playback.cursor + 1); break;
                     case "latest": show(replay ? "manual" : "live", record.moves.length); break;
-                    case "go-move": show("manual", Number(node.dataset.ply)); break;
+                    case "go-move":
+                        show("manual",Number(node.dataset.ply),true);
+                        if (!node.closest("[data-moves]")) board.grid.scrollIntoView({block:"nearest"});
+                        break;
                     case "play": {
-                        const playing = playback.mode === "watch";
-                        show(playing ? "manual" : "watch", playback.cursor >= record.moves.length ? 0 : playback.cursor);
+                        const playing = playback.mode !== "manual";
+                        show(playing ? "manual" : "watch", !playing && playback.cursor >= record.moves.length && !current?.live ? 0 : playback.cursor);
                         break;
                     }
                     case "pause": current?.pause(); break;
@@ -604,6 +756,7 @@
                     case "fen": await A.copyText(shownFen(), "battle.fenCopy"); break;
                     case "pgn": A.download("szacharena-" + record.id + ".pgn", A.makePGN(record), "application/x-chess-pgn"); break;
                     case "json": A.exportJSON("match-" + record.id + ".json", A.exportableMatch({ ...record, review }, A.store.ratings)); break;
+                    case "review-deep": await startReview(true); break;
                     case "review-start": await startReview(); break;
                     case "review-cancel": job?.abort(); break;
                     case "review-line": showVariant(); break;
@@ -650,16 +803,18 @@
             if (kind === "finish") {
                 playEndSound();
                 drawPosition();
+                scheduleNext();
             } else if (kind === "turn" && viewLive()) drawClocks();
             else updateStatus();
         });
         drawPlayers();
         playback.show(state.mode, state.cursor);
+        updateTables();
 
         return {
             destroy() {
                 document.removeEventListener("keydown", navigateByKey);
-                job?.abort(); persistReview(); cleanup(); cancelAnimationFrame(frame); playback.clear();
+                rememberWhy(); cancelNext(); job?.abort(); persistReview(); cleanup(); cancelAnimationFrame(frame); playback.clear();
             },
             language() {
                 el('[name="speed"]').innerHTML = A.speedOptions(playback.speed);
@@ -679,7 +834,6 @@
                     const better = A.preferredReview(review, storedReview);
                     if (better && better !== review) {
                         review = readReview(better) || review;
-                        savedRows = review?.rows.length || 0;
                         drawPosition();
                         return;
                     }
@@ -687,7 +841,7 @@
                 if (reason === "settings") drawPosition();
                 else updateStatus();
             },
-            active() { updateStatus(); refreshReviewSummary(); },
+            active() { updateTables(); updateStatus(); refreshReviewSummary(); },
             engine: refreshReviewSummary
         };
     };

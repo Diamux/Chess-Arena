@@ -115,22 +115,27 @@
         for (const [i, line] of series.entries()) {
             context.strokeStyle = line.color || colors[i % colors.length];
             context.fillStyle = context.strokeStyle;
+            context.setLineDash(line.dashed ? [5,4] : []);
             context.lineWidth = 2;
             context.beginPath();
             let first = true;
             for (const point of line.points) {
-                if (!point || !Number.isFinite(point.y)) continue;
+                if (!point || !Number.isFinite(point.y)) { first=true; continue; }
                 if (first) context.moveTo(gx(point.x), gy(point.y));
                 else context.lineTo(gx(point.x), gy(point.y));
                 first = false;
             }
             context.stroke();
-            if (line.points.filter(point => Number.isFinite(point?.y)).length === 1) {
-                const point = line.points.find(point => Number.isFinite(point?.y));
+            context.setLineDash([]);
+            for (const [j,point] of line.points.entries()) {
+                if (!Number.isFinite(point?.y)) continue;
+                if (!point.alert && (Number.isFinite(line.points[j-1]?.y) || Number.isFinite(line.points[j+1]?.y))) continue;
+                context.fillStyle=point.alert ? "#aa3528" : context.strokeStyle;
                 context.beginPath();
-                context.arc(gx(point.x), gy(point.y), 3, 0, Math.PI * 2);
+                context.arc(gx(point.x),gy(point.y),point.alert?5:3,0,Math.PI*2);
                 context.fill();
             }
+
         }
     };
     A.chartLegend = series => `<div class="chart-legend">${series.map((row, i) =>

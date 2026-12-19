@@ -1,6 +1,6 @@
 (function (A) {
     "use strict";
-    A.reviewMethod = Object.freeze({ version: 1, depth: 12, confirmationDepth: 14, multiPV: 3 });
+    A.reviewMethod = Object.freeze({ version: 2, depth: 12, levels: [8, 12, 16], confirmationDepth: 14, multiPV: 3 });
     const thresholds = [[10, "best"], [50, "good"], [100, "inaccuracy"], [200, "mistake"], [Infinity, "blunder"]];
     const minorOrLarger = ["n", "b", "r", "q"];
 
@@ -25,6 +25,25 @@
         return null;
     };
 
+    // Twice the expected score in thousandths, always from the mover's side.
+    function expectation(row) {
+        const wdl = row?.wdl;
+        return wdl?.length === 3 && wdl.every(n=>A.integer(n,0,1000)) && wdl[0]+wdl[1]+wdl[2]===1000
+            ? 2*wdl[0]+wdl[1] : null;
+    }
+    A.contextGrade = (verdict, row, forced) => {
+        if (forced) return "forced";
+        if (verdict.reason !== "loss") return verdict.grade;
+        const { expected, playedExpected, alternative } = row;
+        if (expected == null || playedExpected == null) return verdict.grade;
+        const drop = Math.max(0, expected-playedExpected);
+        if (verdict.grade==="best" && alternative!=null && expected>=950 && expected-alternative>=400) return "great";
+        if (expected>=1700 && playedExpected<=1100 && playedExpected>=700) return "missed";
+        // A large cp swing in an already decided game may barely change the outcome.
+        if (drop<=40 && (expected>=1900 || expected<=100) && verdict.lossCp>10) return "good";
+        return verdict.grade;
+    };
+
     A.reviewLine = (fen, line) => {
         const chess = new Chess(fen);
         const moves = [];
@@ -35,16 +54,17 @@
         }
         return moves;
     };
-    A.reviewSacrifice = (fen, line) => {
+    A.reviewSacrifice = (fen, line, strict=false) => {
         const moves = A.reviewLine(fen, line.slice(0, 4));
         if (!moves || moves.length < 3 || !minorOrLarger.includes(moves[1].captured)) return 0;
+        if (strict && (moves[1].to!==moves[0].to || moves[0].promotion)) return 0;
         const color = moves[0].color;
         const before = A.features(new Chess(fen), color).material;
         const after = A.features(new Chess(moves.at(-1).after), color).material;
         return Math.max(0, before - after);
     };
     A.reviewMatchesEngine = review => review?.methodVersion === A.reviewMethod.version &&
-        review.depth === A.reviewMethod.depth && review.engineVersion === (A.engineInfo?.name || A.engineBuild);
+        A.reviewMethod.levels.includes(review.depth) && review.engineVersion === (A.engineInfo?.name || A.engineBuild);
 
     let activeReview = null;
     A.cancelGameReview = () => activeReview?.abort();
@@ -73,16 +93,24 @@
         const verdict = A.judgeReviewMove(best.score, actual.score);
         if (!verdict) return null;
         const row = { ...verdict, best: result.bestmove, bestScore: best.score, playedScore: actual.score, depth, line };
+        row.expected = expectation(best);
+        row.playedExpected = expectation(actual);
+        row.alternative = played === row.best && exactRow(result.rows[1],result.rows[1]?.pv?.[0],depth)
+            ? expectation(result.rows[1]) : null;
+        row.grade = A.contextGrade(verdict,row,expected===1);
         const hasAlternative = result.rows.length > 1 && result.rows.length === expected && result.rows.slice(1).every(candidate =>
             exactRow(candidate, candidate.pv[0], depth) && (candidate.score.kind === "cp"
                 ? candidate.score.value <= best.score.value - 65 : candidate.score.value < 0));
-        const canBeBrilliant = played === row.best && row.grade === "best" && best.score.kind === "cp"
+        const canBeBrilliant = played === row.best && verdict.grade === "best" && best.score.kind === "cp"
             && best.score.value >= -80 && hasAlternative;
-        const sacrifice = canBeBrilliant ? A.reviewSacrifice(chess.fen(), line) : 0;
+        const sacrifice = canBeBrilliant ? A.reviewSacrifice(chess.fen(), line, true) : 0;
         return { row, sacrifice: sacrifice >= 220 ? sacrifice : 0 };
     }
 
-    A.runGameReview = async (record, previous, onProgress, controller) => {
+    A.runGameReview = async (record, previous, onProgress, controller, options={}) => {
+        const depth = options.depth ?? previous?.depth ?? A.reviewMethod.depth;
+        const only = options.only;
+        if (!A.reviewMethod.levels.includes(depth) || (only!=null && !A.integer(only,0,record.moves.length-1))) A.fail("error.data");
         if (!A.canStartReview()) A.fail("review.wait");
         if (record.status === "in_progress" || !record.moves.length) A.fail("review.unavailable");
         const { signal } = controller;
@@ -107,26 +135,29 @@
                 ...A.defaults.engine, strengthMode: "full", multiPV: A.reviewMethod.multiPV
             }));
             review = {
-                methodVersion: A.reviewMethod.version, engineVersion: name, depth: A.reviewMethod.depth,
-                rows: A.reviewMatchesEngine(previous) ? [...previous.rows] : []
+                methodVersion: A.reviewMethod.version, engineVersion: name, depth,
+                rows: !options.restart && A.reviewMatchesEngine(previous) && previous.depth===depth ? [...previous.rows] : []
             };
             const chess = new Chess(A.validFen(record.initialFen)), prefix = [];
             for (const [index, move] of record.moves.entries()) {
                 if (signal.aborted) break;
-                if (index >= review.rows.length) {
+                if (only!=null && index>only) break;
+                if (only!=null ? index===only : !review.rows[index]) {
                     if (!A.findMove(chess, move.uci)) A.fail("error.move");
                     const position = "position fen " + record.initialFen + (prefix.length ? " moves " + prefix.join(" ") : "");
-                    const assessment = await compareMove(chess, position, move.uci, review.depth, search);
+                    const assessment = await compareMove(chess, position, move.uci, only!=null ? 18 : depth, search);
                     let row = assessment?.row || null;
                     if (assessment?.sacrifice) {
                         const confirmed = await compareMove(chess, position, move.uci,
-                            A.reviewMethod.confirmationDepth, search);
+                            Math.max(14,row.depth+2), search);
                         if (confirmed?.sacrifice) {
                             row = { ...confirmed.row, grade: "brilliant", reason: "sacrifice", sacrificeCp: confirmed.sacrifice };
                         }
                     }
                     if (signal.aborted) break;
-                    review.rows.push(row);
+                    if (only!=null && !row) A.fail("review.reason.unrated");
+                    while (review.rows.length<index) review.rows.push(null);
+                    review.rows[index]=row;
                     onProgress(review);
                 }
                 if (!A.playUci(chess, move.uci)) A.fail("error.move");

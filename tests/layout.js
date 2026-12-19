@@ -23,7 +23,8 @@ start.onclick=async()=>{
             const w=await openPage(simulation?"?club=sim#settings/tools":"#home");
             const d=w.document, A=w.Arena;
             if (simulation) A.mainClubPlayers=async()=>[A.makePlayer("Example A"),A.makePlayer("Example B")];
-            check(A.version==="2.17.0","asset version");
+            check(A.version==="2.18.0","asset version");
+            if (!simulation) await checkViewer(w,check);
             for (const lang of ["en","pl"]) {
                 A.i18n.setLanguage(lang);
                 for (const path of simulation ? ["settings/tools"] :
@@ -33,8 +34,14 @@ start.onclick=async()=>{
                     const find=selector=>d.querySelector(selector);
                     check(A.currentRoute().page===path.split("/")[0] && find("main h1"),path);
                     if (path.startsWith("settings")) check(d.querySelectorAll(".settings-tabs a").length===4,"settings tabs");
+                    if (path==="settings/data") check(find("[data-management]").firstElementChild.contains(find("#community")),"generator first");
                     if (path==="settings/appearance") {
                         const season=find('[name="season"]');
+                        for (const name of ["halloween","easter","autumn"]) {
+                            season.value=name;
+                            season.dispatchEvent(new w.Event("input",{bubbles:true}));
+                            check(find(".theme-preview").dataset.season===name,name+" preview");
+                        }
                         season.value="winter";
                         season.dispatchEvent(new w.Event("input",{bubbles:true}));
                         check(find(".theme-preview").dataset.season==="winter","winter preview");
@@ -45,7 +52,7 @@ start.onclick=async()=>{
                     }
                     if (path==="help/changes") {
                         find('[data-action="expand"]').click();
-                        check(d.querySelectorAll(".release[open]").length===9,"expand releases");
+                        check(d.querySelectorAll(".release[open]").length===10,"expand releases");
                     }
                     if (simulation) {
                         const f=find("#community").elements;
@@ -90,3 +97,58 @@ start.onclick=async()=>{
         start.disabled=false;
     }
 };
+
+async function checkViewer(w,check) {
+    const A=w.Arena, d=w.document, container=d.createElement("div");
+    d.body.append(container);
+    const game=new w.Chess(), moves=[], clock={w:null,b:null};
+    const record={id:"test-viewer",runtime:{threads:1,hashMB:16},arenaId:"unlimited",control:A.communityControl(),status:"in_progress",
+        white:A.snapshot(A.makePlayer("White")),black:A.snapshot(A.makePlayer("Black")),
+        initialFen:A.startFen,moves,finalClocks:clock};
+    const current={viewer:{mode:"live",cursor:0,speed:1},record,live:true,phase:"playing",
+        clock:{snapshot:()=>clock},liveInfo:null};
+    const score={kind:"cp",value:42,bound:null};
+    const push=uci=>{
+        const m=A.playUci(game,uci);
+        moves.push({uci,san:m.san,from:m.from,to:m.to,color:m.color,fen:game.fen(),clocks:clock,
+            why:{uci,best:uci,selectedScore:score,bestScore:score,traits:{},reason:"perfect",
+                candidates:[{uci,score,reason:"chosen",loss:0}],loss:0,bonus:0,noise:0,risk:0}});
+        A.gameChanged.emit({kind:"move",match:current});
+    };
+    let view;
+    const original=A.liveMatches, audio=A.liveAudio, sw=A.switchTable;
+    try {
+        const second={...current,viewer:{...current.viewer},record:{...record,id:"second"}};
+        A.liveMatches=()=>[current,second];
+        A.liveAudio=()=>{};
+        push("e2e4");
+        view=A.matchView(container,current,false);
+        const click=key=>container.querySelector('[data-action="'+key+'"]').click();
+        for(const detail of container.querySelectorAll("[data-why] details")) detail.open=true;
+        push("e7e5");
+        click("flip");
+        check(container.querySelectorAll("[data-why] details[open]").length===2,"nested move details");
+        click("pin");
+        push("g1f3");
+        check(current.viewer.cursor===2,"pinned move");
+        d.body.dispatchEvent(new w.KeyboardEvent("keydown",{key:"End",bubbles:true}));
+        push("b8c6");
+        check(current.viewer.mode==="live" && current.viewer.cursor===4,"End follows new moves");
+        let target;
+        A.switchTable=m=>target=m;
+        click("table-next");
+        check(target===second,"next table");
+        view.destroy();
+        view=null;
+        const roster=Array.from({length:8},(_,i)=>A.snapshot(A.makePlayer("Player "+i)));
+        const event={id:"cup",format:"single-elimination",legs:1,roster,arenaId:"rapid",control:A.arenas.rapid.controls[0]};
+        container.innerHTML=A.tournamentBracketControls();
+        view=A.mountTournamentBracket(container);
+        view.show(A.tournamentProgress(event,[]).bracket,new Map());
+        check(container.querySelectorAll("[data-bracket-node]").length===7,"complete single elimination bracket");
+        check(!!container.querySelector(".bracket-lines path"),"bracket connectors");
+    } finally {
+        view?.destroy();
+        A.liveMatches=original; A.liveAudio=audio; A.switchTable=sw; container.remove();
+    }
+}

@@ -25,3 +25,9 @@ Copyright (c) 2025 Jeff Hlywa and contributors. The CommonJS distribution is wra
 Standard chess pieces by Colin M. L. Burnett (Cburnett), supplied as PNGs in Stockfish.js examples. The header composes these pieces in CSS and the sepia setting applies a browser filter. [Pieces](https://commons.wikimedia.org/wiki/Category:SVG_chess_pieces/Standard) · [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/)
 
 Interface icons, board decoration and WAV sounds were created for this project.
+
+## Seasonal artwork
+
+The new vector drawings [garden.svg](assets/seasons/garden.svg) and [trim.svg](assets/seasons/trim.svg) were drawn for SzachArena 2.18.0 and are distributed with the project under [GPL-3.0-only](LICENSE). Their views are reused across the masthead, logo, home panel, page margins and settings preview.
+
+The earlier [firs.svg](assets/seasons/firs.svg), [snow.svg](assets/seasons/snow.svg), [hat.svg](assets/seasons/hat.svg) and [garland.svg](assets/seasons/garland.svg) entered the repository in [63bbc497](https://github.com/Diamux/Chess-Arena/commit/63bbc497480292a7f36e88cdac884d1ccd394990). [calendar.svg](assets/seasons/calendar.svg) followed in [26c0aef3](https://github.com/Diamux/Chess-Arena/commit/26c0aef32a5994923485cd38e2756d9e9fa58ab1). These files contain no separate attribution or license notice. Their upstream authorship and terms for standalone reuse are unconfirmed. This inventory does not grant a separate license for those five files or apply the chess piece license to them.

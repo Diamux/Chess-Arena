@@ -319,7 +319,7 @@
     "sample": {
       "type": "integer",
       "minimum": 0,
-      "maximum": 511,
+      "maximum": 1023,
       "description": "Index of a bundled simulation game. Backups reconstruct moves from this index."
     },
     "batch": {
@@ -497,14 +497,14 @@
       ],
       "properties": {
         "methodVersion": {
-          "const": 1
+          "enum": [1, 2]
         },
         "engineVersion": {
           "type": "string",
           "maxLength": 100
         },
         "depth": {
-          "const": 12
+          "enum": [8, 12, 16]
         },
         "rows": {
           "type": "array",
@@ -573,7 +573,7 @@
                   },
                   "grade": {
                     "enum": [
-                      "brilliant",
+                      "brilliant", "great", "forced", "missed",
                       "best",
                       "good",
                       "inaccuracy",
@@ -595,8 +595,7 @@
                   },
                   "depth": {
                     "enum": [
-                      12,
-                      14
+                      8, 12, 14, 16, 18, 20
                     ]
                   },
                   "line": {

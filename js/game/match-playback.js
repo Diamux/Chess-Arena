@@ -2,6 +2,9 @@
     "use strict";
     const keys = new Map([["ArrowLeft", -1], ["ArrowRight", 1], ["ArrowUp", -Infinity], ["ArrowDown", Infinity],
         ["Home", -Infinity], ["End", Infinity]]);
+    // The top engine line can be different from the move the bot actually played.
+    A.playedScore = move => move?.why?.selectedScore ??
+        (move && move.info?.pv?.[0]===move.uci && !move.info.score?.bound ? move.info.score : null);
     A.playbackKey = key => keys.get(key) ?? null;
     A.MatchPlayback = class MatchPlayback {
         constructor(moves, state, draw, timers = window) {

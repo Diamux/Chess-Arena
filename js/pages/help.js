@@ -13,6 +13,7 @@
         const title = tab => tab==="help" ? "nav.help" : tab==="changes" ? "changes.title" : "help."+tab;
         const key = title(page);
         const releases=[
+            ["2.18.0","Arena","2026-12-19",null,["add:arenaWatch","change:arenaClub","fix:arenaFix"]],
             ["2.17.0","Portal","2026-12-18","63bbc497480292a7f36e88cdac884d1ccd394990",["add:portalAdd","change:portalChange","improve:portalImprove","fix:portalFix"]],
             ["2.16.0","Lab","2026-12-18","257eef2b23448f80f0351dfc9bc66db99053659b",["add:addText","change:changeText","improve:improveText","speed:speedText","fix:fixText"]],
             ["2.15.0","Sim","2026-12-18","438a51e97e69a351c83be56232c6df8b35bc74e2",["add:bodySim","improve:extraSim","speed:speedSim"]],
@@ -25,7 +26,7 @@
         ];
         const changes = () => '<div class="stack"><div class="actions">'+A.btn("changes.expand","expand")+A.btn("changes.collapse","collapse")+'</div>'+
             releases.map(([version,suffix,date,sha,notes],i)=>{
-                const url="https://github.com/Diamux/Chess-Arena/"+"commit/"+sha;
+                const url="https://github.com/Diamux/Chess-Arena/"+(sha?"commit/"+sha:"tree/main");
                 return `<details class="info release" ${i?"":"open"}><summary>v${version} · ${tr("changes.head"+suffix)}
                     <time datetime="${date}">${date.split("-").reverse().join(".")}</time></summary>
                     <ul class="release-notes">${notes.map(note=>{
@@ -36,7 +37,7 @@
             }).join("")+'</div>';
         const guide={start:"battle",autoplay:"queues/new",time:"arenas",ranks:"leaderboard",profiles:"creator",
             styles:"players",events:"tournaments/new",generator:"settings/tools",metrics:"statistics",data:"settings/data",restore:"settings/data",exports:"settings/data",erase:"settings/data",memory:"settings/data",policyDate:"help/changes"};
-        const doc = (file,title) => `<a href="${file}.html" target="_blank" rel="noopener">${title} ↗</a> · <a href="${file}" download>${tr("doc.save")}</a>`;
+        const doc = (file,title) => `<a href="${file==="LICENSE"?"docs/gpl.html":file+".html"}" target="_blank" rel="noopener">${title} ↗</a> · <a href="${file}" download>${tr("doc.save")}</a>`;
         const readme = doc("README.md","README.md");
         const links = page === "licenses" ? `<ul>
             <li>${doc("LICENSE","SzachArena · GPL-3.0-only")}</li><li>${doc("licenses/Stockfish-GPL-3.0.txt","Stockfish GPL-3.0")}</li>

@@ -17,6 +17,10 @@
         const node=document.querySelector("[data-sim-state]");
         if (node) {
             const job=A.generatorJob || A.store.data.pending;
+            const notice=node.closest("#sim-notice");
+            notice.hidden=!job && !A.simulation;
+            notice.querySelector("strong").textContent=A.t(A.simulation?"sim.legacy":"sim.title");
+            notice.querySelector('[data-t="sim.back"]').hidden=!A.simulation;
             node.textContent=job ? " · "+(A.generatorJob?"":A.t("sim.paused")+" ")+A.num(job.done)+" / "+A.num(job.options.games) : "";
         }
         changed.emit();
@@ -54,10 +58,9 @@
         }
     }
     A.communityPanel=()=>{
-        if (!A.simulation) return A.panel("sim.title",`<div class="stack">${A.note("sim.intro")}
-            <div class="actions">${A.linkBtn("sim.open","?club=sim#settings/tools","primary","people")}</div></div>`,{icon:"people",className:"club-entry"});
         const existing=A.players().some(p=>!p.archived);
         return A.panel("sim.title",`<form id="community" class="stack">
+            <p class="note">${tr("sim.intro")}</p>
             <fieldset class="stack fieldset">
             <div class="form-grid two">
                 ${A.field("sim.scenario",'<select name="scenario">'+Object.keys(scenarios).concat("manual")
@@ -131,6 +134,7 @@
             <div class="actions" data-done hidden>${A.linkBtn("nav.statistics","#statistics","primary","chart")}
                 ${A.linkBtn("nav.tournaments","#tournaments")}${A.linkBtn("nav.queues","#queues")}
                 ${A.btn("sim.more","sim-more")}</div>
+            ${A.simulation ? "" : '<a href="?club=sim#settings/tools">'+tr("sim.open")+'</a>'}
         </form>`,{icon:"people"});
     };
     A.bindCommunity=root=>{
@@ -146,7 +150,7 @@
             main=[];
             el("[data-list]").textContent=A.t("roster.loading");
             try {
-                main=await A.mainClubPlayers();
+                main=A.simulation ? await A.mainClubPlayers() : active;
                 el("[data-list]").innerHTML=main.map(p=>`<label class="toggle"><input type="checkbox" checked>${A.escape(p.name)}</label>`).join("") || A.txt("roster.empty");
                 f.allCopies.checked=!!main.length;
             } catch { el("[data-list]").textContent=A.t("roster.failed"); }

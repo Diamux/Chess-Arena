@@ -1,11 +1,20 @@
-# Chess Arena · SzachArena 2.17.0
+# Chess Arena · SzachArena 2.18.0
 
 A local chess club for autonomous Stockfish matches, tournaments and casual practice. The interface supports Polish and English.
+
+## New in 2.18.0
+
+- Watch a table and switch with Shift + Left or Right. Space pauses the viewer while the engines play. L or End returns to live play, F flips the board and Escape closes a variation. Pin a move to read the explanation. The table picker follows lobby filters, or the current tournament or queue when opened directly. Automatic switching is optional.
+- Click the evaluation chart or a key moment to inspect the move. A gap means there is no verified score for that move. Dashed lines show remaining game data during review. Board arrows are optional.
+- Review at depth 8, 12 or 16. Fill missing grades, run again or deepen one reviewed move to 18. A sacrifice must involve the moved piece and survive another search at least two plies deeper (minimum 14). Previous version 1 reviews remain readable.
+- WDL accuracy is 100% minus the mean positive loss in engine expected score (win probability plus half draw probability), excluding forced moves and missing WDL. Mean centipawn loss excludes mates and forced moves. These are local heuristics. For cp scores, a drop of up to two percentage points in positions starting at 95% or above or 5% or below is graded at least good. A best move with expected score at least 47.5% and a 20 point gap to the second line can be great. A fall from 85% or more to 35–55% is a missed opportunity.
+- Tournaments show the bracket, scheduled games, standings, results, awards and statistics on one page. Follow connecting lines or use a source link. Use the round picker for large brackets.
+- Seasonal borders, landscapes and logo decorations respect the appearance and reduced motion controls.
 
 ## New in 2.17.0
 
 - Settings now groups General, Appearance, Engine and Data and tools. Both clubs share language, board and portal preferences in this browser. Preview themes, disable decorations or turn off snowfall. Reduced motion stops snow.
-- Open the simulation club under Data and tools. Choose active players, new players only, copies from the main club or active players plus new ones. The count in mixed mode is the number to add. Copies start with new identities and ratings. Names receive a suffix on collision. The main club is read only during copying.
+- In 2.17 the generator used a separate simulation club. Choose active players, new players only, copies from the main club or active players plus new ones. The count in mixed mode is the number to add. Copies start with new identities and ratings. Names receive a suffix on collision. The main club is read only during copying.
 - Use fresh Stockfish games for custom strength ranges, weights and UCI Elo. Style library requires stock profiles. Check batch totals before starting. Resuming uses the saved roster. Discarding a partial batch also removes its new players.
 - See Help for privacy, local storage, backup and dated release notes.
 
@@ -18,15 +27,15 @@ A local chess club for autonomous Stockfish matches, tournaments and casual prac
 - Check **Why this move?** below the moves. Standard saves retain short reasons for new games. Existing compact games and library templates have no original per-move explanations. The statistics screen labels immediate material losses as a proxy that can also include mistakes.
 - Set Appearance to Classic to disable automatic seasonal colors. Holiday dates use the local calendar. The sidebar links to favorites, categories and active tables.
 
-## Simulation club
+## Club generator
 
-Open **Settings → Data and tools → Open simulation club**. The simulation club has its own local save, ratings, automation and backups. Return to the main club using the link in the banner. Both saves share the browser's storage quota.
+Open **Settings → Data and tools**. The first panel adds games, queues, players and events directly to the current club, including its Elo standings. Back up the club before a large batch. The legacy simulation link below the form opens the original separate save. Old data is never merged automatically.
 
-- **Fresh Stockfish games** is the default. Start with 32 players, 32 games, four four-player round robins and four queues. Each game starts from the initial position. The default search ceiling is depth 4 in Unlimited. The normal candidate selector applies the current side's personality and engine limits. Use this mode to measure a bot's play. You can create or import your own profiles in the simulation club before starting.
-- **Style library** is for testing storage, rankings and reports quickly. It reuses 512 complete Stockfish 17.1 Lite games at depth 4 and MultiPV 4. Each of 64 ordered style pairs has eight games, one from the initial position and seven with a fixed first move by each side. The starts are 1.e4 e5, 1.d4 d5, 1.e4 c5, 1.c4 e5, 1.Nf3 d5, 1.e4 e6 and 1.d4 Nf6. Both profiles must match exactly. The library contains 504 distinct sequences. Repeated games are unsuitable for estimating independent win rates. Keep the bundled indices stable for existing saves.
+- **Fresh Stockfish games** is the default. Start with 32 players, 32 games, four four-player round robins and four queues. Each game starts from the initial position. The default search ceiling is depth 4 in Unlimited. The normal candidate selector applies the current side's personality and engine limits. Use this mode to measure a bot's play. You can create or import your own profiles in the current club before starting.
+- **Style library** contains 1,024 templates across 64 ordered style pairs, with 1,016 distinct move sequences. IDs 0–511 are the original Stockfish 17.1 Lite depth 4, MultiPV 4 games. IDs 512–1023 swap two same-side opening moves that lead back to the same position. Their continuations and results are reused and their original decision statistics are omitted. Use fresh games to measure strength. Both library profiles must match the stock settings.
 - The generator sets the roster size (up to 1,024), games, days, tournaments (up to 100 per batch), entrants (2–32) and queues (up to 32 total). Tournament games count toward the batch total. The scheduler partitions the roster among queues, pauses their schedule during tournaments and updates Elo after every result. The optional switch starts ordinary live queues after saving. Their concurrency depends on the device.
 - Both modes assign historical dates. Later batches use active players and the available time since the last game. You can browse other views during generation. Pause before closing the tab. Large fresh batches can take hours and use substantial memory. Try smaller batches first.
-- In History and Statistics, filter by origin to separate library games, fresh games and regular play. The game export includes origin and library ID. Simulated dates are excluded from duration measurements. Library results affect only the simulation club's ratings.
+- In History and Statistics, filter by origin to separate library games, fresh games and regular play. The game export includes origin and library ID. Simulated dates are excluded from duration measurements. Both methods affect the current club’s ratings.
 
 ## New in 2.14.0
 
@@ -51,9 +60,9 @@ Open **Settings → Data and tools → Open simulation club**. The simulation cl
 3. Choose PL or EN. Start a quick match or open Players to create a group of bots.
 4. To play as White, select **Play the computer**. Set a local display name in Settings or play as a guest. Practice uses Stockfish skill 6. Leaving the page ends this unrated, unsaved game.
 
-## Upgrade from 2.9–2.16
+## Upgrade from 2.9–2.17
 
-Export a full JSON backup in the old version **before** moving folders. Open the new version and restore it from Settings. Check your counts before deleting any old installation. Versions 2.10 through 2.16 share a storage key. Close older tabs before upgrading. After migration, older versions cannot read the archive directly. The app uses a separate key from 2.9 and never opens an old IndexedDB archive. Restored queues start paused. Imported engine profiles retain their previous limits. Choose automatic clock management for each old bot that still has depth 9. Editing the engine creates a new rated revision.
+Export a full JSON backup in the old version **before** moving folders. Open the new version and restore it from Settings. Check your counts before deleting any old installation. Versions 2.10 through 2.18 share a storage key. Close older tabs before upgrading. After migration, older versions cannot read the archive directly. The app uses a separate key from 2.9 and never opens an old IndexedDB archive. Restored queues start paused. Imported engine profiles retain their previous limits. Choose automatic clock management for each old bot that still has depth 9. Editing the engine creates a new rated revision.
 
 ## Run a club
 
@@ -85,7 +94,7 @@ The queue card shows its current setting. History, live games, replays and expor
 
 Use **Statistics → Compare and export**. All formats use the current filters and finished games only. The game table includes both opponents. Player summaries count only sides matching the filters.
 
-- Excel (.xlsx) includes a comparison, player summaries, openings, play styles and 32 columns of game data plus two origin columns in simulation clubs. Each sheet has a frozen header and filters. Import the workbook into Google Sheets if desired.
+- Excel (.xlsx) includes a comparison, player summaries, openings, play styles and 32 columns of game data plus two origin columns. Each sheet has a frozen header and filters. Import the workbook into Google Sheets if desired.
 - CSV exports a single game or player table in UTF-8. Polish uses semicolons and decimal commas. English uses commas and decimal points.
 - HTML produces a printable summary with the selected filters. Open it locally to print to PDF or copy the tables into Google Docs.
 
@@ -105,13 +114,13 @@ The entry limit does not guarantee enough browser storage for a complete season.
 
 When a read/write probe succeeds, the app uses the browser’s Origin Private File System (OPFS). It stores up to 64 games per block with a separate index for history and stats. It loads moves on demand. New files are written before switching a localStorage pointer. The first migration verifies the written files before switching. Without OPFS the app uses a smaller localStorage save with gzip when available. If an existing archive is inaccessible, return to the original browser and location.
 
-Storage varies by browser, especially on file URLs and in private browsing. Settings shows estimates and can request protection against automatic removal. If the browser declines, ordinary storage remains available while space permits. Keep regular backups. Export before clearing data, changing domain, moving the folder or switching browsers. The app cannot transfer data across origins. Avoid simultaneous editing in multiple tabs. A failed save can leave changes in memory. Export and retry before closing. Compact archives store moves as two-byte codes and share repeated player snapshots. JSON backups support two million explicit plies. Compressed .sza backups store up to eight million explicit plies in gzip blocks of 256 games, with a 32 MiB expanded limit per block. Both formats support up to 50,000 games and 256 MiB of data. Library games use references to the bundled games. Restore a simulation backup in the simulation club. For larger clubs, export individual tournaments regularly.
+Storage varies by browser, especially on file URLs and in private browsing. Settings shows estimates and can request protection against automatic removal. If the browser declines, ordinary storage remains available while space permits. Keep regular backups. Export before clearing data, changing domain, moving the folder or switching browsers. The app cannot transfer data across origins. Avoid simultaneous editing in multiple tabs. A failed save can leave changes in memory. Export and retry before closing. Compact archives store moves as two-byte codes and share repeated player snapshots. JSON backups support two million explicit plies. Compressed .sza backups store up to eight million explicit plies in gzip blocks of 256 games, with a 32 MiB expanded limit per block. Both formats support up to 50,000 games and 256 MiB of data. Library games use references to the bundled games. Restore a pre-2.18 simulation backup using the legacy club link. For larger clubs, export individual tournaments regularly.
 
 The app runs Stockfish locally and uses no analytics. GitHub Pages logs visitor IP addresses for security. See [GitHub Pages documentation](https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages).
 
 ## Verification
 
-Open tests/index.html to run the regression suite. In a separate browser profile, open tests/layout.html over HTTP to check both languages at 320, 390, 768 and 1366 pixels. To replay all 63,129 library plies and check results, openings and move counts, run `node tests/verify-library.cjs` from the repository root with Node 22 or newer. It exercises clocks, rules, queues, ratings, tournament formats, review and the bundled engine. Check the home page and practice mode manually after browser updates. The bundled dependencies are listed in [LICENSES.md](LICENSES.md). Run `sha256sum -c SHA256SUMS` from the extracted directory to check vendor file integrity. No package manager, CDN or remote analytics is used.
+Open tests/index.html to run the regression suite. In a separate browser profile, open tests/layout.html over HTTP to check both languages at 320, 390, 768 and 1366 pixels. To replay all 126,359 library plies and check results, openings and move counts, run `node tests/verify-library.cjs` from the repository root with Node 22 or newer. It exercises clocks, rules, queues, ratings, tournament formats, review and the bundled engine. Check the home page and practice mode manually after browser updates. The bundled dependencies are listed in [LICENSES.md](LICENSES.md). Run `sha256sum -c SHA256SUMS` from the extracted directory to check vendor file integrity. No package manager, CDN or remote analytics is used.
 
 ## License
 

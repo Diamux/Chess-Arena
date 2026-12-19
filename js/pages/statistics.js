@@ -192,7 +192,7 @@
         function calculate() {
             const filters = Object.fromEntries(["arena", "tempo", "player", "revision", "style", "color", "from", "to", "mode", "source", "target", "termination"]
                 .map(name => [name, val(name)]));
-            if (A.simulation) filters.origin=val("origin");
+            filters.origin=val("origin");
             const start = filters.from ? new Date(filters.from + "T00:00:00").getTime() : -Infinity;
             const end = filters.to ? new Date(filters.to + "T23:59:59.999").getTime() : Infinity;
             const player = A.playerById(filters.player);
@@ -212,7 +212,7 @@
                 selectedSides.set(match.id, sides);
                 return true;
             });
-            if (A.simulation) {
+            {
                 const library=matches.filter(m=>m.sample!=null);
                 const note=el("[data-origins]");
                 note.hidden=!library.length;
@@ -319,7 +319,7 @@
                         return input.closest("label").querySelector("span").textContent + " · " +
                             (input.selectedOptions?.[0]?.textContent || input.value);
                     });
-                    if (A.simulation) {
+                    {
                         labels.unshift(A.t("sim.title"));
                         if (!el("[data-origins]").hidden) labels.push(el("[data-origins]").textContent);
                     }

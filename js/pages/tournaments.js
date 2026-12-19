@@ -371,28 +371,20 @@
                 </div>
             </div>
             <p class="inline-error" data-error role="alert" hidden></p>
-            <nav class="lab-tabs" data-event-tabs>${Object.entries({
-                overview:"lab.overview",table:"tournament.table",...(A.hasBracket(initial.format)?{bracket:"tournament.bracketTitle"}:{}),
-                ...(A.hasSwissRounds(initial.format)?{swiss:"lab.rounds"}:{}),games:"stats.games",stats:"nav.statistics",prizes:"lab.prizes"
-            }).map(([key,title])=>`<button type="button" class="btn small" data-action="event-tab" data-view="${key}">${tr(title)}</button>`).join("")}</nav>
-            ${A.panel("nav.statistics",'<div data-event-report></div>',{id:"event-stats",icon:"chart"})}
             ${A.panel("tournament.bracketTitle", A.tournamentBracketControls(), { id: "event-bracket", icon: "cup" })}
             ${A.panel("tournament.swissTitle", '<div class="stack" data-event-swiss></div>', { id: "event-swiss", icon: "people" })}
-            ${A.panel("prize.results", '<div class="stack" data-event-prizes></div>', { id: "event-prizes", icon: "cup" })}
             ${A.panel("tournament.readyGames", '<div data-event-queue></div>', { icon: "timer", flush: true })}
             ${A.panel("tournament.table", '<div data-tournament-table></div>', { icon: "cup", flush: true })}
             ${A.panel("stats.games", '<div data-event-results></div>', { icon: "archive", flush: true })}
+            ${A.panel("prize.results", '<div class="stack" data-event-prizes></div>', { id: "event-prizes", icon: "cup" })}
+            ${A.panel("nav.statistics",'<div data-event-report></div>',{id:"event-stats",icon:"chart"})}
             ${A.note("tournament.openTab")}`;
         const el = selector => A.query(root, selector);
         const bracketView = A.hasBracket(initial.format) ? A.mountTournamentBracket(el("#event-bracket")) : null;
         const prizePanel = el("#event-prizes"), prizeHeading = A.query(prizePanel, "h2");
         prizeHeading.tabIndex = -1;
-        let busy = false, lastPrizes, page = 0, swissPage = -1, resultPage=0, tab="overview", cached;
-        const sections = {
-            overview:el("[data-event-queue]").closest(".panel"),table:el("[data-tournament-table]").closest(".panel"),
-            bracket:el("#event-bracket"),swiss:el("#event-swiss"),games:el("[data-event-results]").closest(".panel"),
-            stats:el("#event-stats"),prizes:prizePanel
-        };
+        let busy = false, lastPrizes, page = 0, swissPage = -1, resultPage=0, cached;
+        el("#event-bracket").hidden = !bracketView;
         el("[data-event-swiss]").addEventListener("change", e => {
             if (e.target.matches("[data-round-select]")) { swissPage = Number(e.target.value); render(); }
         });
@@ -400,12 +392,8 @@
             const event = A.tournamentById(id);
             if (!event) { location.hash = "#tournaments"; return; }
             const progress = A.tournamentProgress(event);
-            for (const [k,panel] of Object.entries(sections)) panel.hidden = k!==tab;
-            for (const button of A.list(root,"[data-view]")) {
-                button.setAttribute("aria-pressed",button.dataset.view===tab);
-                button.hidden=button.dataset.view==="prizes" && !event.prize && !progress.complete;
-            }
-            if (tab==="stats" && (cached?.progress!==progress || cached.lang!==A.i18n.language)) {
+            el("#event-swiss").hidden = !progress.swiss;
+            if (cached?.progress!==progress || cached.lang!==A.i18n.language) {
                 cached={progress,lang:A.i18n.language,report:A.eventReport(event,progress,A.store.ratings.changes)};
                 el("[data-event-report]").innerHTML=A.eventMarkup(cached.report);
             }
@@ -452,7 +440,6 @@
             resume.hidden = progress.complete || event.phase !== "paused";
             stop.hidden = progress.complete || event.phase === "finished" || event.pauseReason === "emergency";
             pause.disabled = resume.disabled = stop.disabled = remove.disabled = busy;
-            if (tab==="prizes") {
             const prizes = el("[data-event-prizes]");
             const budget = A.prizeBudget(event.prize, event.roster.length);
             prizePanel.hidden = !event.prize && !progress.complete;
@@ -464,8 +451,6 @@
                 ${progress.complete ? "" : `<p class="subtle">${tr("prize.pending")}</p>`}` : "") +
                 (progress.complete ? prizeTable(event, progress, budget) : "");
             if (prizeMarkup !== lastPrizes) { lastPrizes = prizeMarkup; prizes.innerHTML = prizeMarkup; }
-            }
-            if (tab==="overview") {
             const queue = progress.waiting.map(fixture => {
                 const live = byFixture.get(fixture.index), attempt = progress.attempts.get(fixture.index);
                 const status = live ? (live.live ? "live" : "saving") :
@@ -477,10 +462,9 @@
             });
             el("[data-event-queue]").innerHTML = queue.length ?
                 A.table(["tournament.round", "common.white", "common.black", "history.status", "history.match"], queue) : A.empty("tournament.queueEmpty");
-            }
             const swiss = el("[data-event-swiss]");
-            if (tab==="bracket") bracketView?.show(progress.bracket, byFixture);
-            if (tab==="swiss" && progress.swiss) {
+            bracketView?.show(progress.bracket, byFixture);
+            if (progress.swiss) {
                 const opened = new Set(A.list(swiss, "details[open]").map(node => Number(node.dataset.swissRound)));
                 const lastRound = Number(A.list(swiss, "details").at(-1)?.dataset.swissRound || 0);
                 const rounds = progress.swiss.rounds;
@@ -494,7 +478,6 @@
                     detail.open = paged || opened.has(round) || round > lastRound && round === progress.swiss.rounds.at(-1).round;
                 }
             }
-            if (tab==="table") {
             const official = new Map(A.tournamentPlacements(event,progress).map(r=>[r.side.playerId,r.place]));
             const knockout = progress.complete && A.hasBracket(event.format);
             const ordered = knockout ? A.tournamentTable(event,progress.results).sort((a,b)=>official.get(a.side.playerId)-official.get(b.side.playerId)) :
@@ -511,8 +494,6 @@
                 ...(progress.swiss && !knockout ? ["tournament.buchholz", "tournament.byes"] : []),
                 "stats.games", "stats.w", "stats.d", "stats.l", "rating.arenaElo"], standings) + pager.html;
             pager.enable(el("[data-tournament-table]"));
-            }
-            if (tab!=="games") return;
             const resultPager=A.paginate([...progress.results.entries()].sort(([, a], [, b]) => A.byFinish(b,a)),resultPage,32);
             resultPage=resultPager.active;
             const results = resultPager.rows.map(([ordinal, record]) => [
@@ -524,7 +505,6 @@
             resultPager.enable(el("[data-event-results]"));
         }
         A.onAction(root, async (action,node) => {
-            if (action==="event-tab") {tab=node.dataset.view;render();return;}
             if (["event-xlsx","event-csv","event-html"].includes(action)) {
                 node.disabled=true;
                 try { await A.exportEvent(action,A.tournamentById(id),cached.report); }
@@ -533,7 +513,7 @@
                 return;
             }
             if (action === "previous" || action === "next") {
-                if (tab==="games") resultPage+=action==="next"?1:-1;
+                if (node.closest("[data-event-results]")) resultPage+=action==="next"?1:-1;
                 else page+=action==="next"?1:-1;
                 render(); return;
             }
@@ -542,7 +522,7 @@
                 return;
             }
             if (action === "show-prizes") {
-                tab="prizes"; render();
+                render();
                 prizeHeading.focus({ preventScroll: true });
                 prizePanel.scrollIntoView({ block: "start" });
                 return;

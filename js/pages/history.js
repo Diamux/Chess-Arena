@@ -39,7 +39,7 @@
         function render() {
             const currentSearch = value("search").trim().toLocaleLowerCase(A.i18n.locale);
             const filters = { arena: value("arena"), player: value("player"), status: value("status"), mode: value("mode"), source: value("source") };
-            const origin=A.simulation && value("origin");
+            const origin=value("origin");
             const records = A.store.data.matches.filter(match =>
                 (A.matchesOrigin(match,origin)) &&
                 (!filters.arena || match.arenaId === filters.arena) && (!filters.player || A.playerColor(match, filters.player)) &&

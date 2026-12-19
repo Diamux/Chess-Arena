@@ -95,3 +95,47 @@
 @media (forced-colors:active) {
     .masthead::before,.masthead::after,.brand-mark::after,.hero::after,.hero-art::after,.flurry { display:none!important; }
 }
+
+[data-season=halloween] { --green:#614768; --deep:#38263f; --pale:#f6eadb; --orange:#b95517; }
+[data-season=spring] { --grove:url("../assets/seasons/garden.svg#spring"); --petal:#ffe2eb; }
+[data-season=summer] { --grove:url("../assets/seasons/garden.svg#summer"); --petal:#ffe790; }
+[data-season=autumn] { --grove:url("../assets/seasons/garden.svg#autumn"); --petal:#eda043; }
+[data-season=easter] { --grove:url("../assets/seasons/garden.svg#easter"); --petal:#fff1b8; }
+[data-season=halloween] { --grove:url("../assets/seasons/garden.svg#halloween"); --petal:#ffb851; }
+:is([data-season=spring],[data-season=summer],[data-season=autumn],[data-season=easter],[data-season=halloween])[data-ornaments=true]:not([data-contrast=high]) {
+    --cap:url("../assets/seasons/trim.svg#green");
+    --firs:var(--grove);
+    --hat:url("../assets/seasons/trim.svg#leaf");
+}
+[data-season=autumn][data-ornaments=true]:not([data-contrast=high]) { --cap:url("../assets/seasons/trim.svg#gold"); }
+[data-season=easter][data-ornaments=true]:not([data-contrast=high]) { --hat:url("../assets/seasons/trim.svg#egg"); }
+[data-season=halloween][data-ornaments=true]:not([data-contrast=high]) {
+    --cap:url("../assets/seasons/trim.svg#web"); --hat:url("../assets/seasons/trim.svg#hat");
+}
+:root:is([data-season=spring],[data-season=summer],[data-season=autumn],[data-season=easter],[data-season=halloween]):not([data-contrast=high]) {
+    background:linear-gradient(var(--pale),#f6f5eb 460px);
+}
+:root:not([data-season=winter],[data-season=christmas]) .masthead::before,
+.theme-preview:not([data-season=winter],[data-season=christmas])::before { background-size:160px 26px; }
+:root:not([data-season=winter],[data-season=christmas]) .hero::after { display:none; }
+:root:not([data-season=winter],[data-season=christmas],[data-season=halloween]) .brand-mark::after { width:42%; left:60%; top:-12%; }
+.theme-preview { overflow:hidden; padding-block:22px; }
+.theme-preview[data-ornaments=true] { background:var(--grove,none) bottom right/auto 84% no-repeat,linear-gradient(var(--green),var(--deep)); }
+.theme-preview[data-ornaments=true]:is([data-season=winter],[data-season=christmas]) { --grove:url("../assets/seasons/firs.svg"); }
+.theme-preview::after { right:22%; width:25%; }
+@media(max-width:760px) {
+    :root[data-ornaments=true]:not([data-contrast=high]) .hero-art:after { background-size:auto 78%; }
+    .theme-preview::after { display:none; }
+}
+@media(prefers-reduced-motion:no-preference) {
+    :root[data-snowfall=true][data-ornaments=true]:not([data-season=winter],[data-season=classic],[data-season=christmas],[data-motion=reduce],[data-contrast=high]) .flurry {
+        display:block; inset:0; overflow:hidden;
+    }
+    .flurry { --flecks:radial-gradient(ellipse 4px 2px at center,var(--petal) 70%,transparent 80%); }
+    :root:not([data-season=winter],[data-season=christmas]) .flurry::before {
+        background:var(--flecks) 0 0/143px 94px; animation:drift 18s linear infinite;
+    }
+    :root:not([data-season=winter],[data-season=christmas]) .flurry::after { display:none; }
+    @keyframes drift { to { transform:translate(18px,94px); } }
+}
+@media(forced-colors:active) { body::before,.theme-preview::after,.theme-preview::before { display:none; } }

@@ -256,7 +256,8 @@
     A.checkedReview = (raw, match) => {
         object(raw);
         const method = A.reviewMethod;
-        if (match.status === "in_progress" || raw.methodVersion !== method.version || raw.depth !== method.depth) A.fail("error.data");
+        if (match.status === "in_progress" || !(raw.methodVersion===1 && raw.depth===12 ||
+            raw.methodVersion===method.version && method.levels.includes(raw.depth))) A.fail("error.data");
         const rows = array(raw.rows, match.moves.length).map((entry, index) => {
             if (entry === null) return null;
             object(entry);
@@ -266,32 +267,41 @@
             const bestScore = score(entry.bestScore), playedScore = score(entry.playedScore);
             const verdict = A.judgeReviewMove(bestScore, playedScore);
             if (!verdict) A.fail("error.data");
-            let depth = method.depth;
+            let depth = raw.depth;
+            const context = {};
+            if (raw.methodVersion===2) {
+                for (const key of ["expected","playedExpected","alternative"]) {
+                    context[key] = entry[key]==null ? null : value(entry[key],0,2000);
+                }
+                if (entry.grade==="brilliant" ? entry.depth===20 : entry.depth===18) depth=18;
+                const legal = new Chess(fen).moves();
+                if (entry.grade!=="brilliant") verdict.grade = A.contextGrade(verdict, context, legal.length===1);
+            }
             if (entry.grade === "brilliant") {
-                const sacrifice = A.reviewSacrifice(fen, line);
+                const sacrifice = A.reviewSacrifice(fen, line, raw.methodVersion===2);
                 if (best !== match.moves[index].uci || verdict.grade !== "best" || bestScore.kind !== "cp" ||
                     bestScore.value < -80 || sacrifice < 220) A.fail("error.data");
                 Object.assign(verdict, { grade: "brilliant", reason: "sacrifice", sacrificeCp: sacrifice });
-                depth = method.confirmationDepth;
+                depth = Math.max(14, depth+2);
             }
             if (entry.grade !== verdict.grade || entry.depth !== depth) A.fail("error.data");
-            return { ...verdict, best, bestScore, playedScore, depth, line };
+            return { ...verdict, ...context, best, bestScore, playedScore, depth, line };
         });
-        return { methodVersion: method.version, engineVersion: word(raw.engineVersion, 100), depth: method.depth, rows };
+        return { methodVersion: raw.methodVersion, engineVersion: word(raw.engineVersion, 100), depth: raw.depth, rows };
     };
     A.preferredReview = (saved, incoming) => incoming && (!Array.isArray(saved?.rows) ||
-        incoming.methodVersion > saved.methodVersion || incoming.rows.length > saved.rows.length) ? incoming : saved;
+        incoming.methodVersion > saved.methodVersion || (incoming.methodVersion===saved.methodVersion &&
+        incoming.rows.filter(Boolean).length > saved.rows.filter(Boolean).length)) ? incoming : saved;
     A.checkedMatch = (raw, summaryOnly=false) => {
         object(raw);
         if (raw.schemaVersion !== A.schemaVersion) A.fail("error.version");
         const initialFen = raw.initialFen===A.startFen ? A.startFen : A.validFen(raw.initialFen);
         const arenaId = choice(raw.arenaId, Object.keys(A.arenas));
         const control = A.checkedControl(raw.control);
-        if (!A.simulation && raw.sample!=null) A.fail("sim.invalid");
         const sample=raw.sample==null ? null : A.lines[value(raw.sample,0,A.lines.length-1)];
         const quick=sample && summaryOnly===true && raw.review==null;
         if (sample) {
-            if (!A.simulation || raw.seed!=="arena-"+raw.sample || initialFen!==A.startFen ||
+            if (raw.seed!=="arena-"+raw.sample || initialFen!==A.startFen ||
                 raw.status!=="finished" || raw.engineVersion!==A.engineBuild || arenaId!=="unlimited" ||
                 !A.same(control,A.communityControl()) || !A.librarySide(raw.white,sample.w) || !A.librarySide(raw.black,sample.b) ||
                 raw.termination!==sample.termination || raw.result!==sample.result) A.fail("sim.invalid");
@@ -366,7 +376,7 @@
             match.queueId = id(raw.queueId);
         }
         if (sample) Object.assign(match,A.sampleFields(raw.sample));
-        if (raw.batch===true) { if (!A.simulation || sample) A.fail("sim.invalid"); match.batch=true; }
+        if (raw.batch===true) { if (sample) A.fail("sim.invalid"); match.batch=true; }
         if (!sample && raw.compact === true && moves.every(m=>!m.why?.candidates.length && !m.info && !m.variations.length)) match.compact = true;
         if (!sample && match.compact && raw.styleTotals) {
             match.styleTotals = {};
