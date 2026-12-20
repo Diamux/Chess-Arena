@@ -23,7 +23,7 @@ start.onclick=async()=>{
             const w=await openPage(simulation?"?club=sim#settings/tools":"#home");
             const d=w.document, A=w.Arena;
             if (simulation) A.mainClubPlayers=async()=>[A.makePlayer("Example A"),A.makePlayer("Example B")];
-            check(A.version==="2.18.0","asset version");
+            check(A.version==="2.19.0","asset version");
             if (!simulation) await checkViewer(w,check);
             for (const lang of ["en","pl"]) {
                 A.i18n.setLanguage(lang);
@@ -60,6 +60,11 @@ start.onclick=async()=>{
                             field.value=value;
                             field.dispatchEvent(new w.Event("input",{bubbles:true}));
                         };
+                        set(f.games,50001);
+                        check(!find("[data-warning]").hidden && find('#community [type="submit"]').disabled,"history limit");
+                        find('[data-action="sim-fit"]').click();
+                        check(+f.games.value===50000,"fit history");
+                        set(f.games,32);
                         set(f.source,"copy");
                         await paint();
                         check(d.querySelectorAll("[data-list] input:checked").length===2,"copy selection");
@@ -105,7 +110,7 @@ async function checkViewer(w,check) {
     const record={id:"test-viewer",runtime:{threads:1,hashMB:16},arenaId:"unlimited",control:A.communityControl(),status:"in_progress",
         white:A.snapshot(A.makePlayer("White")),black:A.snapshot(A.makePlayer("Black")),
         initialFen:A.startFen,moves,finalClocks:clock};
-    const current={viewer:{mode:"live",cursor:0,speed:1},record,live:true,phase:"playing",
+    const current={game,viewer:{mode:"live",cursor:0,speed:1},record,live:true,phase:"playing",
         clock:{snapshot:()=>clock},liveInfo:null};
     const score={kind:"cp",value:42,bound:null};
     const push=uci=>{
@@ -138,8 +143,39 @@ async function checkViewer(w,check) {
         A.switchTable=m=>target=m;
         click("table-next");
         check(target===second,"next table");
+        current.live=false;
+        Object.assign(record,{status:"finished",result:"0-1",termination:"checkmate"});
+        A.gameChanged.emit({kind:"finish",match:current});
+        check(!container.querySelector('[data-side="b"] [data-winner]').hidden &&
+            container.querySelector('[data-side="w"] [data-winner]').hidden,"winner follows color after flip");
+        record.result="1/2-1/2";
+        A.gameChanged.emit({kind:"finish",match:current});
+        check(!container.querySelector("[data-winner]:not([hidden])"),"no winner on draw");
         view.destroy();
         view=null;
+        const byId=A.tournamentById, progress=A.tournamentProgress, delay=A.store.data.settings.switchDelay;
+        try {
+            const next={...second,record:{...second.record,id:"next",event:{tournamentId:"cup",fixture:1},
+                white:record.black,black:record.white}};
+            second.record.event={tournamentId:"cup",fixture:8};
+            record.event={tournamentId:"cup",fixture:0};
+            A.tournamentById=()=>({id:"cup",name:"Final",series:{final:3}});
+            A.tournamentProgress=()=>({bracket:{nodes:[{fixtures:[{index:0},{index:1}]}]}});
+            A.store.data.settings.switchDelay=0;
+            A.liveMatches=()=>[second];
+            view=A.matchView(container,current,false);
+            const auto=container.querySelector("[data-continuous]");
+            target=null;
+            auto.value="series";auto.dispatchEvent(new w.Event("change"));
+            check(!target,"wait for same series");
+            A.liveMatches=()=>[second,next];
+            view.active();
+            check(target===next,"instant switch to game 2 after color swap");
+            auto.value="off";auto.dispatchEvent(new w.Event("change"));
+            view.destroy();view=null;
+        } finally {
+            A.tournamentById=byId;A.tournamentProgress=progress;A.store.data.settings.switchDelay=delay;
+        }
         const roster=Array.from({length:8},(_,i)=>A.snapshot(A.makePlayer("Player "+i)));
         const event={id:"cup",format:"single-elimination",legs:1,roster,arenaId:"rapid",control:A.arenas.rapid.controls[0]};
         container.innerHTML=A.tournamentBracketControls();

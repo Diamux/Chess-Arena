@@ -18,8 +18,28 @@
     const iso=ms=>new Date(ms).toISOString();
     const alias=["Amber","Ivory","North","Onyx","Silver","Royal","Iron","Pine","Red","White","Blue","Grey","Jade","Black","Gold","Green"];
     const piece=["Fox","Rook","Knight","Bishop","Pawn","Lynx","Owl","Bear","Wolf","Hawk","King","Queen","Gale","Oak","Lake","Hill"];
+    const names={
+        classic:[alias,piece],
+        chess:["Quiet Open Deep Sharp Wild Dark Royal Endgame Tempo Hidden Rapid Lone Bold Calm Swift Silent",
+            "Knight Gambit Rook Bishop Pawn Fork Mate Castle File Rank Zugzwang Pin Check Trap Queen King"],
+        cosmic:["Solar Nova Night Lunar Astro Orion Vega Polar Comet Star Red Ion Pulsar Neon Deep Blue",
+            "Orbit Sky Dust Ray Void Flare Eclipse Meteor Wave Planet Sun Moon Nebula Cross Wind Light"],
+        forest:["Moss Pine Lake Fern River Amber Snow Autumn Night Stone Storm Frost Cedar Ash Rain Dawn",
+            "Lynx Owl Fox Wren Wolf Hawk Oak Elk Bear Hare Raven Otter Finch Robin Badger Deer"]
+    };
+    A.nickOptions=()=>["random",...Object.keys(names)].map(k=>A.keyOption(k,"nick."+k,"random")).join("");
+    A.nickName=(preset,seed,index)=>{
+        const id=(Math.floor(A.seeded(seed,"nick")*65536)+index*40503)%65536;
+        const key=preset==="random" ? Object.keys(names)[id%4] : preset;
+        const [left,right]=names[key] || names.classic;
+        const n=preset==="random" ? id>>2 : id;
+        const word=(words,i)=>Array.isArray(words) ? words[i] : words.split(" ")[i];
+        return word(left,n%16)+word(right,(n>>4)%16)+(n>>8 || "");
+    };
+    A.cupCount=(size,format)=>format==="swiss" ? Math.floor(size/2)*Math.min(5,A.swissRoundLimit(size)) :
+        size*(size-1)/2*(format==="return" ? 2 : 1);
     function player(i,when,options,seed) {
-        const name=options.prefix ? options.prefix+" "+(i+1) : alias[i%16]+piece[(i>>4)%16]+(1+(i>>8));
+        const name=options.names?.[i] || (options.prefix ? options.prefix+" "+(i+1) : A.nickName(options.nick||"random",seed,i));
         let style=options.style && options.style!=="mixed" ? options.style : styles[(i+(i>>4))%styles.length];
         if (style==="weighted") {
             let at=A.seeded(seed,"style"+i)*options.mix.reduce((a,b)=>a+b,0);
@@ -28,6 +48,7 @@
         const custom=A.store.data.presets?.find(x=>"user:"+x.id===style);
         const engine=options.distribution ? A.drawEngine(options.distribution,seed,i) : {};
         const p=A.makePlayer(name,custom?"custom":style,engine);
+        if (options.category) p.category=options.category;
         if (custom) p.personality=A.clone(custom.personality);
         p.createdAt=p.updatedAt=iso(when);
         p.avatar=A.avatars[options.randomLook ? Math.floor(A.seeded(seed,"avatar"+i)*A.avatars.length) : (i*7)%A.avatars.length];
@@ -40,8 +61,9 @@
         const {result,termination,length}=A.lines[sample];
         return {...A.sampleFields(sample),seed:"arena-"+sample,result,termination,moves:{length}};
     }
-    // A real, untimed search on every ply. No fixed outcome or preassigned opening.
-    async function play(engine,white,black,signal,control,seed,detail) {
+    // Each timed game runs its own clock, independent of other workers.
+    async function play(engine,white,black,signal,control,seed,detail,fast) {
+        const clock=new A.ChessClock(control);
         const game=new Chess(), positions=new Map([[A.positionKey(game),1]]);
         const moves=[], history=[];
         const profiles=A.searchProfiles(white,black), reset=!A.same(profiles.w,profiles.b);
@@ -51,21 +73,26 @@
             signal.throwIfAborted();
             const side=game.turn()==="w" ? white : black;
             if (reset && ply) await engine.configure(profiles[game.turn()],1,true);
-            const request=A.goCommand(control,{timed:false},{},side.engine);
+            const color=game.turn();
+            const legal=game.moves().length;
+            const request=A.goCommand(control,clock,clock.snapshot(),side.engine,color,ply,legal,fast);
+            clock.start(color);
             const analysis=await engine.analyze({position:"position startpos"+(ply ? " moves "+history.join(" ") : ""),
-                ...request,generation:ply,expected:Math.min(side.engine.multiPV,game.moves().length),timeout:120000});
+                ...request,generation:ply,expected:Math.min(side.engine.multiPV,legal),timeout:120000});
             const why=A.selectMove(game,analysis,side.personality,seed,ply,positions,side.engine);
+            const {used,flagged}=clock.stop(undefined,true);
+            if (flagged) return {batch:true,seed,runtime,...A.flagResult(game,color),moves,finalClocks:clock.snapshot()};
             const move=why && A.playUci(game,why.uci);
             if (!move) A.fail("error.move");
             history.push(why.uci);
             moves.push({uci:why.uci,san:move.san,color:move.color,why,
-                ...(detail==="full"?{info:analysis.info,variations:analysis.rows}:{}),clocks:{w:null,b:null}});
+                ...(detail==="full"?{info:analysis.info,variations:analysis.rows}:{}),analysisMs:used,clocks:clock.snapshot()});
             const key=A.positionKey(game), n=(positions.get(key)||0)+1;
             positions.set(key,n);
             const end=A.endedPosition(game,n);
             if (end) {
                 const styleTotals=A.compactStyles({moves});
-                const record={batch:true,seed,runtime,...end,moves};
+                const record={batch:true,seed,runtime,...end,moves,finalClocks:clock.snapshot()};
                 if (detail!=="full") {
                     record.compact=true;
                     if (detail==="standard") record.styleTotals=styleTotals;
@@ -136,16 +163,17 @@
         signal.throwIfAborted();
         if (A.store.issue || busy(db)) A.fail("sim.busy");
         const base=resume?.base || Object.fromEntries(["players","matches","queues","tournaments"].map(k=>[k,db[k].length]));
+        const liveOnly=options.liveOnly, cupGames=A.cupCount(size,options.format), ordinary=games-cups*cupGames;
         if (!A.integer(games,1,50000) || !A.integer(days,1,3650) || !A.integer(players,2,1024) ||
             !A.integer(cups,0,100) || !A.integer(queues,1,32) || !A.integer(size,2,32) ||
             base.queues+queues>A.maxQueues || base.tournaments+cups>1000 ||
-            base.matches+games>50000 || cups*size*(size-1)/2+queues>games) A.fail("sim.bounds");
+            base.matches+games>50000 || ordinary<queues) A.fail("sim.bounds");
         const source=options.source || (useRoster ? "active" : "new");
         if (!["new","active","copy","mix"].includes(source)) A.fail("sim.bounds");
         const end=resume?.end ?? Date.now()-1, seed=resume?.seed || A.id();
         const last=db.matches.reduce((at,m)=>Math.max(at,Date.parse(m.endedAt||m.startedAt)),0);
         const start=resume?.start ?? Math.max(end-days*day,last+1);
-        if (end-start<games*8) A.fail("sim.period");
+        if (!liveOnly && end-start<games*8) A.fail("sim.period");
         // The first checkpoint appends only new profiles. Resume from that exact
         // slice, even if the main club has since been edited or removed.
         const active=db.players.slice(0,base.players).filter(p=>!p.archived);
@@ -177,7 +205,16 @@
         if (control?.id==="depth80" && roster.some(p=>p.engine.searchMode==="clock")) A.fail("sim.manualLimit");
         if (!control) A.fail("error.limit");
         const sides=new Map(roster.map(p=>[p.id,A.snapshot(p)]));
-        const ratings=A.getRatingIndex(db.matches), pool=ratings.pools[arenaId];
+        const ratings=A.getRatingIndex(db.matches);
+        const rotation=fresh && options.rotation?.length ? options.rotation : [];
+        const modes=rotation.flatMap(id=>Array(options.weights?.[id] ?? 1).fill(id));
+        if (rotation.length && !modes.length) A.fail("dist.invalid");
+        function mode(index) {
+            if (!modes.length) return {arenaId,control};
+            const id=modes[index%modes.length], choices=A.arenas[id].controls;
+            return {arenaId:id,control:id==="unlimited" ? control : choices[Math.floor(index/modes.length)%choices.length]};
+        }
+        let pool=ratings.pools[arenaId];
         const elo=side=>pool.get(A.ratingKey(side))?.current ?? 1500;
         const cursors=resume?.cursors.slice() || Array.from({length:64},(_,i)=>Math.floor(A.seeded(seed,i+"")*(A.lines.length/64)));
         const tournaments=db.tournaments.slice(base.tournaments).map(t=>({...t}));
@@ -186,18 +223,41 @@
         if (resume) db.queues.slice(base.queues).forEach((q,i)=>groups[i]=q.playerIds.map(id=>byId.get(id)));
         else A.shuffleRoster([...roster]).forEach((p,i)=>groups[i%queues].push(p));
         const configs=resume ? db.queues.slice(base.queues) : groups.map((group,i)=>A.checkedQueue({...A.defaults.queue,id:A.id(),arenaId,tempo:control.id,
-            name:"SIM · "+A.t("nav.queues")+" "+(base.queues+i+1),parallel:1,rest:0,enabled:live,
+            name:"SIM · "+A.t("nav.queues")+" "+(base.queues+i+1),parallel:liveOnly ? A.autoTableLimit() : 1,rest:0,enabled:live,rotation,weights:options.weights,
+            ...(liveOnly && !options.forever ? {goal:Math.floor(ordinary/queues)+Number(i<ordinary%queues)} : {}),
             playerIds:group.map(p=>p.id),matchmaking:{...A.matchDefaults,initial:250,...options.matchmaking}}));
-        const history=A.autoplayHistory(db.matches,arenaId);
+        function tournament(t,at) {
+            const selected=mode(t);
+            pool=ratings.pools[selected.arenaId];
+            const ranked=[...sides.values()].sort((a,b)=>elo(b)-elo(a));
+            const from=Math.floor(A.seeded(seed,"cup"+t)*(ranked.length-size+1));
+            const entrants=ranked.slice(from,from+size);
+            return A.checkedTournament({id:A.id(),name:"SIM · "+A.t("nav.tournaments")+" "+(base.tournaments+t+1),
+                ...selected,format:options.format==="swiss" ? "swiss" : "round-robin",
+                rounds:Math.min(5,A.swissRoundLimit(size)),createdAt:iso(at),legs:options.format==="return" ? 2 : 1,
+                parallel:liveOnly ? A.autoTableLimit() : 1,roster:entrants,startRatings:entrants.map(s=>Math.round(elo(s))),
+                rated:true,phase:liveOnly ? "running" : "paused",pauseReason:null,prize:{pool:10000,split:"major"}});
+        }
+        if (liveOnly) {
+            for (let t=0;t<cups;t++) tournaments.push(tournament(t,Date.now()));
+            const batch={players:added,matches,tournaments,queues:configs};
+            if (save) await save({base,done:0},batch);
+            return batch;
+        }
+        const histories=new Map();
+        function history(id) {
+            if (!histories.has(id)) histories.set(id,A.autoplayHistory(db.matches,id));
+            return histories.get(id);
+        }
         const batches=groups.map(()=>[]);
-        const cupGames=size*(size-1)/2, ordinary=games-cups*cupGames;
+
         const instant=calendar(start,end,games,options);
         const detail=resume?.detail || db.settings?.detail || "standard";
         const width=fresh ? A.workerCount(options.power,roster.length) : 1;
         const engines=[], stop=()=>engines.forEach(e=>e.close());
         const chunk=fresh ? (control.search.value>=9 ? 6 : 20) : 960;
         let done=resume?.done||0, next=0, savedAt=performance.now();
-        const {copies,pause,...savedOptions}=options;
+        const {copies,names,pause,...savedOptions}=options;
         const state={options:savedOptions,base,seed,start,end,cursors,detail};
         async function checkpoint() {
             if (!save) return;
@@ -206,16 +266,17 @@
             matches.length=0;
             savedAt=performance.now();
         }
-        async function wave(plans) {
+        async function wave(plans,resultsForCup) {
             signal.throwIfAborted();
-            const results=await Promise.all(plans.map(({white,black},i)=>fresh ?
-                play(engines[i],white,black,signal,control,seed+"-"+(done+i),detail) : libraryMatch(white,black,cursors)));
+            const results=await Promise.all(plans.map(({white,black,control},i)=>fresh ?
+                play(engines[i],white,black,signal,control,seed+"-"+(done+i),detail,options.fast) : libraryMatch(white,black,cursors)));
             for (const [i,plan] of plans.entries()) {
                 const record={schemaVersion:A.schemaVersion,id:A.id(),initialFen:A.startFen,arenaId,control,
                     status:"finished",rated:true,imported:false,engineVersion:A.engineBuild,finalClocks:{w:null,b:null},
                     startedAt:iso(instant(done)),endedAt:iso(instant(done+1)-1),...plan,...results[i]};
                 matches.push(record);
-                remember(history,record);
+                resultsForCup?.push(record);
+                remember(history(record.arenaId),record);
                 A.getRatingIndex([record],ratings);
                 done++;
                 if (plan.event?.fixture===cupGames-1) tournaments.at(-1).phase="finished";
@@ -248,9 +309,11 @@
                     const plans=[], used=new Set();
                     while (done+plans.length<until && plans.length<width) {
                         const j=(done+plans.length-t*cupGames)%queues, config=configs[j];
+                        const selected=mode(done+plans.length-t*cupGames);
+                        pool=ratings.pools[selected.arenaId];
                         const batch=batches[j];
-                        if (!batch.length) batch.push(...A.queuePairs(groups[j],used,history,pool,0,instant(done),
-                            config.matchmaking,"",config.matchmaking.target50 ? 1 : 64).pairs);
+                        if (!batch.length) batch.push(...A.queuePairs(groups[j],used,history(selected.arenaId),pool,0,instant(done),
+                            config.matchmaking,"",rotation.length || config.matchmaking.target50 ? 1 : 64).pairs);
                         const pair=batch.pop();
                         if (!pair) {
                             if (plans.length) break;
@@ -258,30 +321,28 @@
                             A.fail("sim.gap");
                         }
                         const [white,black]=pair.map(p=>{used.add(p.id);return sides.get(p.id);});
-                        plans.push({white,black,source:"autoplay",queueId:config.id,target50:config.matchmaking.target50});
+                        plans.push({...selected,white,black,source:"autoplay",queueId:config.id,target50:config.matchmaking.target50});
                     }
                     if (!await wave(plans)) return;
                 }
                 if (t===cups || done>=until+cupGames) continue;
                 batches.forEach(b=>b.length=0);
-                if (!tournaments[t]) {
-                    const ranked=[...sides.values()].sort((a,b)=>elo(b)-elo(a));
-                    const from=Math.floor(A.seeded(seed,"cup"+t)*(ranked.length-size+1));
-                    const entrants=ranked.slice(from,from+size);
-                    tournaments.push(A.checkedTournament({id:A.id(),name:"SIM · "+A.t("nav.tournaments")+" "+(base.tournaments+t+1),
-                        arenaId,control,format:"round-robin",createdAt:iso(instant(done)),legs:1,parallel:1,
-                        roster:entrants,startRatings:entrants.map(s=>Math.round(elo(s))),rated:true,phase:"paused",pauseReason:null,
-                        prize:{pool:10000,split:"major"}}));
-                }
+                if (!tournaments[t]) tournaments.push(tournament(t,instant(done)));
+                const cup=tournaments[t];
+                const results=cup.format==="swiss" ? db.matches.filter(m=>m.event?.tournamentId===cup.id) : null;
                 while (done<until+cupGames) {
-                    const plans=[], used=new Set(), cup=tournaments[t];
+                    const plans=[], used=new Set();
+                    const waiting=results && A.tournamentProgress(cup,results).waiting;
                     for (let fixture=done-until;fixture<cupGames && plans.length<width;fixture++) {
-                        const {white,black}=A.tournamentFixture(cup,fixture);
+                        const row=waiting ? waiting[plans.length] : A.tournamentFixture(cup,fixture);
+                        if (!row) break;
+                        const {white,black}=row;
                         if (used.has(white.playerId)||used.has(black.playerId)) break;
                         used.add(white.playerId); used.add(black.playerId);
-                        plans.push({white,black,event:{tournamentId:cup.id,fixture}});
+                        plans.push({white,black,arenaId:cup.arenaId,control:cup.control,event:{tournamentId:cup.id,fixture:row.index}});
                     }
-                    if (!await wave(plans)) return;
+                    if (!plans.length) A.fail("sim.bounds");
+                    if (!await wave(plans,results)) return;
                 }
             }
         } finally { signal.removeEventListener("abort",stop); stop(); }
@@ -302,7 +363,7 @@
         const initial=A.store.saved;
         const save=async(state,batch)=>{
             signal.throwIfAborted();
-            const {base,done}=state, final=done===config.games;
+            const {base,done}=state, final=config.liveOnly || done===config.games;
             await A.store.transact("generation",db=>{
                 signal.throwIfAborted();
                 if (A.store.dirty || busy(db) || (!previous && A.store.saved!==initial) ||

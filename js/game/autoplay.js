@@ -23,8 +23,10 @@
     A.queueArenas = config => config.rotation?.length ? config.rotation : [config.arenaId];
     A.queueModeLabel = config => config.rotation?.length ? A.t("queue.mixedCount", { count: A.num(config.rotation.length) }) :
         A.arenaName(config.arenaId) + " · " + A.controlLabel(A.autoplayControl(config));
+    A.queuePlayed = config => A.queueArenaStats(config).reduce((n,row)=>n+row.games,0);
     A.autoplayStatus = config => {
         if (config.pauseReason) return A.t("tournament.pauseReason." + config.pauseReason);
+        if (config.goal && A.queuePlayed(config)>=config.goal) return A.t("sim.reached");
         if (!config.enabled) return A.t("autoplay.off");
         const count = A.autoplayPlayers(config).length;
         if (count < 2) return A.t("autoplay.needPlayers");
@@ -145,7 +147,7 @@
         const arenas = config.rotation.map(arenaId => {
             const stats = statsByArena.find(row => row.arenaId === arenaId) || emptyStats();
             const playing = games.filter(match => match.arenaId === arenaId);
-            return { arenaId, stats, playing, count: stats.games + playing.length };
+            return { arenaId, stats, playing, count: (stats.games + playing.length) / (config.weights?.[arenaId] || 1) };
         });
         arenas.sort((a, b) => a.count - b.count || a.stats.players.size - b.stats.players.size);
         const { arenaId, stats, playing } = arenas[0];

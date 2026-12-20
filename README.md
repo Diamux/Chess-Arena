@@ -1,6 +1,14 @@
-# Chess Arena · SzachArena 2.18.0
+# Chess Arena · SzachArena 2.19.0
 
 A local chess club for autonomous Stockfish matches, tournaments and casual practice. The interface supports Polish and English.
+
+## New in 2.19.0
+
+- Open **AutoArena** on the home page. Choose a scenario, check the batch summary and start. Expand the schedule for roster, nickname, group and strength options. Bulk Creator shares the nickname presets. New games affect the current club’s ratings.
+- **Fast Stockfish** caps searches at depth 3. Fresh and fast games use separate arena ratings, real clocks and increments for timed controls. Choose an even mix, a popular mix, custom weights or Unlimited only. The style library stays in Unlimited. The game count includes round robins, double round robins or Swiss events (up to five rounds). The form checks the remaining history capacity and offers to adjust the game count.
+- **Live** schedules tournaments and queues. Queues split the remaining games, or run until stopped if unlimited play is selected. Keep the tab active. Restarting a completed queue removes its goal. General settings can cap live queue and tournament searches at depth 3. Faster searches may reduce playing strength.
+- In the viewer, choose **Same series** to follow a knockout match through color swaps. General settings offer immediate switching or a delay of 1, 3, 5 or 10 seconds. A trophy marks the winning side.
+- In Statistics, expand Export and choose Summary, Full or Custom HTML. Charts work offline. The player table combines matchmaking settings within each arena and profile revision. A separate comparison appears only if both settings occur.
 
 ## New in 2.18.0
 
@@ -62,7 +70,7 @@ Open **Settings → Data and tools**. The first panel adds games, queues, player
 
 ## Upgrade from 2.9–2.17
 
-Export a full JSON backup in the old version **before** moving folders. Open the new version and restore it from Settings. Check your counts before deleting any old installation. Versions 2.10 through 2.18 share a storage key. Close older tabs before upgrading. After migration, older versions cannot read the archive directly. The app uses a separate key from 2.9 and never opens an old IndexedDB archive. Restored queues start paused. Imported engine profiles retain their previous limits. Choose automatic clock management for each old bot that still has depth 9. Editing the engine creates a new rated revision.
+Export a full JSON backup in the old version **before** moving folders. Open the new version and restore it from Settings. Check your counts before deleting any old installation. Versions 2.10 through 2.19 share a storage key. Close older tabs before upgrading. After migration, older versions cannot read the archive directly. The app uses a separate key from 2.9 and never opens an old IndexedDB archive. Restored queues start paused. Imported engine profiles retain their previous limits. Choose automatic clock management for each old bot that still has depth 9. Editing the engine creates a new rated revision.
 
 ## Run a club
 
@@ -70,7 +78,7 @@ Create up to 1,024 cards in one batch using a prefix or one name per line. A sel
 
 Automatic clock management is the default for new bots. The engine receives both clocks and increments. The first eight plies have short search ceilings scaled to the time control. The first search in 30+0 has a 525 ms ceiling. Later ceilings depend on remaining time, increment, move number and the number of legal choices. Each ceiling limits analysis time, not total wall time. Manual limits and untimed play remain available. Playback speed affects the viewer only.
 
-The automatic setting allows up to eight tables. Manual settings allow up to 24 depending on reported CPU and memory. One table is reserved for manual games when possible. Each table uses a single-threaded worker. Keep the tab active and prevent sleep during long games. Clock disruptions may interrupt games. Closing the browser stops play.
+The automatic setting allows up to eight tables. Manual settings allow up to 32 depending on reported CPU and memory. One table is reserved for manual games when possible. Each table uses a single-threaded worker. Keep the tab active and prevent sleep during long games. Clock disruptions may interrupt games. Closing the browser stops play.
 
 ## Matchmaking and personalities
 

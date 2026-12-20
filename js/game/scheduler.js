@@ -92,7 +92,13 @@
                     const busy = new Set([...bots, ...tournamentBots]);
                     const records = scheduled.map(match => match.record);
                     for (const config of rotate(playing, lastQueue)) {
-                        if (scheduled.filter(match => A.queueIdFor(match.record) === config.id).length >= config.parallel) continue;
+                        const pending=scheduled.filter(match=>A.queueIdFor(match.record)===config.id).length;
+                        if (pending>=config.parallel) continue;
+                        if (config.goal) {
+                            const finished=A.queuePlayed(config);
+                            if (finished>=config.goal) { await A.store.toggleQueue(config.id,false); continue; }
+                            if (finished+pending>=config.goal) continue;
+                        }
                         const retryAt = A.autoplayRetryAt(config.id);
                         if (retryAt > now) { nextPlayAt = Math.min(nextPlayAt, retryAt); continue; }
                         const players = A.autoplayPlayers(config);

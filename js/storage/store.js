@@ -1,7 +1,7 @@
 (function (A) {
     "use strict";
     const storageKey = document.currentScript?.dataset?.test === "archive" ? "SzachArena.archive-test" : A.simulation ? "SzachArena.sim.v1" : "SzachArena.offline.v2";
-    const libraryURL=new URL("../game/library.js?v=2.18.0",document.currentScript?.src || location.href);
+    const libraryURL=new URL("../game/library.js?v=2.19.0",document.currentScript?.src || location.href);
     const copy = typeof structuredClone === "function" ? data => structuredClone(data) : A.clone;
     const fresh = () => ({
         schemaVersion: A.schemaVersion, gameEpoch: null, lastBackup:null, players: [], matches: [], presets: [],
@@ -243,6 +243,7 @@
                 }
                 if (!enabled && pauseReason && !queue.enabled) return;
                 if (enabled && A.autoplayPlayers(queue, db.players).length < 2) A.fail("autoplay.needPlayers");
+                if (enabled && queue.goal && A.queuePlayed(queue)>=queue.goal) delete queue.goal;
                 Object.assign(queue, { enabled, pauseReason });
             });
         }

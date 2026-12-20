@@ -19,7 +19,7 @@
     }
     const startFen = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
     const defaults = {
-        queue: { enabled: false, arenaId: "blitz", tempo: "3+2", rotation: [], rated: true, rest: 5, playerIds: null, pauseReason: null, parallel: 23 },
+        queue: { enabled: false, arenaId: "blitz", tempo: "3+2", rotation: [], rated: true, rest: 5, playerIds: null, pauseReason: null, parallel: 31 },
         series: { opening: 1, later: 3, final: 5 },
         engine: {
             type: "stockfish", version: null, strengthMode: "full", targetElo: 1800, skillLevel: 12,
@@ -28,7 +28,7 @@
         },
         categories: ["aggressive", "defensive", "gambit", "other"].map(id => ({ id, name: null })),
         settings: {
-            lang: null, arena: "blitz", tempo: "3+2", speed: 1, autosave: true, detail: "standard",
+            lang: null, arena: "blitz", tempo: "3+2", speed: 1, switchDelay: 5, fastMoves: false, autosave: true, detail: "standard",
             season:"auto", ornaments:true, snowfall:true, boardTheme: "green", pieceStyle: "classic", boardSize: 440, animation: true,
             contrast: "system", textSize: "normal", motion: "system", tables: 0, searchThreads: 1,
             animationMs: 140, highlight: true, checkHighlight: true, coordinates: true,
@@ -37,8 +37,8 @@
         }
     };
     function hardwareCapacity(cores, memory) {
-        const cpu = Math.min(24, Math.max(2, Math.floor(cores) || 4));
-        const memoryCap = !memory ? 12 : memory <= 2 ? 2 : memory <= 4 ? 8 : 24;
+        const cpu = Math.min(32, Math.max(2, Math.floor(cores) || 4));
+        const memoryCap = !memory ? 12 : memory <= 2 ? 2 : memory <= 4 ? 8 : memory >= 8 ? 32 : 24;
         const tables = Math.min(cpu, memoryCap);
         const hashBudget = memory && memory <= 2 ? 32 : memory && memory <= 4 ? 64 : 128;
         return { cpu, tables, hashBudget, automatic: Math.min(tables, Math.max(2, Math.floor(cpu / 2)), 8) };
@@ -46,14 +46,14 @@
     const tableLimit = (settings, hardware) => Math.min(hardware.tables, settings.tables || hardware.automatic);
     window.Arena = {
         seasons:["auto","classic","spring","summer","autumn","winter","christmas","halloween","easter"],
-        simulation: new URLSearchParams(location.search).get("club")==="sim", version: "2.18.0", schemaVersion: 2, engineBuild: "Stockfish 17.1 Lite WASM", startFen, arenas, defaults,
+        simulation: new URLSearchParams(location.search).get("club")==="sim", version: "2.19.0", schemaVersion: 2, engineBuild: "Stockfish 17.1 Lite WASM", startFen, arenas, defaults,
         speeds: [0.25, 0.5, 1, 2, 5, 10, 100],
         avatars: ["wN", "bN", "wK", "bK", "wQ", "bQ", "wR", "bR", "wB", "bB", "wP", "bP"],
         profileColors: ["#597a32", "#436b8c", "#8d5433", "#793e56", "#635c92", "#505a5e", "#236b64", "#9b6b18", "#993d35", "#485577", "#695343", "#48683f"],
         ratedArenas: Object.keys(arenas).filter(id => arenas[id].ranked),
         maxPlies: 600, maxImportBytes: 256 * 1024 * 1024,
         hardwareCapacity, hardware: hardwareCapacity(navigator.hardwareConcurrency, navigator.deviceMemory),
-        maxTables: 24, maxSearchThreads: 8,
+        maxTables: 32, maxSearchThreads: 8,
         maxTournamentPlayers: 1024, maxBulkPlayers: 1024, maxQueues: 32, legacyQueueId: "default",
         seriesLengths: [1, 3, 5, 7], maxPrizePool: 1000000000,
         pauseReasons: ["interrupted", "config", "save", "emergency"],

@@ -192,7 +192,9 @@
         const playerIds = raw.playerIds == null ? null : array(raw.playerIds, A.maxBulkPlayers).map(id);
         if (playerIds && new Set(playerIds).size !== playerIds.length) A.fail("error.data");
         return { id: queueId, name: queueId === A.legacyQueueId && raw.name == null ? null : word(raw.name, 64),
-            arenaId, tempo, rotation, playerIds, matchmaking, parallel: value(raw.parallel, 1, A.maxTables - 1),
+            arenaId, tempo, rotation, playerIds, matchmaking,
+            ...(raw.weights==null?{}:{weights:Object.fromEntries(rotation.map(id=>[id,value(raw.weights[id]??1,1,100)]))}),
+            ...(raw.goal==null?{}:{goal:value(raw.goal,1,50000)}), parallel: value(raw.parallel, 1, A.maxTables - 1),
             enabled: flag(raw.enabled), rated: flag(raw.rated), rest: value(raw.rest, 0, 120),
             pauseReason: raw.pauseReason == null ? null : choice(raw.pauseReason, A.pauseReasons) };
     };
@@ -417,6 +419,8 @@
         settings.lang = raw.lang == null ? null : choice(raw.lang, A.i18n.languages());
         if (raw.arena != null) settings.arena = choice(raw.arena, Object.keys(A.arenas));
         if (raw.tempo != null) settings.tempo = idForControl(raw.tempo);
+        if (raw.switchDelay != null) settings.switchDelay = choice(raw.switchDelay, [0,1,3,5,10]);
+        if (raw.fastMoves != null) settings.fastMoves = flag(raw.fastMoves);
         if (raw.speed != null) settings.speed = choice(raw.speed, A.speeds);
         if (raw.season!=null) settings.season=choice(raw.season,A.seasons);
         if (raw.boardTheme != null) settings.boardTheme = choice(raw.boardTheme, ["green", "wood", "gray"]);

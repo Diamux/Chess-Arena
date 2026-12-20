@@ -166,6 +166,32 @@
             }
         } finally { A.players=players; A.simulation=mode; A.i18n.setLanguage(lang); }
     });
+    test("AutoArena nicknames, clocks and viewer preferences",()=>{
+        for (const key of ["random","classic","chess","cosmic","forest"]) {
+            const names=Array.from({length:1024},(_,i)=>A.nickName(key,"test",i));
+            check(new Set(names).size===1024 && names.every(name=>name.length<=48));
+        }
+        check(A.checkedSettings({}).switchDelay===5);
+        check(A.checkedSettings({switchDelay:0,fastMoves:true}).switchDelay===0);
+        const control=A.arenas.blitz.controls[0], clock=new A.ChessClock(control);
+        const fast=A.goCommand(control,clock,clock.snapshot(),A.defaults.engine,"w",0,20,true);
+        check(fast.go.includes("depth 3") && fast.go.includes("wtime"));
+    });
+    test("AutoArena batch formats and live targets",async()=>{
+        const previous=A.store;
+        try {
+            A.store={data:{settings:A.defaults.settings,players:[],queues:[],tournaments:[],matches:[]}};
+            const cfg={players:8,games:40,days:2,cups:2,size:4,queues:2};
+            const build=options=>A.buildCommunity({...cfg,...options},()=>{},new AbortController().signal);
+            for (const format of ["return","swiss"]) {
+                const b=await build({format});
+                check(b.matches.length===40 && b.tournaments.every(t=>A.tournamentProgress(t,b.matches).complete));
+            }
+            const live=await build({fresh:true,liveOnly:true,live:true,rotation:["rapid","blitz"],weights:{rapid:1,blitz:3}});
+            check(live.matches.length===0 && live.queues.every(q=>q.goal===14 && q.enabled && q.weights.blitz===3));
+            check(live.tournaments.every(t=>t.phase==="running"));
+        } finally { A.store=previous; }
+    });
     test("Simulation scheduling, disjoint queues, results, cancellation and profile guards",async()=>{
         const previous=A.store, mode=A.simulation;
         const db={players:[],queues:[],tournaments:[],matches:[]};
@@ -855,7 +881,7 @@
         const queue = { ...A.defaults.queue, id: "club", name: "Club", playerIds };
         check(A.checkedQueue(queue).playerIds.length === 1024);
         expectError(() => A.checkedQueue({ ...queue, playerIds: [...playerIds, "overflow"] }), "error.data");
-        check(A.hardwareCapacity(32, 8).tables === 24);
+        check(A.hardwareCapacity(32, 8).tables === 32 && A.hardwareCapacity(32, 4).tables === 8);
     });
     test("Target 50 prefers stronger or weaker rivals without crossing the Elo window", () => {
         const players = ["a","b","c","d","e"].map(id => ({id, revision:1}));
@@ -897,6 +923,10 @@
         const rows = A.playerRows(groups.players);
         check(rows[1][10] === 80 && rows[1][11] === 90 && rows[2][11] === 10);
         check(!A.reportHTML(groups,["<script>"]).includes("<script>"));
+        games[0].target50=false;
+        const split=A.reportGroups(games,sides,new Map());
+        const html=A.reportHTML(split,[],null,["players"]);
+        check(split.players.length===4 && html.split("<tr>").length===4 && !html.includes(A.t("club.target50")));
         const data = A.gameRows(games,new Map());
         check(data[0].length === data[1].length && data.length === 6);
     });

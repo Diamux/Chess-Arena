@@ -42,6 +42,7 @@
             <div class="match-identity">
                 <div class="player-side"><span class="side-dot"></span>${tr(sideKey(color))}
                     <span class="board-side">${tr(upper ? "battle.boardTop" : "battle.boardBottom")}</span>
+                    <span class="turn-badge" data-winner hidden>${A.icon("cup")} ${tr("watch.winner")}</span>
                     <span class="turn-badge" data-side-turn hidden>${tr("battle.onTurn")}</span></div>
                 <div class="name">${A.profileLink(snapshot.name, snapshot.playerId)}</div>
                 <div class="player-details">${A.escape(A.styleName(snapshot.personality.preset))} ·
@@ -65,7 +66,7 @@
             ${A.btn("watch.prev","table-prev","small","back")}
             <select data-tables data-aria="watch.tables"></select>
             ${A.btn("watch.next","table-next","small","forward")}
-            <label>${tr("watch.auto")} <select data-continuous>${["off","next","event","queue"].map(k=>A.keyOption(k,"watch."+k,continuous)).join("")}</select></label>
+            <label>${tr("watch.auto")} <select data-continuous>${["off","next","series","event","queue"].map(k=>A.keyOption(k,"watch."+k,continuous)).join("")}</select></label>
             <span data-countdown role="status"></span>
         </div>`}
         <section class="battle-header">
@@ -258,10 +259,18 @@
             selectedMove()?.fen || record.initialFen;
         const viewLive = () => Boolean(current?.live && playback.mode === "live" && !variant);
         const picker = el("[data-tables]"), auto = el("[data-continuous]");
-        let countdown, remaining, nextId;
+        let countdown, remaining, nextId, waiting=false;
+        function seriesNode() {
+            const event=record.event && A.tournamentById(record.event.tournamentId);
+            return event?.series && A.tournamentProgress(event).bracket?.nodes.find(node=>
+                node.fixtures.some(f=>f.index===record.event.fixture));
+        }
         function tables(scope="next") {
+            const series=scope==="series" && seriesNode();
             const {arena,source,queue} = state.filters || {};
             return A.liveMatches().filter(({record:m})=>{
+                if (scope==="series") return series && m.event?.tournamentId===record.event.tournamentId &&
+                    m.event.fixture>record.event.fixture && series.fixtures.some(f=>f.index===m.event.fixture);
                 if (scope==="event") return record.event && m.event?.tournamentId===record.event.tournamentId;
                 if (scope==="queue") return A.queueIdFor(record) && A.queueIdFor(m)===A.queueIdFor(record);
                 if (!state.filters && record.event) return m.event?.tournamentId===record.event.tournamentId;
@@ -278,6 +287,7 @@
             const options=items.map(({record:m},n)=>A.option(m.id,(n+1)+"/"+items.length+" · "+m.white.name+" – "+m.black.name,record.id)).join("");
             if (picker.innerHTML!==options) picker.innerHTML=options;
             for (const key of ["table-prev","table-next"]) setButton(key,items.length<2);
+            auto.querySelector('[value="series"]').disabled=!seriesNode();
             auto.querySelector('[value="event"]').disabled=!record.event;
             auto.querySelector('[value="queue"]').disabled=record.source!=="autoplay";
             if (auto.selectedOptions[0]?.disabled) auto.value=continuous="off";
@@ -292,15 +302,28 @@
         }
         function cancelNext() {
             clearInterval(countdown);
+            countdown=null;
+            waiting=false;
             if (picker) el("[data-countdown]").textContent="";
         }
         function scheduleNext() {
             cancelNext();
             if (!current || current.live || continuous==="off" || playback.mode==="manual" || !viewedFinish() || variant || job) return;
-            remaining=5;
+            remaining=settings().switchDelay ?? 5;
             const tick=()=>{
                 if (document.hidden || document.querySelector("dialog[open]")) return;
-                if (!remaining) { cancelNext(); stepTable(1,continuous); return; }
+                if (!remaining) {
+                    if (!tables(continuous).length) {
+                        const node=continuous==="series" && seriesNode();
+                        if (continuous==="series" && (!node || node.done)) { cancelNext(); return; }
+                        waiting=true;
+                        el("[data-countdown]").textContent=A.t(node ? "watch.wait" : "watch.waitTable");
+                        return;
+                    }
+                    cancelNext();
+                    stepTable(1,continuous);
+                    return;
+                }
                 el("[data-countdown]").textContent=A.t("watch.soon",{n:remaining--});
             };
             countdown=setInterval(tick,1000);
@@ -363,6 +386,7 @@
                 clock.hidden = Boolean(variant);
                 clock.classList.toggle("active", Boolean(dynamic && current.clock.active === color));
                 clock.classList.toggle("low", clocks[color] !== null && clocks[color] < 10000);
+                A.query(player,"[data-winner]").hidden = !viewedFinish() || variant || record.result!==A.win(color);
                 player.classList.toggle("on-turn", color === onTurn);
                 A.query(player, "[data-side-turn]").hidden = color !== onTurn;
             }
@@ -841,7 +865,14 @@
                 if (reason === "settings") drawPosition();
                 else updateStatus();
             },
-            active() { updateTables(); updateStatus(); refreshReviewSummary(); },
+            active() {
+                updateTables(); updateStatus(); refreshReviewSummary();
+                if (waiting && tables(continuous).length && !document.hidden &&
+                    !document.querySelector("dialog[open]")) {
+                    cancelNext();
+                    stepTable(1,continuous);
+                }
+            },
             engine: refreshReviewSummary
         };
     };

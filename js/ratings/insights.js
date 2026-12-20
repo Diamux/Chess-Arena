@@ -127,6 +127,8 @@
                 const streak = streaks.get(id)||{wins:0,played:0};
                 streak.played++;
                 streak.wins=outcome==="wins"?streak.wins+1:0;
+                streak.losses=outcome==="losses" ? (streak.losses||0)+1 : 0;
+                best("lossStreak",streak.losses,m,side);
                 streaks.set(id,streak);
                 best("streak",streak.wins,m,side);
                 best("played",streak.played,m,side);

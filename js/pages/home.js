@@ -31,6 +31,7 @@
         root.innerHTML = `<section class="hero"><div class="hero-content">
             ${tr("home.welcome", "h1")}<p>${tr("home.welcomeText")}</p>
             <div class="actions">${A.btn("home.quick", "quick", "primary", "play")}${A.linkBtn("home.create", "#creator", "dark", "add")}
+                ${A.linkBtn("sim.quick","#settings/tools","dark","people")}
                 ${A.linkBtn("nav.practice", "#practice", "dark", "play")}</div>
             </div><div class="hero-art" aria-hidden="true">
                 <img class="rook" src="assets/pieces/bR.png" alt="">

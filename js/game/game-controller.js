@@ -36,14 +36,14 @@
             share * complexity * Math.min(1.7, (ply - 6) / 8);
         return Math.max(1, Math.floor(Math.min(safe, left / 8, share * 2, limit)));
     };
-    A.goCommand = (control, clock, remaining, engine, color = "w", ply = 0, legal = 20) => {
+    A.goCommand = (control, clock, remaining, engine, color = "w", ply = 0, legal = 20, fast = false) => {
         const limits = Object.create(null);
         if (control.search) limits[control.search.mode] = control.search.value;
         if (engine.searchMode !== "clock") {
             const mode = engine.searchMode, value = engine[searchValue[mode]];
             limits[mode] = Math.min(limits[mode] ?? Infinity, value);
         }
-        if (engine.strengthMode==="rookie") limits.depth=Math.min(3,limits.depth??3);
+        if (fast || engine.strengthMode==="rookie") limits.depth=Math.min(3,limits.depth??3);
         const tokens = ["go"];
         let softStop = null;
         if (clock.timed) {
@@ -211,7 +211,7 @@
                 }
                 const remaining = this.clock.snapshot(), timeLeft = remaining[color];
                 if (timeLeft === 0) { this.flag(color); return; }
-                const request = A.goCommand(this.record.control, this.clock, remaining, profile.engine, color, this.record.moves.length, legal);
+                const request = A.goCommand(this.record.control, this.clock, remaining, profile.engine, color, this.record.moves.length, legal, A.isAutomated(this.record) && A.store.data.settings.fastMoves);
                 const reply = await engine.analyze({
                     position, ...request, expected: Math.min(profile.engine.multiPV, legal), generation,
                     timeout: timeLeft === null ? 120000 : Math.min(Math.ceil(timeLeft) + 1000, request.softStop + 1200),

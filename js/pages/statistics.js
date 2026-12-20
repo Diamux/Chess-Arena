@@ -126,7 +126,14 @@
                 <div class="stack" data-explore aria-live="polite"></div>
                 <details class="info"><summary>${tr("ui.export")}</summary><div class="details-body actions" data-exports>${A.btn("report.xlsx","export-xlsx","primary","download")}
                     ${A.btn("report.games","export-games")}
-                    ${A.btn("report.players","export-players")}${A.btn("report.html","export-report")}</div>
+                    ${A.btn("report.players","export-players")}</div>
+                <div class="details-body stack">
+                    <div class="actions" data-exports>
+                        ${A.field("report.html",'<select name="reportMode">'+["short","full","custom"].map(k=>A.keyOption(k,"chart."+k,"short")).join("")+'</select>')}
+                        ${A.btn("report.html","export-report","","download")}
+                    </div>
+                    <div class="form-grid three" data-charts hidden>${A.reportSections.map(k=>A.toggle("chart-"+k,"chart."+k,true)).join("")}</div>
+                </div>
                 <p class="subtle">${tr("report.help")}</p></details></div>`, { icon: "chart" })}
             <div class="stack" data-overview>
             <div class="columns">
@@ -141,6 +148,7 @@
         const el = selector => A.query(root, selector);
         const field = name => el('[name="' + name + '"]');
         const val = name => field(name).value;
+        field("reportMode").onchange=()=>el("[data-charts]").hidden=val("reportMode")!=="custom";
         const endingPanel = el("#stats-ending-matches"), endingHeading = A.query(endingPanel, "h2");
         endingHeading.tabIndex = -1;
         let endingPage = 0, selection;
@@ -320,11 +328,13 @@
                             (input.selectedOptions?.[0]?.textContent || input.value);
                     });
                     {
-                        labels.unshift(A.t("sim.title"));
+                        if (A.simulation) labels.unshift(A.t("sim.title"));
                         if (!el("[data-origins]").hidden) labels.push(el("[data-origins]").textContent);
                     }
                     if (group) labels.push(A.t("groups.scope")+" · "+group.size);
-                    A.download(prefix + "report.html", A.reportHTML(groups, labels), "text/html;charset=utf-8");
+                    const sections=val("reportMode")==="short" ? ["outcomes","arenas","records"] :
+                        A.reportSections.filter(k=>val("reportMode")==="full" || field("chart-"+k).checked);
+                    A.download(prefix + "report.html", A.reportHTML(groups, labels,selection,sections), "text/html;charset=utf-8");
                 } else {
                     const games = action === "export-games";
                     const rows = games ? A.gameRows(matches, A.store.ratings.changes) : A.playerRows(groups.players);

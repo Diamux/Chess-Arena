@@ -4,7 +4,7 @@
     const mixed = ["balanced", "tactical", "counterattack", "positional", "king_hunter",
         "defensive", "materialist", "initiative", "simplifier", "gambit"];
 
-    function batchNames(input, players) {
+    function batchNames(input, players, seed) {
         const used = new Set(players.map(player => player.name.toLowerCase()));
         if (input.source === "names") {
             const names = input.names.split(/\r?\n/).map(name => name.trim()).filter(Boolean);
@@ -12,6 +12,17 @@
             for (const name of names) {
                 if (used.has(name.toLowerCase())) A.fail("bulk.duplicateName");
                 used.add(name.toLowerCase());
+            }
+            return names;
+        }
+        if (input.source!=="prefix") {
+            if (!A.integer(input.count,1,A.maxBulkPlayers)) A.fail("bulk.prefixError");
+            const names=[];
+            for (let i=0;names.length<input.count;i++) {
+                const name=A.nickName(input.source,seed,i);
+                if (used.has(name.toLowerCase())) continue;
+                used.add(name.toLowerCase());
+                names.push(name);
             }
             return names;
         }
@@ -34,7 +45,7 @@
             <form class="stack" id="bulk-players">
                 ${A.panel("bulk.create", `<div class="stack">
                     ${A.field("bulk.source", `<select name="source">${A.keyOption("prefix", "bulk.byPrefix", "prefix")}
-                        ${A.keyOption("names", "bulk.byNames", "prefix")}</select>`)}
+                        ${A.nickOptions()}${A.keyOption("names", "bulk.byNames", "prefix")}</select>`)}
                     <div class="form-grid two" data-bulk-prefix>
                         ${A.field("bulk.prefix", '<input name="prefix" maxlength="36" value="Bot" required>')}
                         ${A.numberField("count", "bulk.count", 6, 1, A.maxBulkPlayers)}
@@ -89,11 +100,12 @@
             A.query(form, "[data-bulk-prefix]").hidden = named;
             A.query(form, "[data-bulk-names]").hidden = !named;
             fields.names.disabled = !named;
-            fields.prefix.disabled = fields.count.disabled = named;
+            fields.count.disabled = named;
+            fields.prefix.closest("label").hidden=fields.prefix.disabled=input.source!=="prefix";
             let valid = false, size = 0;
             try {
                 input.distribution=A.distribution(form,input.engine);
-                const names = batchNames(input, A.players());
+                const names = batchNames(input, A.players(), seed);
                 size = names.length;
                 preview.innerHTML = A.table(["player.name", "common.style", "engine.strength"],
                     names.slice(0, 8).map((name, i) => {
@@ -122,7 +134,7 @@
                 const input = read();
                 input.distribution=A.distribution(form,input.engine);
                 const ids = await A.store.transact("players", db => {
-                    const names = batchNames(input, db.players);
+                    const names = batchNames(input, db.players, seed);
                     if (intoTournament && !A.integer(names.length, 2, A.maxTournamentPlayers)) A.fail("tournament.playersError");
                     if (db.players.length + names.length > 4000) A.fail("bulk.capacity");
                     const added = names.map((name, i) => {

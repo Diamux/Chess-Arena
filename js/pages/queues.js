@@ -4,6 +4,7 @@
     const queueLink = id => A.route("queues", id);
     const timerMs = 1500;
     const countGames = (id, games = A.liveMatches()) => games.filter(match => A.queueIdFor(match.record) === id);
+    const statusText=queue=>A.autoplayStatus(queue)+(queue.goal ? " · "+A.num(A.queuePlayed(queue))+" / "+A.num(queue.goal) : "");
     const toggleLabel = queue => queue.enabled ? "queue.pause" : "queue.start";
     const controlText = A.queueModeLabel;
     const helpLinks = () => `<div class="actions">${A.linkBtn("nav.live", "#live", "", "play")}${A.linkBtn("nav.tournaments", "#tournaments", "", "cup")}</div>`;
@@ -26,7 +27,7 @@
                 const count = countGames(queue.id, games).length;
                 const limit = Math.min(A.autoTableLimit(), queue.parallel);
                 const label = A.t("live.counter", { count: A.num(count), max: A.num(limit) });
-                const state = A.autoplayStatus(queue);
+                const state = statusText(queue);
                 const field = A.query(card, "[data-queue-status]");
                 if (field.textContent !== state) field.textContent = state;
                 A.query(card, "[data-queue-tables]").textContent = label;
@@ -211,7 +212,7 @@
             if (!original) return;
             const current = A.queueById(config.id);
             if (!current) { location.hash = "#queues"; return; }
-            const line = el("[data-current-queue]"), message = A.autoplayStatus(current);
+            const line = el("[data-current-queue]"), message = statusText(current);
             if (line.textContent !== message) line.textContent = message;
             el('[data-action="pause-queue"]').hidden = !current.enabled;
             el('[data-action="stop-queue"]').hidden = current.pauseReason === "emergency";
@@ -274,6 +275,8 @@
                 const selectedArenas = fields.rotationMode.value === "mix" ? [...rotation] : [];
                 if (fields.rotationMode.value === "mix" && !selectedArenas.length) A.fail("queue.mixRequired");
                 const queue = await A.store.saveQueue({ id: config.id, name: fields.name.value, arenaId: fields.arena.value,
+                    goal: config.goal && A.queuePlayed(config)<config.goal ? config.goal : undefined,
+                    weights:config.weights,
                     tempo: fields.tempo.value, rated: fields.rated.checked, rest: Number(fields.rest.value), parallel: Number(fields.parallel.value),
                     matchmaking: Object.fromEntries(Object.entries(options).map(([key, val]) => [key,
                         typeof val === "boolean" ? fields["mm"+key].checked : Number(fields["mm"+key].value)])),

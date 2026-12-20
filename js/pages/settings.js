@@ -14,6 +14,8 @@
         const game = `<div class="form-grid">
             ${selection("arena", "settings.defaultArena", A.arenaOptions(current.arena))}
             ${selection("tempo", "settings.defaultTempo", "")}
+            ${selection("switchDelay","watch.delay",[0,1,3,5,10].map(n=>A.option(n,n ? n+" s" : A.t("watch.now"),current.switchDelay)).join(""))}
+            ${A.toggle("fastMoves","watch.fast",current.fastMoves)}
             ${selection("speed", "settings.defaultSpeed", A.speedOptions(current.speed))}
             ${selection("detail","archive.detail",options(["eco","standard","full"],"archive.",current.detail))}
             ${checks(["autosave"], "settings.")}
@@ -260,9 +262,9 @@
             try {
                 const patch = { profileName: fields.profileName.value.trim() };
                 for (const name of ["season","detail", "lang", "arena", "tempo", "boardTheme", "pieceStyle", "contrast", "textSize", "motion"]) patch[name] = fields[name].value;
-                for (const name of ["speed", "boardSize", "animationMs", "volume", "tables"]) patch[name] = Number(fields[name].value);
+                for (const name of ["switchDelay","speed", "boardSize", "animationMs", "volume", "tables"]) patch[name] = Number(fields[name].value);
                 if (!fields.searchThreads.disabled) patch.searchThreads = Math.min(A.searchThreadLimit(), Number(fields.searchThreads.value));
-                for (const name of ["snowfall","ornaments","autosave", "animation", "highlight", "checkHighlight", "coordinates",
+                for (const name of ["fastMoves","snowfall","ornaments","autosave", "animation", "highlight", "checkHighlight", "coordinates",
                     "soundMove", "soundCapture", "soundCheck", "soundEnd"]) patch[name] = fields[name].checked;
                 patch.engine = A.engineFromForm(form, current.engine || A.defaults.engine);
                 await A.store.settings(patch);
