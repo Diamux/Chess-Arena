@@ -5,7 +5,7 @@ A local chess club for autonomous Stockfish matches, tournaments and casual prac
 ## New in 2.19.1
 
 - Game options appear together below the settings fields. The help button sits next to its label. Bulk Creator uses a compact quantity field and aligned profile controls.
-- Before publishing changes to scripts or styles, run `node tools/assets.cjs` from the repository root. This updates local asset URLs by file content. No build step is required to play.
+- GitHub Actions publishes scripts and styles under a commit-specific directory. The source files work offline without a build. In Settings → Pages, select GitHub Actions as the publishing source. Push to main or run Publish Chess Arena manually.
 
 ## New in 2.19.0
 

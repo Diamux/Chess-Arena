@@ -1,0 +1,45 @@
+name: Publish Chess Arena
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Prepare versioned site
+        run: |
+          mkdir site
+          git archive HEAD -- . ':!.github' | tar -x -C site
+          # Keep the previous paths available for cached HTML and lazy library loads.
+          for revision in $(git rev-list -2 HEAD); do
+            dir="site/build/$revision"
+            mkdir -p "$dir"
+            git archive "$revision" js css assets vendor/chess vendor/stockfish/stockfish-offline.js 'tests/*.js' | tar -x -C "$dir"
+          done
+          prefix="build/$(git rev-parse HEAD)"
+          sed -Ei "s@(src|href)=\"([^\"]+\.(js|css))\"@\\1=\"$prefix/\\2\"@g" site/index.html
+          sed -Ei "s@(src|href)=\"\.\./([^\"]+\.(js|css))\"@\\1=\"../$prefix/\\2\"@g; s@src=\"([a-z]+\.js)\"@src=\"../$prefix/tests/\\1\"@g" site/tests/*.html
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: site
+      - uses: actions/deploy-pages@v4
+        id: deploy
