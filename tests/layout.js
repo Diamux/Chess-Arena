@@ -23,7 +23,7 @@ start.onclick=async()=>{
             const w=await openPage(simulation?"?club=sim#settings/tools":"#home");
             const d=w.document, A=w.Arena;
             if (simulation) A.mainClubPlayers=async()=>[A.makePlayer("Example A"),A.makePlayer("Example B")];
-            check(A.version==="2.19.0","asset version");
+            check(A.version==="2.19.1","asset version");
             if (!simulation) await checkViewer(w,check);
             for (const lang of ["en","pl"]) {
                 A.i18n.setLanguage(lang);
@@ -108,7 +108,13 @@ start.onclick=async()=>{
                             const [move,capture,checkSound,end]=["soundMove","soundCapture","soundCheck","soundEnd"].map(rect);
                             check(move.top===capture.top && checkSound.top===end.top && end.top>move.top &&
                                 move.left===checkSound.left && capture.left===end.left,"paired sound controls "+px);
-                            check(rect("fastMoves").top===rect("autosave").top,"aligned play options "+px);
+                        }
+                        if (path==="settings/general") {
+                            const save=find('[name="autosave"]').closest("label");
+                            const help=save.nextElementSibling.getBoundingClientRect();
+                            check(help.left-save.getBoundingClientRect().right<=5,"inline save help "+px);
+                            check(rect("fastMoves").left===rect("autosave").left && rect("fastMoves").bottom<rect("autosave").top,
+                                "stacked play options "+px);
                         }
                         const overflow=d.documentElement.scrollWidth-d.documentElement.clientWidth;
                         const clipped=[...d.querySelectorAll("main .panel, main input, main select, main button, .mast-tools")].filter(el=>el.getBoundingClientRect().right>w.innerWidth+1);

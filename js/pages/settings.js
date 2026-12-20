@@ -16,12 +16,12 @@
             ${selection("tempo", "settings.defaultTempo", "")}
             ${selection("speed", "settings.defaultSpeed", A.speedOptions(current.speed))}
             ${selection("switchDelay","watch.delay",[0,1,3,5,10].map(n=>A.option(n,n ? n+" s" : A.t("watch.now"),current.switchDelay)).join(""))}
-        </div><div class="form-grid two settings-checks">
-            ${A.toggle("fastMoves","watch.fast",current.fastMoves)}
-            ${checks(["autosave"], "settings.")}
         </div><div class="form-grid two archive-options">
             ${selection("detail","archive.detail",options(["eco","standard","full"],"archive.",current.detail))}
             <p class="note">${tr("archive.hint")}</p>
+        </div><div class="settings-checks game-checks">
+            ${A.toggle("fastMoves","watch.fast",current.fastMoves)}
+            ${checks(["autosave"], "settings.")}
         </div>`;
         const appearance = `<div class="form-grid two">
             ${selection("season","season.title",options(["auto","classic","spring","summer","autumn","winter","christmas","halloween","easter"],"season.",current.season))}

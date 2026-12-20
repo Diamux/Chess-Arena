@@ -1,7 +1,7 @@
 (function (A) {
     "use strict";
     const storageKey = document.currentScript?.dataset?.test === "archive" ? "SzachArena.archive-test" : A.simulation ? "SzachArena.sim.v1" : "SzachArena.offline.v2";
-    const libraryURL=new URL("../game/library.js?v=2.19.0",document.currentScript?.src || location.href);
+    const libraryURL=new URL("../game/library.js?43b7d6097a5f",document.currentScript?.src || location.href);
     const copy = typeof structuredClone === "function" ? data => structuredClone(data) : A.clone;
     const fresh = () => ({
         schemaVersion: A.schemaVersion, gameEpoch: null, lastBackup:null, players: [], matches: [], presets: [],

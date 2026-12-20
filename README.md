@@ -1,6 +1,11 @@
-# Chess Arena · SzachArena 2.19.0
+# Chess Arena · SzachArena 2.19.1
 
 A local chess club for autonomous Stockfish matches, tournaments and casual practice. The interface supports Polish and English.
+
+## New in 2.19.1
+
+- Game options appear together below the settings fields. The help button sits next to its label. Bulk Creator uses a compact quantity field and aligned profile controls.
+- Before publishing changes to scripts or styles, run `node tools/assets.cjs` from the repository root. This updates local asset URLs by file content. No build step is required to play.
 
 ## New in 2.19.0
 
