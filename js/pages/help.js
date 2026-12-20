@@ -13,6 +13,7 @@
         const title = tab => tab==="help" ? "nav.help" : tab==="changes" ? "changes.title" : "help."+tab;
         const key = page==="changes"?"changes.journal":title(page);
         const releases=[
+            ["2.20.0","Night","2026-12-20","94f71a851ad1f11d2bcd9f83ea48a9b439d8f985",["add:night","improve:access","fix:coords"]],
             ["2.19.1","Forms","2026-12-20","50850e4ebe32f3a55dfb134e93e542d56121deae",["improve:formsLayout","fix:formsCache"]],
             ["2.19.0","Auto","2026-12-20","e0e91b7c1f78d6d2682665d0525fdfbfddad24fa",["add:autoPlay","add:autoWatch","improve:autoStats","fix:autoLimits"]],
             ["2.18.0","Arena","2026-12-19","1928b9ca038b9fae9ad23056be8ea294620dd8bb",["add:arenaWatch","change:arenaClub","fix:arenaFix"]],
@@ -31,6 +32,7 @@
                 const url="https://github.com/Diamux/Chess-Arena/commit/"+sha;
                 return `<details class="info release" ${i?"":"open"}><summary>v${version} · ${tr("changes.head"+suffix)}
                     <time datetime="${date}">${date.split("-").reverse().join(".")}</time></summary>
+                    ${i===0?tr("changes.summary","p"):""}
                     <ul class="release-notes">${notes.map(note=>{
                         const [kind,body]=note.split(":");
                         return `<li><strong class="note-${kind}">${tr("changes."+kind)}</strong> · ${tr("changes."+body)}</li>`;
