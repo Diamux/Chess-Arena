@@ -1,4 +1,7 @@
 Arena.i18n.register("en", "en-US", {
+    "changes.headForms": "Forms and settings",
+    "changes.formsLayout": "Bulk Creator uses a compact quantity field and aligned columns. Game options sit together below the settings fields with help beside the label.",
+    "changes.formsCache": "Script and stylesheet URLs depend on file contents so browsers can reuse unchanged files after updates.",
     "changes.headAuto": "AutoArena, series and reports",
     "changes.autoPlay": "AutoArena creates players, queues and tournaments. Choose fast Stockfish, live play or the style library. Bulk Creator shares the new nickname presets.",
     "changes.autoWatch": "A trophy marks the winner. Choose Same series to follow the next games. General settings control switching delay and fast moves. Supported devices can run up to 32 tables.",

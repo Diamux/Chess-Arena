@@ -1,4 +1,7 @@
 Arena.i18n.register("pl", "pl-PL", {
+    "changes.headForms": "Formularze i ustawienia",
+    "changes.formsLayout": "Kreator grupowy ma krótsze pole liczby kart i równe kolumny. Opcje gry są zebrane pod polami ustawień, a pomoc znajduje się przy opisie.",
+    "changes.formsCache": "Adresy skryptów i stylów zależą od zawartości plików. Przeglądarka może ponownie użyć niezmienionych plików po aktualizacji.",
     "changes.headAuto": "AutoArena, serie i raporty",
     "changes.autoPlay": "AutoArena tworzy graczy, kolejki i turnieje. Wybierz szybki Stockfish, grę na żywo lub bibliotekę stylów. Nowe zestawy nicków są też w kreatorze grupowym.",
     "changes.autoWatch": "Puchar wskazuje zwycięzcę. Wybierz tę samą serię, aby śledzić kolejne partie. W ustawieniach ogólnych zmienisz opóźnienie przełączania i włączysz szybkie ruchy. Zależnie od sprzętu możesz otworzyć do 32 stołów.",
