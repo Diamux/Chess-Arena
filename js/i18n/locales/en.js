@@ -1,4 +1,9 @@
 Arena.i18n.register("en", "en-US", {
+    "changes.headAuto": "AutoArena, series and reports",
+    "changes.autoPlay": "AutoArena creates players, queues and tournaments. Choose fast Stockfish, live play or the style library. Bulk Creator shares the new nickname presets.",
+    "changes.autoWatch": "A trophy marks the winner. Choose Same series to follow the next games. General settings control switching delay and fast moves. Supported devices can run up to 32 tables.",
+    "changes.autoStats": "Choose sections and charts for HTML reports. Pairing comparisons appear separately when both settings have results.",
+    "changes.autoLimits": "The generator shows remaining history capacity and can adjust the game count. Release links open the corresponding commits.",
     "sim.nameCount": "Enter one nickname per line. You need {n} names.",
     "watch.waitTable": "Waiting for the next table",
     "sim.reached": "Goal reached. Restart for unlimited play.",

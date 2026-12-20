@@ -52,7 +52,10 @@ start.onclick=async()=>{
                     }
                     if (path==="help/changes") {
                         find('[data-action="expand"]').click();
-                        check(d.querySelectorAll(".release[open]").length===10,"expand releases");
+                        check(d.querySelectorAll(".release[open]").length===11,"expand releases");
+                        const links=[...d.querySelectorAll(".release a")];
+                        check(links.length===11 && links.every(a=>/^https:\/\/github\.com\/Diamux\/Chess-Arena\/commit\/[0-9a-f]{40}$/.test(a.href)
+                            && a.textContent.includes(a.href.split("/").pop().slice(0,8))),"commit links");
                     }
                     if (simulation) {
                         const f=find("#community").elements;

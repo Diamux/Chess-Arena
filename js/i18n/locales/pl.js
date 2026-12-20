@@ -1,4 +1,9 @@
 Arena.i18n.register("pl", "pl-PL", {
+    "changes.headAuto": "AutoArena, serie i raporty",
+    "changes.autoPlay": "AutoArena tworzy graczy, kolejki i turnieje. Wybierz szybki Stockfish, grę na żywo lub bibliotekę stylów. Nowe zestawy nicków są też w kreatorze grupowym.",
+    "changes.autoWatch": "Puchar wskazuje zwycięzcę. Wybierz tę samą serię, aby śledzić kolejne partie. W ustawieniach ogólnych zmienisz opóźnienie przełączania i włączysz szybkie ruchy. Zależnie od sprzętu możesz otworzyć do 32 stołów.",
+    "changes.autoStats": "Wybierz sekcje i wykresy raportu HTML. Porównanie doboru par pojawia się osobno, gdy dostępne są wyniki obu ustawień.",
+    "changes.autoLimits": "Generator pokazuje dostępne miejsce w historii i pozwala dopasować liczbę partii. Odnośniki do wydań prowadzą do właściwych commitów.",
     "sim.nameCount": "Wpisz po jednym nicku w wierszu. Potrzebujesz {n} nazw.",
     "watch.waitTable": "Czekam na kolejny stół",
     "sim.reached": "Cel osiągnięty. Ponowny start bez limitu.",
