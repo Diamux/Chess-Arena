@@ -3,7 +3,7 @@
     const tr = A.label;
     const sections = {
         help: ["start", "autoplay", "time", "ranks", "styles","profiles","events","generator","metrics","draws", "data","restore", "offline"],
-        about: ["project", "scope","localClub"],
+        about: ["project","modes", "scope","localClub"],
         privacy: ["introPrivacy","local","memory","clubs","compute","host","tracking","exports","erase","policyDate"],
         licenses: ["stockfish", "chess", "art"]
     };
@@ -11,7 +11,7 @@
         const tabs = ["help","about","licenses","privacy","changes"];
         const page = tabs.includes(id) ? id : "help";
         const title = tab => tab==="help" ? "nav.help" : tab==="changes" ? "changes.title" : "help."+tab;
-        const key = title(page);
+        const key = page==="changes"?"changes.journal":title(page);
         const releases=[
             ["2.19.1","Forms","2026-12-20","50850e4ebe32f3a55dfb134e93e542d56121deae",["improve:formsLayout","fix:formsCache"]],
             ["2.19.0","Auto","2026-12-20","e0e91b7c1f78d6d2682665d0525fdfbfddad24fa",["add:autoPlay","add:autoWatch","improve:autoStats","fix:autoLimits"]],
@@ -33,7 +33,7 @@
                     <time datetime="${date}">${date.split("-").reverse().join(".")}</time></summary>
                     <ul class="release-notes">${notes.map(note=>{
                         const [kind,body]=note.split(":");
-                        return `<li><strong>${tr("changes."+kind)}</strong> · ${tr("changes."+body)}</li>`;
+                        return `<li><strong class="note-${kind}">${tr("changes."+kind)}</strong> · ${tr("changes."+body)}</li>`;
                     }).join("")}</ul>
                     <a href="${url}" target="_blank" rel="noopener noreferrer">${tr("changes.code")} · ${sha.slice(0,8)} ↗</a></details>`;
             }).join("")+'</div>';
@@ -45,6 +45,8 @@
             <li>${doc("LICENSE","SzachArena · GPL-3.0-only")}</li><li>${doc("licenses/Stockfish-GPL-3.0.txt","Stockfish GPL-3.0")}</li>
             <li><a href="vendor/stockfish/stockfish-17.1-lite-source.tar.gz" download>Stockfish 17.1 Lite (${tr("help.source")})</a></li>
             <li>${doc("licenses/chess.js.txt","chess.js BSD-2-Clause")}</li>
+            <li>${tr("help.pieces")} · <a href="https://commons.wikimedia.org/wiki/Category:SVG_chess_pieces/Standard">Cburnett</a> · <a href="https://creativecommons.org/licenses/by-sa/3.0/">CC BY-SA 3.0</a></li>
+            <li>SzachArena · GPL-3.0-only · ${A.looks.pieceStyle.slice(2).map(set=>`<a href="assets/pieces/${set}.svg" download>${tr("pieceStyle."+set)} SVG</a>`).join(" · ")}</li>
             <li>${doc("LICENSES.md","LICENSES.md")}</li></ul>` : page==="privacy" ? `<p><a href="https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages#data-collection" rel="noopener noreferrer" target="_blank">${tr("help.hostLink")} ↗</a></p>` : "<p>" + readme + "</p>" +
             (page==="about" ? '<p><a href="https://github.com/Diamux/Chess-Arena" rel="noopener noreferrer" target="_blank">'+tr("help.repo")+' ↗</a></p>' : "");
         root.innerHTML = `<header class="page-title"><h1>${A.icon("book")}${tr(key)}</h1></header>

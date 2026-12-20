@@ -24,6 +24,8 @@ Copyright (c) 2025 Jeff Hlywa and contributors. The CommonJS distribution is wra
 
 Standard chess pieces by Colin M. L. Burnett (Cburnett), supplied as PNGs in Stockfish.js examples. The header composes these pieces in CSS and the sepia setting applies a browser filter. [Pieces](https://commons.wikimedia.org/wiki/Category:SVG_chess_pieces/Standard) · [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/)
 
+Five original chess sets drawn for the SzachArena project in 2.20.0 are distributed under [GPL-3.0-only](LICENSE). Their editable SVG sources are [Staunton](assets/pieces/staunton.svg), [Club](assets/pieces/club.svg), [Diagram](assets/pieces/diagram.svg), [Wooden](assets/pieces/walnut.svg) and [Bold](assets/pieces/bold.svg). Each file contains twelve named views (for example #wN and #bK). They use original path data and no third-party fonts or images. The separate Cburnett attribution above applies to the classic PNG files and their sepia display.
+
 Interface icons, board decoration and WAV sounds were created for this project.
 
 ## Seasonal artwork

@@ -23,8 +23,19 @@ start.onclick=async()=>{
             const w=await openPage(simulation?"?club=sim#settings/tools":"#home");
             const d=w.document, A=w.Arena;
             if (simulation) A.mainClubPlayers=async()=>[A.makePlayer("Example A"),A.makePlayer("Example B")];
-            check(A.version==="2.19.1","asset version");
-            if (!simulation) await checkViewer(w,check);
+            check(A.version==="2.20.0","asset version");
+            if (!simulation) {
+                await checkViewer(w,check);
+                w.location.hash="practice";
+                await paint();
+                const board=d.querySelector(".practice .chessboard");
+                check(board.querySelectorAll('[tabindex="0"]').length===1,"one board tab stop");
+                board.querySelector('[data-square="e2"]').focus();
+                for (const key of ["Enter","ArrowUp","ArrowUp","Escape"]) {
+                    d.activeElement.dispatchEvent(new w.KeyboardEvent("keydown",{key,bubbles:true}));
+                }
+                check(d.activeElement.dataset.square==="e4" && !board.querySelector(".selected"),"keyboard selection and cancellation");
+            }
             for (const lang of ["en","pl"]) {
                 A.i18n.setLanguage(lang);
                 for (const path of simulation ? ["settings/tools"] :
@@ -42,6 +53,29 @@ start.onclick=async()=>{
                     if (path.startsWith("settings")) check(d.querySelectorAll(".settings-tabs a").length===4,"settings tabs");
                     if (path==="settings/data") check(find("[data-management]").firstElementChild.contains(find("#community")),"generator first");
                     if (path==="settings/appearance") {
+                        const form=find("#settings-form").elements;
+                        const sample=find("[data-sample]");
+                        const change=(name,value)=>{
+                            form[name].value=value;
+                            form[name].dispatchEvent(new w.Event("input",{bubbles:true}));
+                        };
+                        change("contrast","normal");
+                        for (const theme of A.looks.boardTheme) {
+                            change("boardTheme",theme);
+                            const square=sample.querySelector(".dark-square");
+                            const colour=w.getComputedStyle(square).backgroundColor;
+                            for (const option of form.pieceStyle.options) {
+                                change("pieceStyle",option.value);
+                                check(w.getComputedStyle(square).backgroundColor===colour,theme+" independent of "+option.value);
+                            }
+                        }
+                        change("contrast","high");
+                        check(w.getComputedStyle(sample.querySelector(".dark-square")).backgroundColor==="rgb(81, 103, 127)","contrast preview");
+                        check(sample.querySelectorAll(".square").length===64 && sample.querySelector(".check"),"sample check");
+                        find('[data-action="sample-move"]').click();
+                        check(!sample.querySelector(".check"),"undo sample");
+                        find('[data-action="restore-look"]').click();
+                        check(form.pieceStyle.value==="classic" && form.boardTheme.value==="green","appearance reset");
                         const season=find('[name="season"]');
                         for (const name of ["halloween","easter","autumn"]) {
                             season.value=name;
@@ -159,6 +193,9 @@ async function checkViewer(w,check) {
         const click=key=>container.querySelector('[data-action="'+key+'"]').click();
         for(const detail of container.querySelectorAll("[data-why] details")) detail.open=true;
         push("e7e5");
+        click("focus-board");
+        check(d.body.classList.contains("focus-board"),"focus mode");
+        click("focus-board");
         click("flip");
         check(container.querySelectorAll("[data-why] details[open]").length===2,"nested move details");
         click("pin");

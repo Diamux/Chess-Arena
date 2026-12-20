@@ -446,3 +446,42 @@ details.info[open] > summary { border-bottom: 1px solid var(--line-light); }
 .bracket-match.current { border-color:var(--green); }
 .bracket-stage { flex-basis:min(192px,86%); }
 .bracket-round-matches { gap:12px; }
+
+.masthead:has(.quick-look[open]) { z-index:12; }
+.quick-look summary { cursor:pointer; padding:4px; min-height:24px; }
+.help-copy li a { display:inline-block; min-height:24px; overflow-wrap:anywhere; }
+.quick-look summary { list-style:none; }
+.quick-look summary span:first-child { font:16px/1 Arial,sans-serif; vertical-align:middle; }
+.quick-look summary:hover { text-decoration:underline; }
+.look-menu {
+    position:absolute; top:26px; right:0; width:min(19rem,100vw - 32px);
+    display:grid; gap:9px; padding:12px; font-size:1rem; text-align:left; white-space:normal;
+    color:var(--ink); background:var(--paper); border:1px solid var(--line); box-shadow:0 3px 8px #13201050;
+    max-height:72vh; overflow:auto;
+}
+.top-tools .look-menu a { color:var(--link); }
+.masthead .version.unread { color:#ffe49e; opacity:1; font-weight:bold; }
+.hero .club-intro { margin:10px 0 0; font-size:.95rem; }
+.club-intro a { color:white; }
+.board-options { display:grid; grid-template-columns:minmax(0,1fr) min(34%,280px); gap:16px; }
+.sample { display:grid; justify-items:center; align-content:start; gap:8px; }
+.sample .board-layout { width:min(100%,var(--board-size),280px); display:block; }
+.sample .evaluation { display:none; }
+.sample small { font-size:.92rem; color:var(--muted); }
+#settings-form [data-group=appearance] .settings-checks { grid-column:1/-1; }
+.release-notes strong { color:var(--deep); }
+.release-notes .note-fix { color:#8a3e18; }
+.release-notes .note-improve { color:var(--link); }
+.focus-board .sidebar { display:none; }
+.focus-board .portal-body { grid-template-columns:minmax(0,1fr); }
+.focus-board .battle-grid { --board-fit:min(var(--board-size),max(270px,100dvh - 320px)); }
+@media (max-width:900px) {
+    .board-options { grid-template-columns:minmax(0,1fr); }
+}
+@media (max-width:600px) {
+    .quick-look summary span:last-child { display:none; }
+    .quick-look summary { font-size:18px; width:30px; text-align:center; }
+    .masthead .mast-tools { width:100%; display:flex; flex-wrap:wrap; justify-content:space-between; }
+    .masthead { flex-wrap:wrap; }
+    .look-menu { top:100%; }
+}

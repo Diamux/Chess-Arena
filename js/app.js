@@ -6,7 +6,7 @@
     },true);
     // Share interface preferences only. Each club keeps its own game defaults.
     const prefKey="SzachArena.appearance.v1";
-    const shared=["lang","season","snowfall","ornaments","contrast","textSize","motion","boardTheme","pieceStyle",
+    const shared=["lang","season","snowfall","ornaments",...Object.keys(A.looks),"motion","lightField","darkField","tint","outside","outline","underline","strongFocus","symbols",
         "boardSize","animation","animationMs","coordinates","highlight","checkHighlight"];
     function loadPreferences() {
         try {
@@ -46,6 +46,30 @@
     const tr = A.label;
     const offline = A.query(document, "#engine-status");
     const systemContrast = window.matchMedia("(prefers-contrast: more)");
+    const systemDark = window.matchMedia("(prefers-color-scheme: dark)");
+    const quick = document.querySelector(".quick-look");
+    const quickKeys = ["scheme","contrast","textSize"];
+    quick.querySelector(".look-menu").innerHTML = quickKeys.map(name => A.field("settings."+name,
+        `<select name="${name}">${A.looks[name].map(key=>A.keyOption(key,name+"."+key,A.store.data.settings[name])).join("")}</select>`
+    )).join("") + '<a href="#settings/appearance">'+tr("prefs.all")+'</a>';
+    quick.onchange = async event => {
+        const {name,value} = event.target;
+        try {
+            await A.store.settings({[name]:value});
+            view?.quickChange?.(name,value);
+        } catch (error) { applyAppearance(); A.notice(A.errorText(error),"warn"); }
+    };
+    quick.onkeydown = event => {
+        if (event.key==="Escape" && quick.open) {
+            event.stopPropagation();
+            quick.open=false;
+            quick.querySelector("summary").focus();
+        }
+    };
+    document.addEventListener("click", event => {
+        if (!quick.contains(event.target) || event.target.closest("a")) quick.open=false;
+    });
+    quick.onfocusout = event => { if (event.relatedTarget && !quick.contains(event.relatedTarget)) quick.open=false; };
     function applyAppearance() {
         const { contrast, textSize, motion } = A.store.data.settings;
         const html = document.documentElement;
@@ -54,9 +78,14 @@
         html.dataset.snowfall=String(A.store.data.settings.snowfall);
         html.dataset.ornaments=String(A.store.data.settings.ornaments);
         html.dataset.contrast = contrast === "high" || (contrast === "system" && systemContrast.matches) ? "high" : "normal";
+        const settings=A.store.data.settings;
+        html.dataset.scheme=settings.scheme==="system" ? (systemDark.matches?"dark":"light") : settings.scheme;
+        for (const name of ["underline","strongFocus","symbols"]) html.dataset[name]=settings[name];
+        for (const name of quickKeys) quick.querySelector('[name="'+name+'"]').value=settings[name];
         html.dataset.textSize = textSize;
         html.dataset.motion = motion;
     }
+    systemDark.addEventListener("change", applyAppearance);
     systemContrast.addEventListener("change", applyAppearance);
     const getRoute = () => {
         const [raw, encoded] = location.hash.slice(1).split("/");
@@ -241,6 +270,17 @@
         view?.language?.();
         document.title = A.t("nav." + primary(current)) + " | SzachArena.pl";
     });
+    function updateVersion() {
+        const link=document.querySelector(".masthead .version");
+        try {
+            if (location.hash==="#help/changes") localStorage.setItem("SzachArena.read",A.version);
+            const unread=localStorage.getItem("SzachArena.read")!==A.version;
+            link.classList.toggle("unread",unread);
+            link.innerHTML="v"+A.version+(unread?" · "+tr("changes.new"):"");
+        } catch { /* Optional read marker. */ }
+    }
+    updateVersion();
+    window.addEventListener("hashchange",updateVersion);
     A.engineChanged.on(() => {
         renderStatus();
         view?.engine?.();

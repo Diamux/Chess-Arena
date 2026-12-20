@@ -411,7 +411,7 @@
     A.checkedSettings = raw => {
         object(raw);
         const settings = { ...A.defaults.settings };
-        for (const key of ["snowfall","ornaments","autosave", "animation", "highlight", "checkHighlight", "coordinates", "soundMove", "soundCapture", "soundCheck", "soundEnd"]) {
+        for (const key of ["tint","outside","outline","underline","strongFocus","symbols","snowfall","ornaments","autosave", "animation", "highlight", "checkHighlight", "coordinates", "soundMove", "soundCapture", "soundCheck", "soundEnd"]) {
             if (A.own(raw, key)) settings[key] = flag(raw[key]);
         }
         if (raw.detail != null) settings.detail = choice(raw.detail, ["eco","standard","full"]);
@@ -423,10 +423,14 @@
         if (raw.fastMoves != null) settings.fastMoves = flag(raw.fastMoves);
         if (raw.speed != null) settings.speed = choice(raw.speed, A.speeds);
         if (raw.season!=null) settings.season=choice(raw.season,A.seasons);
-        if (raw.boardTheme != null) settings.boardTheme = choice(raw.boardTheme, ["green", "wood", "gray"]);
-        if (raw.pieceStyle != null) settings.pieceStyle = choice(raw.pieceStyle, ["classic", "sepia"]);
-        if (raw.contrast != null) settings.contrast = choice(raw.contrast, ["system", "normal", "high"]);
-        if (raw.textSize != null) settings.textSize = choice(raw.textSize, ["normal", "large"]);
+        for (const [key, choices] of Object.entries(A.looks)) {
+            if (raw[key] != null) settings[key] = choice(raw[key], choices);
+        }
+        for (const key of ["lightField","darkField"]) {
+            if (raw[key]==null) continue;
+            if (typeof raw[key]!=="string" || !/^#[a-f0-9]{6}$/i.test(raw[key])) A.fail("error.data");
+            settings[key]=raw[key];
+        }
         if (raw.motion != null) settings.motion = choice(raw.motion, ["system", "reduce"]);
         for (const [key, min, max] of [["boardSize", 260, 640], ["animationMs", 0, 450], ["volume", 0, 100],
             ["tables", 0, A.maxTables], ["searchThreads", 1, A.maxSearchThreads]]) {

@@ -41,6 +41,16 @@
         p.personality.aggression--;
         check(!A.librarySide(p,"aggressive"));
     });
+    test("Appearance defaults, legacy pieces and validation",()=>{
+        const old=A.checkedSettings({pieceStyle:"sepia"});
+        check(old.scheme==="light" && old.pieceStyle==="sepia");
+        for (const [key,choices] of Object.entries(A.looks)) {
+            for (const option of choices) check(A.checkedSettings({[key]:option})[key]===option);
+            expectError(()=>A.checkedSettings({[key]:"unknown"}),"error.data");
+        }
+        expectError(()=>A.checkedSettings({darkField:"url(test)"}),"error.data");
+        check(A.checkedSettings({lightField:"#abc123",outside:true}).outside);
+    });
     test("Calendar overrides, Easter and the classic theme",()=>{
         for (const [month,day,name] of [[1,6,"christmas"],[1,7,"winter"],[4,5,"easter"],[4,9,"spring"],
             [7,1,"summer"],[10,24,"autumn"],[10,31,"halloween"],[12,15,"christmas"]]) {

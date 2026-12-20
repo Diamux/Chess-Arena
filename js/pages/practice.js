@@ -18,7 +18,8 @@
             for (const [square, { cell }] of board.cells) {
                 cell.classList.toggle("selected", square === from);
                 cell.classList.toggle("target", targets.has(square));
-                cell.setAttribute("aria-label", cell.title);
+                cell.setAttribute("aria-pressed",String(square===from));
+                cell.setAttribute("aria-label", cell.title+(targets.has(square)?" · "+A.t("board.legal"):""));
             }
             const result = game.isCheckmate() ? A.win(A.opponent(game.turn())) : "½–½";
             root.querySelector("strong[role=status]").textContent = error ? A.t("error.engineUnavailable") :
@@ -62,10 +63,21 @@
             }
         }
         for (const [square, { cell }] of board.cells) {
-            cell.tabIndex = 0;
+            cell.tabIndex = square==="e2" ? 0 : -1;
+            cell.onfocus = () => {
+                board.grid.querySelector('[tabindex="0"]').tabIndex=-1;
+                cell.tabIndex=0;
+            };
             cell.setAttribute("role", "button");
-            cell.onclick = () => select(square);
+            cell.onclick = () => { cell.focus(); select(square); };
             cell.onkeydown = e => {
+                const x=square.charCodeAt(0), y=Number(square[1]);
+                const next={ArrowLeft:[x-1,y],ArrowRight:[x+1,y],ArrowDown:[x,y-1],ArrowUp:[x,y+1],Home:[97,y],End:[104,y]}[e.key];
+                if (next) {
+                    e.preventDefault();
+                    board.cells.get(String.fromCharCode(next[0])+next[1])?.cell.focus();
+                }
+                if (e.key==="Escape") { from=null; draw(); }
                 if (e.key === "Enter" || e.key === " ") { e.preventDefault(); select(square); }
             };
         }

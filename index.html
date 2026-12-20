@@ -78,7 +78,7 @@
     <div class="portal">
         <header class="masthead">
             <span class="flurry" aria-hidden="true"></span>
-            <a class="brand" href="#home" aria-label="SzachArena.pl">
+            <a class="brand" href="#home">
                 <span class="brand-mark"><img src="assets/pieces/wN.png" alt=""></span>
                 <span><span class="brand-name">Szach<span>Arena</span><small>.pl</small></span>
                 <span class="slogan" data-t="shell.slogan"></span></span>
@@ -86,8 +86,12 @@
             <div class="mast-tools">
                 <div class="top-tools">
                     <div class="languages" role="group" data-aria="settings.language"></div>
+                    <details class="quick-look">
+                        <summary data-aria="settings.appearance"><span aria-hidden="true">◐</span> <span data-t="settings.appearance"></span></summary>
+                        <div class="look-menu"></div>
+                    </details>
                     <a href="#help" data-t="nav.help"></a>
-                    <span class="version"></span>
+                    <a class="version" href="#help/changes"></a>
                 </div>
                 <div class="engine-badge" id="engine-status" role="status"></div>
             </div>

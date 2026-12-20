@@ -3,6 +3,8 @@
     const files = "abcdefgh";
     const colors = ["#4c7b34", "#99602e", "#557994", "#8d5179", "#536480", "#8a953f"];
     const pieceLabel = piece => A.t("piece." + piece.type) + " (" + A.t(piece.color === "w" ? "common.white" : "common.black") + ")";
+    A.piecePath = (style,id) => style==="classic" || style==="sepia" ? "assets/pieces/"+id+".png" :
+        "assets/pieces/"+style+".svg#"+id;
     A.Board = class Board {
         constructor(root) {
             this.root = root;
@@ -17,7 +19,7 @@
                     const square = files[file] + rank, cell = document.createElement("div");
                     cell.className = "square" + ((rank + file) % 2 ? " dark-square" : "");
                     cell.dataset.square = square;
-                    cell.insertAdjacentHTML("beforeend", '<img alt="" hidden><span class="coordinate rank"></span><span class="coordinate file"></span>');
+                    cell.insertAdjacentHTML("beforeend", '<img alt="" hidden><span aria-hidden="true" class="coordinate rank"></span><span aria-hidden="true" class="coordinate file"></span>');
                     this.grid.append(cell);
                     this.cells.set(square, { cell, img: cell.firstElementChild,
                         rank: cell.children[1], file: cell.children[2], index: (8 - rank) * 8 + file });
@@ -29,10 +31,24 @@
             const pieces = new Map(game.board().flat().filter(Boolean).map(piece => [piece.square, piece]));
             const king = settings.checkHighlight && game.isCheck()
                 ? [...pieces.values()].find(piece => piece.type === "k" && piece.color === game.turn()).square : null;
-            this.root.className = "board-layout " + settings.boardTheme + " " + settings.pieceStyle;
+            this.root.className = "board-layout " + settings.boardTheme;
+            this.root.classList.toggle("sepia",settings.pieceStyle==="sepia" || settings.tint);
+            if (settings.boardTheme==="custom") {
+                this.root.style.setProperty("--custom-light",settings.lightField);
+                this.root.style.setProperty("--custom-dark",settings.darkField);
+            }
+            this.root.dataset.size=settings.pieceSize;
+            this.root.classList.toggle("outside",settings.coordinates && settings.outside);
+            this.root.classList.toggle("outlined",settings.outline);
             this.bar.classList.toggle("flipped", flipped);
             this.root.style.setProperty("--board-size", settings.boardSize + "px");
-            this.grid.setAttribute("aria-label", A.t("battle.boardDescription", { fen }));
+            const description=[A.t(game.turn()==="w"?"board.white":"board.black")];
+            if (last) description.push(A.t("board.last")+" "+last.from+"–"+last.to);
+            if (game.isCheck()) description.push(A.t("board.check"));
+            if (this.grid.getAttribute("role")==="img") {
+                for (const [square,piece] of pieces) description.push(pieceLabel(piece)+" "+square);
+            }
+            this.grid.setAttribute("aria-label",description.join(", "));
             for (const [square, view] of this.cells) {
                 const { cell, img, rank, file, index } = view;
                 const order = flipped ? 63 - index : index;
@@ -40,11 +56,11 @@
                 cell.classList.toggle("last", Boolean(settings.highlight && last && (last.from === square || last.to === square)));
                 cell.classList.toggle("check", square === king);
                 const piece = pieces.get(square);
-                const path = piece ? "assets/pieces/" + piece.color + piece.type.toUpperCase() + ".png" : null;
+                const path = piece ? A.piecePath(settings.pieceStyle,piece.color + piece.type.toUpperCase()) : null;
                 if (piece) cell.title = square + " · " + pieceLabel(piece);
                 else cell.title = square;
                 if (path && img.getAttribute("src") !== path) {
-                    const animate = settings.animation && last?.to === square && this.previousFen &&
+                    const animate = settings.animation && settings.motion!=="reduce" && last?.to === square && this.previousFen &&
                         fen !== this.previousFen && document.documentElement.dataset.motion !== "reduce" &&
                         !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
                     img.src = path;
@@ -52,8 +68,8 @@
                         { duration: settings.animationMs });
                 }
                 img.hidden = !path;
-                rank.textContent = settings.coordinates && order % 8 === 0 ? square[1] : "";
-                file.textContent = settings.coordinates && order >= 56 ? square[0] : "";
+                rank.dataset.label = settings.coordinates && order % 8 === 0 ? square[1] : "";
+                file.dataset.label = settings.coordinates && order >= 56 ? square[0] : "";
             }
             this.previousFen = fen;
         }

@@ -33,6 +33,7 @@
             <div class="actions">${A.btn("home.quick", "quick", "primary", "play")}${A.linkBtn("home.create", "#creator", "dark", "add")}
                 ${A.linkBtn("sim.quick","#settings/tools","dark","people")}
                 ${A.linkBtn("nav.practice", "#practice", "dark", "play")}</div>
+            <p class="club-intro">${tr("home.localInfo")} · <a href="#help/about">${tr("home.explain")}</a></p>
             </div><div class="hero-art" aria-hidden="true">
                 <img class="rook" src="assets/pieces/bR.png" alt="">
                 <img class="pawn" src="assets/pieces/bP.png" alt="">

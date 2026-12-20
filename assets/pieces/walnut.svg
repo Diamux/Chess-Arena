@@ -1,0 +1,79 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 48 48">
+<title>SzachArena 2.20 · walnut · GPL-3.0-only</title>
+<defs>
+<path id="P" d="M10 41L18 26L15 23H33L30 26L38 41Z M24 7A8 8 0 1 0 24.01 7Z"/>
+<path id="R" d="M7 41V35H12L15 19L9 16V6H16V12H21V6H27V12H32V6H39V16L33 19L36 35H41V41Z M15 19H33M12 35H36"/>
+<path id="N" d="M6 41L23 22V18L12 26L5 23V19L16 10L17 4L24 9L29 6L38 17L41 41Z M15 16L18 15M29 12L34 20V33M12 36H36"/>
+<path id="B" d="M8 41L18 28L12 21L12 16L24 4L28 8L21 18L31 11L36 16V21L30 28L40 41Z M18 28H30M14 35H34"/>
+<path id="Q" d="M9 41L14 33L5 11L16 19L24 4L32 19L43 11L34 33L39 41Z M14 33H34M17 27H31"/>
+<path id="K" d="M9 41L15 33L7 15H21V10H16V6H21V2H27V6H32V10H27V15H41L33 33L39 41Z M15 33H33M24 19V28M19 23H29"/>
+<linearGradient id="w"><stop stop-color="#ffe5ae"/><stop offset=".28" stop-color="#fffef7"/><stop offset=".6" stop-color="#ffe5ae"/><stop offset="1" stop-color="#bd9860"/></linearGradient>
+<linearGradient id="b"><stop stop-color="#60301a"/><stop offset=".28" stop-color="#887361"/><stop offset=".6" stop-color="#60301a"/><stop offset="1" stop-color="#170e09"/></linearGradient>
+</defs>
+<view id="wP" viewBox="0 0 48 48"/>
+<g transform="translate(0 0)" stroke-linejoin="round" stroke-linecap="round">
+<use href="#P" fill="url(#w)" stroke="#18140f" stroke-width="1.9"/>
+<path d="M7 42L9 38H39L41 42Z" fill="url(#w)" stroke="#18140f" stroke-width="1.7"/>
+</g>
+<view id="wR" viewBox="48 0 48 48"/>
+<g transform="translate(48 0)" stroke-linejoin="round" stroke-linecap="round">
+<use href="#R" fill="url(#w)" stroke="#18140f" stroke-width="1.9"/>
+<path d="M7 42L9 38H39L41 42Z" fill="url(#w)" stroke="#18140f" stroke-width="1.7"/>
+</g>
+<view id="wN" viewBox="96 0 48 48"/>
+<g transform="translate(96 0)" stroke-linejoin="round" stroke-linecap="round">
+<use href="#N" fill="url(#w)" stroke="#18140f" stroke-width="1.9"/>
+<path d="M7 42L9 38H39L41 42Z" fill="url(#w)" stroke="#18140f" stroke-width="1.7"/>
+</g>
+<view id="wB" viewBox="144 0 48 48"/>
+<g transform="translate(144 0)" stroke-linejoin="round" stroke-linecap="round">
+<use href="#B" fill="url(#w)" stroke="#18140f" stroke-width="1.9"/>
+<path d="M7 42L9 38H39L41 42Z" fill="url(#w)" stroke="#18140f" stroke-width="1.7"/>
+</g>
+<view id="wQ" viewBox="192 0 48 48"/>
+<g transform="translate(192 0)" stroke-linejoin="round" stroke-linecap="round">
+<use href="#Q" fill="url(#w)" stroke="#18140f" stroke-width="1.9"/>
+<path d="M7 42L9 38H39L41 42Z" fill="url(#w)" stroke="#18140f" stroke-width="1.7"/>
+</g>
+<view id="wK" viewBox="240 0 48 48"/>
+<g transform="translate(240 0)" stroke-linejoin="round" stroke-linecap="round">
+<use href="#K" fill="url(#w)" stroke="#18140f" stroke-width="1.9"/>
+<path d="M7 42L9 38H39L41 42Z" fill="url(#w)" stroke="#18140f" stroke-width="1.7"/>
+</g>
+<view id="bP" viewBox="0 48 48 48"/>
+<g transform="translate(0 48)" stroke-linejoin="round" stroke-linecap="round">
+<use href="#P" fill="#151515" stroke="#151515" stroke-width="3.5"/>
+<use href="#P" fill="url(#b)" stroke="#fff9e7" stroke-width="1.9"/>
+<path d="M7 42L9 38H39L41 42Z" fill="url(#b)" stroke="#fff9e7" stroke-width="1.7"/>
+</g>
+<view id="bR" viewBox="48 48 48 48"/>
+<g transform="translate(48 48)" stroke-linejoin="round" stroke-linecap="round">
+<use href="#R" fill="#151515" stroke="#151515" stroke-width="3.5"/>
+<use href="#R" fill="url(#b)" stroke="#fff9e7" stroke-width="1.9"/>
+<path d="M7 42L9 38H39L41 42Z" fill="url(#b)" stroke="#fff9e7" stroke-width="1.7"/>
+</g>
+<view id="bN" viewBox="96 48 48 48"/>
+<g transform="translate(96 48)" stroke-linejoin="round" stroke-linecap="round">
+<use href="#N" fill="#151515" stroke="#151515" stroke-width="3.5"/>
+<use href="#N" fill="url(#b)" stroke="#fff9e7" stroke-width="1.9"/>
+<path d="M7 42L9 38H39L41 42Z" fill="url(#b)" stroke="#fff9e7" stroke-width="1.7"/>
+</g>
+<view id="bB" viewBox="144 48 48 48"/>
+<g transform="translate(144 48)" stroke-linejoin="round" stroke-linecap="round">
+<use href="#B" fill="#151515" stroke="#151515" stroke-width="3.5"/>
+<use href="#B" fill="url(#b)" stroke="#fff9e7" stroke-width="1.9"/>
+<path d="M7 42L9 38H39L41 42Z" fill="url(#b)" stroke="#fff9e7" stroke-width="1.7"/>
+</g>
+<view id="bQ" viewBox="192 48 48 48"/>
+<g transform="translate(192 48)" stroke-linejoin="round" stroke-linecap="round">
+<use href="#Q" fill="#151515" stroke="#151515" stroke-width="3.5"/>
+<use href="#Q" fill="url(#b)" stroke="#fff9e7" stroke-width="1.9"/>
+<path d="M7 42L9 38H39L41 42Z" fill="url(#b)" stroke="#fff9e7" stroke-width="1.7"/>
+</g>
+<view id="bK" viewBox="240 48 48 48"/>
+<g transform="translate(240 48)" stroke-linejoin="round" stroke-linecap="round">
+<use href="#K" fill="#151515" stroke="#151515" stroke-width="3.5"/>
+<use href="#K" fill="url(#b)" stroke="#fff9e7" stroke-width="1.9"/>
+<path d="M7 42L9 38H39L41 42Z" fill="url(#b)" stroke="#fff9e7" stroke-width="1.7"/>
+</g>
+</svg>

@@ -53,13 +53,13 @@
     animation-duration: 0s !important;
 }
 :root[data-text-size=large] { font-size: 17px; }
-[data-text-size=large] :is(.field, .toggle, .btn, input, select, textarea, .subtle, .note, .badge, .inline-error,
+:root[data-text-size]:not([data-text-size=normal]) :is(.field, .toggle, .btn, input, select, textarea, .subtle, .note, .badge, .inline-error,
     .tree, .arena-time, .data-table, .table-note, .tabs a, .tabs summary, .footer, .crumb-bar, .page-intro, .engine-badge,
     .side-summary dl > div, .tile-color, .tile-clock, .top-tools, .move-row button, .player-side, .player-details,
     .panel-head a, .analysis-metrics dt, .analysis-metrics dd, .review-counts li, .review-values dt,
     .chart-legend, .variation, .watch-status, .position-label > span, .table-row, .captures, .bracket-round-picker) { font-size: .9rem; }
-[data-text-size=large] :is(h2, h3, .panel-head h2, .match-player .name) { font-size: 1rem; }
-[data-text-size=large] :is(.move-san, .match-player .name, .tree, .engine-badge, .autoplay-bar) { overflow-wrap: anywhere; }
+:root[data-text-size]:not([data-text-size=normal]) :is(h2, h3, .panel-head h2, .match-player .name) { font-size: 1rem; }
+:root[data-text-size]:not([data-text-size=normal]) :is(.move-san, .match-player .name, .tree, .engine-badge, .autoplay-bar) { overflow-wrap: anywhere; }
 
 :root[data-contrast=high] {
     --ink: #121b27;
@@ -97,13 +97,13 @@
 [data-contrast=high] .btn:hover:not(:disabled) { text-decoration: underline; }
 [data-contrast=high] .bracket-state[data-state=live] { color: var(--ink); border: 1px solid var(--line); }
 [data-contrast=high] .tree a[aria-current=page] { text-decoration: underline; }
-[data-contrast=high] :is(.board-layout, .board-layout.wood, .board-layout.gray) { --light-square: #fff; --dark-square: #51677f; }
-[data-contrast=high] .chessboard { border-color: #23364e; }
-[data-contrast=high] .square img { filter: drop-shadow(0 0 1px #fff) drop-shadow(0 0 1px #fff); }
-[data-contrast=high] .square.last::before { background: transparent; box-shadow: inset 0 0 0 3px #f7c042, inset 0 0 0 5px #172339; }
-[data-contrast=high] .square.check::before { background: transparent; box-shadow: inset 0 0 0 3px #8f1432, inset 0 0 0 6px #fff; }
-[data-contrast=high] .square:not(.dark-square) .coordinate { color: #172339; }
-[data-contrast=high] .dark-square .coordinate { color: #fff; text-shadow: none; }
+[data-contrast=high] .board-layout:not([data-preview-contrast=false]), .board-layout[data-preview-contrast=true] { --light-square: #fff; --dark-square: #51677f; }
+:is([data-contrast=high] .board-layout:not([data-preview-contrast=false]), .board-layout[data-preview-contrast=true]) .chessboard { border-color: #23364e; }
+:is([data-contrast=high] .board-layout:not([data-preview-contrast=false]), .board-layout[data-preview-contrast=true]) .square img { filter: drop-shadow(0 0 1px #fff) drop-shadow(0 0 1px #fff); }
+:is([data-contrast=high] .board-layout:not([data-preview-contrast=false]), .board-layout[data-preview-contrast=true]) .square.last::before { background: transparent; box-shadow: inset 0 0 0 3px #f7c042, inset 0 0 0 5px #172339; }
+:is([data-contrast=high] .board-layout:not([data-preview-contrast=false]), .board-layout[data-preview-contrast=true]) .square.check::before { background: transparent; box-shadow: inset 0 0 0 3px #8f1432, inset 0 0 0 6px #fff; }
+:is([data-contrast=high] .board-layout:not([data-preview-contrast=false]), .board-layout[data-preview-contrast=true]) .square:not(.dark-square) .coordinate { color: #172339; }
+:is([data-contrast=high] .board-layout:not([data-preview-contrast=false]), .board-layout[data-preview-contrast=true]) .dark-square .coordinate { color: #fff; text-shadow: none; }
 
 @media (forced-colors: active) {
     :is(a, button, input, select, textarea, summary, [tabindex]):focus-visible { outline-color: Highlight; }
@@ -119,3 +119,70 @@
     .form-grid.two { grid-template-columns: minmax(0, 1fr); }
     .tile-meta .badge { white-space: normal; }
 }
+
+:root[data-text-size=medium] { font-size:15px; }
+:root[data-text-size=xl] { font-size:20px; }
+:root[data-underline=true] .portal a { text-decoration:underline; }
+:root[data-strong-focus=true] :focus-visible { outline:4px solid #114bb4; box-shadow:0 0 0 3px white; }
+:root[data-text-size]:not([data-text-size=normal]) :is(.hero p,.settings-tabs a,.title-tabs a,.language,.slogan,.version,.tree [data-count]) { font-size:.9rem; }
+:root[data-text-size]:not([data-text-size=normal]) :is(.masthead,.top-tools,.tabs) { flex-wrap:wrap; }
+:root[data-text-size=xl] .board-options { grid-template-columns:minmax(0,1fr); }
+:root[data-text-size=xl] .form-grid.two { grid-template-columns:repeat(auto-fit,minmax(min(230px,100%),1fr)); }
+:root[data-text-size=xl] .board-options .form-grid.two { grid-template-columns:minmax(0,1fr); }
+
+/* Keep seasonal artwork and the light playing surface independent of the portal. */
+:root[data-scheme=dark][data-season][data-contrast] {
+    color-scheme:dark;
+    --ink:#e5e8dc; --muted:#c0cbb8; --paper:#232922; --pale:#333e30; --soft:#292f27;
+    --line:#687960; --line-light:#495943; --link:#aad5fa; --deep:#d2e7b9; --green:#9fca7f;
+    background:#171c16 radial-gradient(#60745a38 .7px, transparent .8px) 0 0/4px 4px;
+}
+:root[data-scheme=dark][data-contrast=high] {
+    --paper:#080d14; --soft:#101921; --pale:#19283b; --ink:white; --muted:#eff6ff;
+    --deep:white; --line:white; --line-light:#aac3df; --link:#93d3ff; background:black;
+}
+:root[data-scheme=dark][data-season]:not([data-contrast=high]) :is(.masthead,.panel-head,.tabs,.hero) {
+    background:linear-gradient(#354d2d,#263c21); border-color:#54694c;
+}
+[data-scheme=dark] :is(.portal,.panel,.modal,.tree-toggle,.skip,.sample,.nav-dropdown) {
+    color:var(--ink); background:var(--paper); border-color:var(--line);
+}
+[data-scheme=dark] :is(.sidebar .panel-body,.empty,.metric,.side-box,.trait,.ranking-choice,.live-tile,
+    .arena-list li:nth-child(even),.data-table tr:nth-child(even),details.info,.roster-pick,.move-row:nth-child(even),
+    .analysis-metrics > div,.review-values > div,.lobby-board-frame,[data-profile-intro],.creator-summary > .person) {
+    color:var(--ink); background:var(--soft);
+}
+[data-scheme=dark] :is(.crumb-bar,.footer,.live-shortcut,.note,.badge,.notices,.title-tabs a,details.info > summary,
+    .tournament-progress,.live-filters,.tile-meta,.data-table th,.battle-header,.position-label,.variant-toolbar,.club-mode,
+    .arena-item:hover,.tree a:hover,.tree a[aria-current=page],.data-table tbody tr:hover,.roster-pick:has(input:checked)) {
+    background:var(--pale); color:var(--ink); border-color:var(--line);
+}
+[data-scheme=dark] :is(.field > span:first-child,.tree a,.tree summary,.arena-item,.metric strong,.side-summary dd,
+    .side-label,.trait strong,.match-meta .arena-name,.match-rating,.hint-key,.footer .version) { color:var(--deep); }
+[data-scheme=dark] :is(.tree [data-count],.arena-item .arena-time,.arena-icon,.detail-list dt,.versus,.setup .comparison,
+    .fieldset legend,.tournament-state,.roster-pick small,.day-labels,.matrix-cell small,.sim-badge,.match-phase,
+    .watch-speed,.watch-status,.captures,.move-number,.analysis-metrics dt,.chart-legend,.review-values dt,.match-link b) { color:var(--muted); }
+[data-scheme=dark] :is(input,textarea,select) { background:#151b15; color:var(--ink); border-color:#94a58a; }
+[data-scheme=dark] input::placeholder { color:var(--muted); }
+[data-scheme=dark] .btn:not(.primary,.danger,[aria-pressed=true]) {
+    background:linear-gradient(#43533c,#303c2c); border-color:#92a686; color:white; box-shadow:none;
+}
+[data-scheme=dark] .btn:hover:not(:disabled) { text-decoration:underline; }
+:root[data-scheme=dark] :is(.title-tabs a[aria-current=page],.move-row button.selected,.btn[aria-pressed=true]) {
+    background:#425c34; color:white; box-shadow:inset 0 2px #e3b15b;
+}
+[data-scheme=dark] :is(.note.warn,.inline-error,.notices.warn,.badge.gold,.storage-warning) { background:#48321b; color:#ffe1a9; }
+[data-scheme=dark] :is(.release-notes .note-fix,.filter-link:hover,a:hover:not(.brand,.btn)) { color:#ffda90; }
+[data-scheme=dark] :is(.tree .tree-toggle,.hint-key::before) { background:var(--pale); color:var(--ink); }
+[data-scheme=dark] .recent-form a { color:inherit; }
+[data-symbols=true] .recent-form .wins a::before { content:"✓ "; }
+[data-symbols=true] .recent-form .losses a::before { content:"× "; }
+[data-symbols=true] .recent-form .draws a::before { content:"= "; }
+[data-scheme=dark] .match-player:not(.black) a { color:#163d67; }
+[data-scheme=dark] :focus-visible { outline-color:#ffd780; box-shadow:0 0 0 2px #172339; }
+[data-scheme=dark] .theme-preview:not([data-dark=true],[data-high=true]) { --green:#496733; --deep:#395424; }
+.theme-preview[data-dark=true][data-season] { --green:#354d2d; --deep:#263c21; }
+.theme-preview[data-high=true][data-season] { background:#14273e; }
+.theme-preview[data-high=true]::before,.theme-preview[data-high=true]::after { display:none; }
+:is([data-contrast=high] .board-layout:not([data-preview-contrast=false]), .board-layout[data-preview-contrast=true]) .chessboard .square { background-image:none; }
+:root[data-scheme=dark] .data-table tbody tr + tr td { border-color:var(--line-light); }

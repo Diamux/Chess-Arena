@@ -91,6 +91,18 @@
     "settings": {
       "type": "object",
       "properties": {
+        "lightField": { "type":"string", "pattern":"^#[0-9a-fA-F]{6}$" },
+        "darkField": { "type":"string", "pattern":"^#[0-9a-fA-F]{6}$" },
+        "tint": { "type":"boolean" },
+        "scheme": { "enum": ["light","dark","system"] },
+        "pieceStyle": { "enum": ["classic","sepia","staunton","club","diagram","walnut","bold"] },
+        "boardTheme": { "enum": ["green","wood","gray","club","walnut","tournament","blue","night","contrast","custom"] },
+        "pieceSize": { "enum": ["small","standard","large"] },
+        "outside": { "type":"boolean" },
+        "outline": { "type":"boolean" },
+        "underline": { "type":"boolean" },
+        "strongFocus": { "type":"boolean" },
+        "symbols": { "type":"boolean" },
         "contrast": {
           "enum": [
             "system",
@@ -100,8 +112,7 @@
         },
         "textSize": {
           "enum": [
-            "normal",
-            "large"
+            "normal", "medium", "large", "xl"
           ]
         },
         "motion": {

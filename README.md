@@ -1,6 +1,12 @@
-# Chess Arena · SzachArena 2.19.1
+# Chess Arena · SzachArena 2.20.0
 
 A local chess club for autonomous Stockfish matches, tournaments and casual practice. The interface supports Polish and English.
+
+## New in 2.20.0 · Night at the club
+
+Use Appearance in the header for the theme, contrast and text size. Settings → Appearance previews a checking move with your board and pieces. Save to apply the draft. Restore defaults affects appearance only. See [artwork sources and licenses](LICENSES.md).
+
+In practice, Tab enters or leaves the board. Arrow keys move between squares, Home and End go to the ends of a rank, Enter or Space selects and moves, and Escape cancels. Focus mode in the viewer hides the sidebar.
 
 ## New in 2.19.1
 

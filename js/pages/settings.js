@@ -23,21 +23,30 @@
             ${A.toggle("fastMoves","watch.fast",current.fastMoves)}
             ${checks(["autosave"], "settings.")}
         </div>`;
+        const look = (name,prefix=name) => selection(name,"settings."+name,options(A.looks[name],prefix+".",current[name]));
         const appearance = `<div class="form-grid two">
-            ${selection("season","season.title",options(["auto","classic","spring","summer","autumn","winter","christmas","halloween","easter"],"season.",current.season))}
+            ${look("scheme")}
+            ${selection("season","season.title",options(A.seasons,"season.",current.season))}
             <div class="settings-checks">
                 ${A.toggle("ornaments","season.ornaments",current.ornaments)}
                 ${A.toggle("snowfall","season.snow",current.snowfall)}
             </div>
         </div><div class="theme-preview" aria-hidden="true"><strong>SzachArena.pl</strong></div>`;
-        const board = `<div class="form-grid two">
-            ${selection("boardTheme", "settings.boardTheme", options(["green", "wood", "gray"], "theme.", current.boardTheme))}
-            ${selection("pieceStyle", "settings.pieceStyle", options(["classic", "sepia"], "pieceStyle.", current.pieceStyle))}
+        const board = `<div class="board-options"><div><div class="form-grid two">
+            ${look("boardTheme","theme")}
+            ${selection("pieceStyle","settings.pieceStyle",options(A.looks.pieceStyle.filter(id=>id!=="sepia"),"pieceStyle.",current.pieceStyle==="sepia"?"classic":current.pieceStyle))}
+            ${["lightField","darkField"].map(name=>A.field("settings."+name,`<input type="color" name="${name}" value="${current[name]}">`)).join("")}
+            ${look("pieceSize")}
             ${A.numberField("boardSize", "settings.boardSize", current.boardSize, 260, 640)}
             ${A.numberField("animationMs", "settings.animationMs", current.animationMs, 0, 450)}
+            ${A.toggle("tint","pieceStyle.sepia",current.tint || current.pieceStyle==="sepia")}
         </div><div class="form-grid two settings-checks">
-            ${checks(["animation", "highlight", "checkHighlight", "coordinates"], "settings.")}
-        </div>`;
+            ${checks(["animation", "highlight", "checkHighlight", "coordinates","outside","outline"], "settings.")}
+        </div></div><div class="sample">
+            <div data-sample></div>
+            ${A.btn("prefs.move","sample-move")}
+            <small data-sample-note hidden>${tr("prefs.override")}</small>
+        </div></div>`;
         const audio = `<div class="stack">
             <div class="form-grid two settings-checks">${checks(["soundMove", "soundCapture", "soundCheck", "soundEnd"], "settings.")}</div>
             <div class="audio-preview">
@@ -48,9 +57,11 @@
             </div>
         </div>`;
         const accessibility = `<div class="form-grid">
-            ${selection("contrast", "settings.contrast", options(["system", "normal", "high"], "contrast.", current.contrast))}
-            ${selection("textSize", "settings.textSize", options(["normal", "large"], "textSize.", current.textSize))}
+            ${look("contrast")}
+            ${look("textSize")}
             ${selection("motion", "settings.motion", options(["system", "reduce"], "motion.", current.motion))}
+        </div><div class="form-grid two settings-checks">
+            ${checks(["symbols","underline","strongFocus"],"settings.")}
         </div>`;
         const tables = Math.min(A.hardware.tables, current.tables);
         const tableChoices = A.keyOption(0, "settings.autoTables", tables) +
@@ -100,6 +111,7 @@
                     ${A.panel("prefs.portal", appearance, {icon:"palette"})}
                     ${A.panel("prefs.board", board, {icon:"house"})}
                     ${A.panel("settings.accessibility", accessibility, {icon:"access"})}
+                    <div class="actions">${A.btn("prefs.restore","restore-look")}</div>
                 </div>
                 <div data-group="engine">${A.panel("prefs.engine", engine, {icon:"tools"})}</div>
                 <div class="inline-error" data-error role="alert" hidden></div>
@@ -164,10 +176,28 @@
             const group=e.target.closest("[data-group]");
             if (group) section(group.dataset.group);
         },true);
+        const sample=new A.Board(el("[data-sample]"));
+        const position=new Chess();
+        for (const move of ["e4","e5","Nf3","Nc6","Bc4","d6"]) position.move(move);
+        let last=position.move("Bxf7+");
+        const appearanceFields=el('[data-group="appearance"]').querySelectorAll("[name]");
+        function appearanceValues() {
+            return Object.fromEntries([...appearanceFields].map(field=>[field.name,field.type==="checkbox" ? field.checked :
+                field.type==="number" ? Number(field.value) : field.value]));
+        }
         function preview() {
             const box=el(".theme-preview");
             box.dataset.season=A.seasonAt(new Date(),fields.season.value);
             box.dataset.ornaments=String(fields.ornaments.checked);
+            const draft=appearanceValues();
+            const high=draft.contrast==="high" || (draft.contrast==="system" && matchMedia("(prefers-contrast: more)").matches);
+            box.dataset.dark=draft.scheme==="dark" || (draft.scheme==="system" && matchMedia("(prefers-color-scheme: dark)").matches);
+            box.dataset.high=high;
+            sample.root.dataset.previewContrast=high;
+            el("[data-sample-note]").hidden=!high;
+            for (const name of ["lightField","darkField"]) fields[name].closest("label").hidden=draft.boardTheme!=="custom";
+            fields.outside.disabled=!draft.coordinates;
+            sample.draw(position.fen(),last,false,draft);
             fields.snowfall.disabled=box.dataset.season==="classic" || !fields.ornaments.checked || fields.motion.value==="reduce";
         }
         const values=()=>JSON.stringify([...new FormData(form)]);
@@ -265,11 +295,11 @@
             event.preventDefault();
             A.formError(form, null);
             try {
-                const patch = { profileName: fields.profileName.value.trim() };
-                for (const name of ["season","detail", "lang", "arena", "tempo", "boardTheme", "pieceStyle", "contrast", "textSize", "motion"]) patch[name] = fields[name].value;
-                for (const name of ["switchDelay","speed", "boardSize", "animationMs", "volume", "tables"]) patch[name] = Number(fields[name].value);
+                const patch = { ...appearanceValues(), profileName: fields.profileName.value.trim() };
+                for (const name of ["detail","lang","arena","tempo"]) patch[name] = fields[name].value;
+                for (const name of ["switchDelay","speed", "volume", "tables"]) patch[name] = Number(fields[name].value);
                 if (!fields.searchThreads.disabled) patch.searchThreads = Math.min(A.searchThreadLimit(), Number(fields.searchThreads.value));
-                for (const name of ["fastMoves","snowfall","ornaments","autosave", "animation", "highlight", "checkHighlight", "coordinates",
+                for (const name of ["fastMoves","autosave",
                     "soundMove", "soundCapture", "soundCheck", "soundEnd"]) patch[name] = fields[name].checked;
                 patch.engine = A.engineFromForm(form, current.engine || A.defaults.engine);
                 await A.store.settings(patch);
@@ -296,6 +326,17 @@
         }
         A.onAction(root, async action => {
             try {
+                if (action==="sample-move") {
+                    if (last) { position.undo(); last=null; }
+                    else last=position.move("Bxf7+");
+                    preview();
+                }
+                if (action==="restore-look") {
+                    for (const field of appearanceFields) {
+                        field[field.type==="checkbox" ? "checked" : "value"]=A.defaults.settings[field.name];
+                    }
+                    dirty();
+                }
                 if (action==="undo-settings") { location.hash="#settings/"+selected; A.refreshRoute(); }
                 else if (action === "audio-test") A.liveAudio("move", { volume: Number(fields.volume.value) });
                 else if (action==="persist") {
@@ -376,10 +417,17 @@
         tempos();
         section(id);
         display();
-        preview(); saved=values(); dirty();
+        preview(); saved=values();
         return {
+            quickChange(name,value) {
+                const clean=values()===saved;
+                fields[name].value=value;
+                if (clean) saved=values();
+                dirty();
+            },
             section, engine: display, active: display, store() { display(); usage(); }, destroy() { generator?.destroy(); clearTimeout(usageTimer); },
             language() {
+                preview();
                 generator?.update();
                 usage();
                 fields.lang.innerHTML = A.i18n.languages().map(id =>

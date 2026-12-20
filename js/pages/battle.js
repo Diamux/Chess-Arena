@@ -12,6 +12,7 @@
             <div class="battle-toolbar" data-aria="battle.controls">
                 ${A.btn("battle.play", "play", "primary", "play")}
                 ${A.btn("battle.flip", "flip")}
+                ${A.btn("battle.focus","focus-board")}
                 ${!replay ? A.btn("watch.pin","pin","small") : ""}
             </div>
             ${replay ? "" : `<details class="info"><summary>${tr("watch.manage")}</summary><div class="battle-toolbar">${[
@@ -584,7 +585,7 @@
             captures.innerHTML = ["w", "b"].map(side => {
                 const pieces = record.moves.slice(0, playback.cursor).filter(row => row.captured && row.color === side);
                 return pieces.length ? `<span>${tr(sideKey(side))} · ${pieces.map(row =>
-                    `<img src="assets/pieces/${A.opponent(side) + row.captured.toUpperCase()}.png" alt="${A.txt("piece." + row.captured)}">`).join("")}</span>` : "";
+                    `<img src="${A.piecePath(A.store.data.settings.pieceStyle,A.opponent(side)+row.captured.toUpperCase())}" alt="${A.txt("piece." + row.captured)}">`).join("")}</span>` : "";
             }).join("");
             drawChart(visible);
             drawReason(move);
@@ -745,6 +746,9 @@
                     case "table-prev": stepTable(-1); break;
                     case "table-next": stepTable(1); break;
                     case "pin": show(playback.mode==="manual"?"live":"manual"); break;
+                    case "focus-board":
+                        el('[data-action="focus-board"]').setAttribute("aria-pressed",document.body.classList.toggle("focus-board"));
+                        break;
                     case "flip": flipped = !flipped; drawPlayers(); drawPosition(); break;
                     case "view-live": show("live"); break;
                     case "view-watch": show("watch"); break;
@@ -837,6 +841,7 @@
 
         return {
             destroy() {
+                document.body.classList.remove("focus-board");
                 document.removeEventListener("keydown", navigateByKey);
                 rememberWhy(); cancelNext(); job?.abort(); persistReview(); cleanup(); cancelAnimationFrame(frame); playback.clear();
             },
