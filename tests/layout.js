@@ -28,11 +28,17 @@ start.onclick=async()=>{
             for (const lang of ["en","pl"]) {
                 A.i18n.setLanguage(lang);
                 for (const path of simulation ? ["settings/tools"] :
-                    ["home","settings/general","settings/appearance","settings/engine","settings/data","help/privacy","help/changes"]) {
+                    ["home","creator/bulk","settings/general","settings/appearance","settings/engine","settings/data","help/privacy","help/changes"]) {
                     w.location.hash=path;
                     await paint();
                     const find=selector=>d.querySelector(selector);
                     check(A.currentRoute().page===path.split("/")[0] && find("main h1"),path);
+                    if (path==="creator/bulk") {
+                        const f=find("#bulk-players").elements;
+                        f.source.value="prefix";
+                        f.source.dispatchEvent(new w.Event("input",{bubbles:true}));
+                        check(!f.prefix.disabled && !f.count.disabled,"prefix and quantity");
+                    }
                     if (path.startsWith("settings")) check(d.querySelectorAll(".settings-tabs a").length===4,"settings tabs");
                     if (path==="settings/data") check(find("[data-management]").firstElementChild.contains(find("#community")),"generator first");
                     if (path==="settings/appearance") {
@@ -84,6 +90,8 @@ start.onclick=async()=>{
                         set(f.method,"library");
                         check(find("[data-personal]").disabled,"library disables custom profiles");
                         set(f.method,"fresh");
+                        set(f.strengthType,"weighted");
+                        check(!find("[data-distribution] [data-weights]").hidden && find("[data-weights]").hidden,"independent weights");
                         set(f.strengthType,"skill");
                         check(!find("[data-range]").hidden && f.lowestSkill.value==="1" && f.highestSkill.value==="20","skill range");
                         check(find("[data-estimate]").textContent.includes("1–20"),"summary");
@@ -91,6 +99,17 @@ start.onclick=async()=>{
                     for (const px of [1366,768,390,320]) {
                         frame.width=px;
                         await paint();
+                        const rect=name=>find('main [name="'+name+'"]').getBoundingClientRect();
+                        if (path==="creator/bulk") {
+                            check(rect("count").width<rect("style").width,"compact quantity "+px);
+                            check(Math.abs(rect("style").width-rect("group").width)<1,"equal style and category "+px);
+                        }
+                        if (path==="settings/general" && px>510) {
+                            const [move,capture,checkSound,end]=["soundMove","soundCapture","soundCheck","soundEnd"].map(rect);
+                            check(move.top===capture.top && checkSound.top===end.top && end.top>move.top &&
+                                move.left===checkSound.left && capture.left===end.left,"paired sound controls "+px);
+                            check(rect("fastMoves").top===rect("autosave").top,"aligned play options "+px);
+                        }
                         const overflow=d.documentElement.scrollWidth-d.documentElement.clientWidth;
                         const clipped=[...d.querySelectorAll("main .panel, main input, main select, main button, .mast-tools")].filter(el=>el.getBoundingClientRect().right>w.innerWidth+1);
                         check(overflow<=1 && !clipped.length,[lang,path,px,overflow,...clipped.map(el=>el.name||el.className)].join(" "));

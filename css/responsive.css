@@ -67,6 +67,7 @@
 }
 
 @media (max-width:860px) {
+    #settings-form .archive-options .note { grid-column:1/-1; }
     #settings-form .form-grid:not(.two), #community .engine-fields { grid-template-columns:repeat(2,minmax(0,1fr)); }
 }
 @media (max-width:700px) {
@@ -82,6 +83,8 @@
 }
 @media (max-width:510px) {
     #settings-form .form-grid, #settings-form .form-grid:not(.two), #community .form-grid, #community .engine-fields { grid-template-columns:minmax(0,1fr); }
+    #bulk-players .bulk-fields, #bulk-players [data-distribution] { grid-template-columns:minmax(0,1fr); }
+    #bulk-players :is(input:not([type=checkbox]),select) { min-height:38px; }
     #community .detail-list > div { gap:8px; overflow-wrap:anywhere; }
     .slogan { display:none; }
     .brand-name { font-size:clamp(17px,5.6vw,23px); }

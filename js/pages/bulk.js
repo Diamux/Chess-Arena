@@ -44,20 +44,20 @@
             <p class="page-intro">${tr("bulk.intro")}</p>
             <form class="stack" id="bulk-players">
                 ${A.panel("bulk.create", `<div class="stack">
-                    ${A.field("bulk.source", `<select name="source">${A.keyOption("prefix", "bulk.byPrefix", "prefix")}
+                    <div class="form-grid two bulk-fields">
+                        ${A.field("bulk.source", `<select name="source">${A.keyOption("prefix", "bulk.byPrefix", "prefix")}
                         ${A.nickOptions()}${A.keyOption("names", "bulk.byNames", "prefix")}</select>`)}
-                    <div class="form-grid two" data-bulk-prefix>
-                        ${A.field("bulk.prefix", '<input name="prefix" maxlength="36" value="Bot" required>')}
-                        ${A.numberField("count", "bulk.count", 6, 1, A.maxBulkPlayers)}
-                    </div>
-                    <div data-bulk-names hidden>${A.field("bulk.names", '<textarea name="names" rows="6" maxlength="51200" data-placeholder="bulk.namesHint"></textarea>')}</div>
-                    ${A.field("common.style", `<select name="style">${A.keyOption("mixed", "bulk.mixed", "mixed")}
+                        <div data-bulk-prefix class="bulk-quantity">
+                            ${A.field("bulk.prefix", '<input name="prefix" maxlength="36" value="Bot" required>')}
+                            ${A.numberField("count", "bulk.count", 6, 1, A.maxBulkPlayers)}
+                        </div>
+                        <div data-bulk-names hidden>${A.field("bulk.names", '<textarea name="names" rows="6" maxlength="51200" data-placeholder="bulk.namesHint"></textarea>')}</div>
+                        ${A.field("common.style", `<select name="style">${A.keyOption("mixed", "bulk.mixed", "mixed")}
                         ${A.styleOptions("mixed", false, true)}</select>`)}
-                    <div class="form-grid two">
-                    ${A.field("player.color", `<select name="theme">${["rotate","random","style"].map(key=>A.keyOption(key,"theme."+key,"rotate")).join("")}${A.colorOptions("")}</select>`)}
-                    ${A.field("player.avatar", `<select name="piece">${A.keyOption("auto","theme.rotate","auto")}${A.keyOption("none","player.noAvatar","auto")}
+                        ${A.field("player.category", `<select name="group">${A.store.data.categories.map(c=>A.option(c.id,A.categoryName(c.id),"other")).join("")}</select>`)}
+                        ${A.field("player.color", `<select name="theme">${["rotate","random","style"].map(key=>A.keyOption(key,"theme."+key,"rotate")).join("")}${A.colorOptions("")}</select>`)}
+                        ${A.field("player.avatar", `<select name="piece">${A.keyOption("auto","theme.rotate","auto")}${A.keyOption("none","player.noAvatar","auto")}
                         ${A.avatars.map(code=>A.option(code,A.t("piece."+code[1].toLowerCase())+" · "+A.t(code[0]==="w"?"common.white":"common.black"),"auto")).join("")}</select>`)}
-                    ${A.field("player.category", `<select name="group">${A.store.data.categories.map(c=>A.option(c.id,A.categoryName(c.id),"other")).join("")}</select>`)}
                     </div>
                     <fieldset class="fieldset" data-palette><legend>${tr("theme.palette")}</legend>${A.swatches("palette","",true)}</fieldset>
                     ${A.distributionFields()}

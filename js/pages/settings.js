@@ -7,34 +7,39 @@
         const current = A.store.data.settings;
         const checks = (keys, prefix) => keys.map(name => A.toggle(name, prefix + name, current[name])).join("");
         const options = (keys, prefix, selected) => keys.map(key => A.keyOption(key, prefix + key, selected)).join("");
-        const general = `<div class="form-grid">
+        const general = `<div class="form-grid two">
             ${A.field("practice.name", '<input name="profileName" maxlength="48" value="' + A.escape(current.profileName || "") + '">')}
             ${selection("lang", "settings.language", A.i18n.languages().map(id => A.option(id, A.i18n.languageName(id), A.i18n.language)).join(""))}
         </div>`;
-        const game = `<div class="form-grid">
+        const game = `<div class="form-grid two">
             ${selection("arena", "settings.defaultArena", A.arenaOptions(current.arena))}
             ${selection("tempo", "settings.defaultTempo", "")}
-            ${selection("switchDelay","watch.delay",[0,1,3,5,10].map(n=>A.option(n,n ? n+" s" : A.t("watch.now"),current.switchDelay)).join(""))}
-            ${A.toggle("fastMoves","watch.fast",current.fastMoves)}
             ${selection("speed", "settings.defaultSpeed", A.speedOptions(current.speed))}
-            ${selection("detail","archive.detail",options(["eco","standard","full"],"archive.",current.detail))}
+            ${selection("switchDelay","watch.delay",[0,1,3,5,10].map(n=>A.option(n,n ? n+" s" : A.t("watch.now"),current.switchDelay)).join(""))}
+        </div><div class="form-grid two settings-checks">
+            ${A.toggle("fastMoves","watch.fast",current.fastMoves)}
             ${checks(["autosave"], "settings.")}
-        </div><p class="note">${tr("archive.hint")}</p>`;
-        const appearance = `<div class="form-grid">
+        </div><div class="form-grid two archive-options">
+            ${selection("detail","archive.detail",options(["eco","standard","full"],"archive.",current.detail))}
+            <p class="note">${tr("archive.hint")}</p>
+        </div>`;
+        const appearance = `<div class="form-grid two">
             ${selection("season","season.title",options(["auto","classic","spring","summer","autumn","winter","christmas","halloween","easter"],"season.",current.season))}
-            ${A.toggle("ornaments","season.ornaments",current.ornaments)}
-            ${A.toggle("snowfall","season.snow",current.snowfall)}
+            <div class="settings-checks">
+                ${A.toggle("ornaments","season.ornaments",current.ornaments)}
+                ${A.toggle("snowfall","season.snow",current.snowfall)}
+            </div>
         </div><div class="theme-preview" aria-hidden="true"><strong>SzachArena.pl</strong></div>`;
         const board = `<div class="form-grid two">
             ${selection("boardTheme", "settings.boardTheme", options(["green", "wood", "gray"], "theme.", current.boardTheme))}
             ${selection("pieceStyle", "settings.pieceStyle", options(["classic", "sepia"], "pieceStyle.", current.pieceStyle))}
             ${A.numberField("boardSize", "settings.boardSize", current.boardSize, 260, 640)}
             ${A.numberField("animationMs", "settings.animationMs", current.animationMs, 0, 450)}
-        </div><div class="form-grid two board-checks">
+        </div><div class="form-grid two settings-checks">
             ${checks(["animation", "highlight", "checkHighlight", "coordinates"], "settings.")}
         </div>`;
         const audio = `<div class="stack">
-            <div class="form-grid">${checks(["soundMove", "soundCapture", "soundCheck", "soundEnd"], "settings.")}</div>
+            <div class="form-grid two settings-checks">${checks(["soundMove", "soundCapture", "soundCheck", "soundEnd"], "settings.")}</div>
             <div class="audio-preview">
                 ${A.field("settings.volume", `<span class="audio-volume-control">
                     <input type="range" id="sound-volume" name="volume" min="0" max="100" value="${current.volume}">

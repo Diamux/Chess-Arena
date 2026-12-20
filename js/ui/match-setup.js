@@ -54,7 +54,7 @@
             if (f.strengthType) {
                 const range=!fixed && mode!=="weighted";
                 form.querySelector("[data-range]").hidden=!range;
-                form.querySelector("[data-weights]").hidden=mode!=="weighted";
+                form.querySelector("[data-distribution] [data-weights]").hidden=mode!=="weighted";
                 for (const [i,field] of [f.lowestSkill,f.highestSkill].entries()) {
                     field.disabled=!range;
                     const elo=mode==="elo";
