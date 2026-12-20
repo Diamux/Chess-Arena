@@ -69,6 +69,13 @@ start.onclick=async()=>{
                                 check(w.getComputedStyle(square).backgroundColor===colour,theme+" independent of "+option.value);
                             }
                         }
+                        const html=d.documentElement;
+                        const {scheme,contrast}=html.dataset;
+                        html.dataset.scheme="dark";
+                        html.dataset.contrast="high";
+                        const button=w.getComputedStyle(find('[data-action="sample-move"]'));
+                        check(button.color==="rgb(255, 255, 255)" && button.backgroundColor==="rgb(8, 13, 20)","dark high contrast buttons");
+                        Object.assign(html.dataset,{scheme,contrast});
                         change("contrast","high");
                         check(w.getComputedStyle(sample.querySelector(".dark-square")).backgroundColor==="rgb(81, 103, 127)","contrast preview");
                         check(sample.querySelectorAll(".square").length===64 && sample.querySelector(".check"),"sample check");

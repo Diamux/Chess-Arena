@@ -89,8 +89,8 @@
 [data-contrast=high] :is(.match-player.black a, .panel-head a) { color: #fff; }
 [data-contrast=high] :is(.btn:not([aria-pressed=true]), .roster-pick, .roster-pick:has(input:checked)) {
     color: var(--ink);
-    background: #fff;
-    border-color: #4d5b70;
+    background: var(--paper);
+    border-color: var(--line);
     box-shadow: none;
 }
 [data-contrast=high] .btn.primary:not([aria-pressed=true]) { color: #fff; background: #003e85; border-color: #003e85; }
@@ -137,7 +137,7 @@
     --line:#687960; --line-light:#495943; --link:#aad5fa; --deep:#d2e7b9; --green:#9fca7f;
     background:#171c16 radial-gradient(#60745a38 .7px, transparent .8px) 0 0/4px 4px;
 }
-:root[data-scheme=dark][data-contrast=high] {
+:root[data-scheme=dark][data-season][data-contrast=high] {
     --paper:#080d14; --soft:#101921; --pale:#19283b; --ink:white; --muted:#eff6ff;
     --deep:white; --line:white; --line-light:#aac3df; --link:#93d3ff; background:black;
 }
