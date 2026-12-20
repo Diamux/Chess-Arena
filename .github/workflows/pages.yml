@@ -7,11 +7,12 @@ on:
 
 permissions:
   contents: read
+  actions: read
   pages: write
   id-token: write
 
 concurrency:
-  group: pages
+  group: chess-arena-publish
   cancel-in-progress: false
 
 jobs:
@@ -41,5 +42,17 @@ jobs:
       - uses: actions/upload-pages-artifact@v4
         with:
           path: site
+      - name: Wait for branch-based Pages deployment if enabled
+        timeout-minutes: 10
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          while true; do
+            pending=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs?event=dynamic&head_sha=$GITHUB_SHA" \
+              --jq '.workflow_runs[] | select(.name == "pages build and deployment" and .status != "completed") | .id')
+            if [ -z "$pending" ]; then break; fi
+            echo "Waiting for Pages run $pending"
+            sleep 10
+          done
       - uses: actions/deploy-pages@v4
         id: deploy
