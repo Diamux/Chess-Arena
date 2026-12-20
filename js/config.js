@@ -33,7 +33,7 @@
             season:"auto", ornaments:true, snowfall:true, boardTheme: "green", pieceStyle: "classic", boardSize: 440, animation: true,
             contrast: "system", textSize: "normal", motion: "system", tables: 0, searchThreads: 1,
             animationMs: 140, highlight: true, checkHighlight: true, coordinates: true,
-            soundMove: false, soundCapture: false, soundCheck: false, soundEnd: false, volume: 35,
+            soundMove: true, soundCapture: true, soundCheck: true, soundEnd: true, volume: 35,
             engine: null, folders: { arenas: true, players: true, stars:true }
         }
     };
