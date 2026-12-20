@@ -22,7 +22,13 @@
         </div><div class="settings-checks game-checks">
             ${A.toggle("fastMoves","watch.fast",current.fastMoves)}
             ${checks(["autosave"], "settings.")}
-        </div>`;
+        </div><details class="info"><summary>${tr("evo.title")}</summary><div class="details-body stack">
+            <div class="form-grid two">
+            ${selection("memory","evo.memory",options(["economy","standard","extended"],"evo.",current.memory))}
+            ${selection("evolutionMode","evo.event",options(["frozen","round","continuous"],"evo.",current.evolutionMode))}
+            </div>${checks(["freeze","bookMemory","errorMemory","adapt","autoStudy"],"evo.")}
+            ${A.note("evo.studyHint")}
+        </div></details>`;
         const look = (name,prefix=name) => selection(name,"settings."+name,options(A.looks[name],prefix+".",current[name]));
         const appearance = `<div class="form-grid two">
             ${look("scheme")}
@@ -90,6 +96,7 @@
             ${A.note("guide.backup")}
             <div class="actions">
                 ${A.btn("settings.backup", "backup", "", "download")}
+                ${A.store.upgradeCopy ? A.btn("evo.backup","upgrade-backup","","download") : ""}
                 ${window.CompressionStream && window.DecompressionStream ? A.btn("archive.compressed","compressed","","download") : ""}
                 <label class="btn button-file">${A.icon("archive")}${tr("settings.restore")}
                     <input type="file" accept=".json,.sza,application/json" data-import-backup data-aria="settings.restore"></label>
@@ -296,10 +303,10 @@
             A.formError(form, null);
             try {
                 const patch = { ...appearanceValues(), profileName: fields.profileName.value.trim() };
-                for (const name of ["detail","lang","arena","tempo"]) patch[name] = fields[name].value;
+                for (const name of ["memory","evolutionMode","detail","lang","arena","tempo"]) patch[name] = fields[name].value;
                 for (const name of ["switchDelay","speed", "volume", "tables"]) patch[name] = Number(fields[name].value);
                 if (!fields.searchThreads.disabled) patch.searchThreads = Math.min(A.searchThreadLimit(), Number(fields.searchThreads.value));
-                for (const name of ["fastMoves","autosave",
+                for (const name of ["freeze","bookMemory","errorMemory","adapt","autoStudy","fastMoves","autosave",
                     "soundMove", "soundCapture", "soundCheck", "soundEnd"]) patch[name] = fields[name].checked;
                 patch.engine = A.engineFromForm(form, current.engine || A.defaults.engine);
                 await A.store.settings(patch);
@@ -352,6 +359,7 @@
                         finally { changingData=false; display(); }
                     }
                 }
+                else if(action==="upgrade-backup" && A.store.upgradeCopy)A.download("SzachArena-before-3.sza",A.store.upgradeCopy,"application/octet-stream");
                 else if (action === "backup" || action==="compressed") {
                     if (changingData) return;
                     changingData=true;

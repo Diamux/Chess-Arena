@@ -63,6 +63,7 @@
                     ${A.distributionFields()}
                     <details class="info"><summary>${tr("creator.engine")}</summary><div class="details-body">
                         ${A.engineFields(defaults)}
+                        ${A.growthField()}
                     </div></details>
                 </div>`, { icon: "pen" })}
                 ${A.panel("bulk.preview", '<div data-bulk-preview></div>', { icon: "people", flush: true })}
@@ -143,6 +144,7 @@
                         const preset = custom ? "custom" : style;
                         if (!A.own(A.presets, preset)) A.fail("error.data");
                         const player = A.makePlayer(name, preset, engineFor(input, i));
+                        player.growth=fields.growth.value;
                         if (custom) player.personality = A.clone(custom.personality);
                         Object.assign(player, appearance(i,style));
                         return A.checkedPlayer(player);

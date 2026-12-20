@@ -107,6 +107,10 @@
                     ${A.toggle("randomLook","sim.look",false)}</div>
                 <fieldset class="stack fieldset" data-personal>
                     ${A.field("common.style",'<select name="playstyle">'+A.keyOption("mixed","bulk.mixed","mixed")+A.keyOption("weighted","sim.styleMix","mixed")+A.styleOptions("mixed",false,!!A.store)+'</select>')}
+                    <details class="info"><summary>${A.label("evo.title")}</summary><div class="details-body">
+                        ${A.growthField()}
+                        ${A.field("evo.start",'<select name="startXP">'+[0,100,500,1000].map(n=>A.option(n,A.num(n),0)).join("")+'</select>')}
+                        ${A.toggle("randomTemper","evo.random",false)}</div></details>
                     <div data-style-mix hidden class="form-grid three">${A.simStyles.map((k,i)=>A.numberField("mix"+i,"style."+k,1,0,100)).join("")}</div>
                     ${A.distributionFields()}
                     <p class="note" data-strength-help></p>
@@ -216,6 +220,9 @@
             o.matchmaking={target50:mode==="target",initial:maximum,maximum};
             if (o.liveOnly && o.rotation) o.tempo="depth4";
             if (o.fresh && ["mix","new"].includes(o.source)) {
+                o.growth=f.growth.value;
+                o.startXP=+f.startXP.value;
+                o.randomTemper=f.randomTemper.checked;
                 o.style=f.playstyle.value;
                 if (o.style==="weighted") {
                     o.mix=A.simStyles.map((_,i)=>+f["mix"+i].value);

@@ -9,6 +9,7 @@
     const directions = { b: diagonals, r: lines, q: king, k: king, n: knight };
     function side(board, color) {
         const attacked = new Int16Array(64);
+        const strength=new Float32Array(64);
         const files = Array(8).fill(0);
         const pawns = [];
         let material = 0, mobility = 0, activity = 0, kingSquare = -1;
@@ -30,6 +31,7 @@
                     if (a < 0 || a > 7 || b < 0 || b > 7) break;
                     const square = a + b * 8;
                     attacked[square]++;
+                    strength[square]+=({p:1,n:1.5,b:1.5,r:2,q:2.5,k:0.5})[type];
                     if (board[square]?.color !== color && type !== "p") {
                         mobility++;
                         activity += a > 1 && a < 6 && b > 1 && b < 6 ? 1 : 0.3;
@@ -38,7 +40,7 @@
                 }
             }
         });
-        return { attacked, material, activity, mobility, kingSquare, files, pawns };
+        return { strength, attacked, material, activity, mobility, kingSquare, files, pawns };
     }
     function pressure(attacker, defender) {
         const x = defender.kingSquare % 8, y = Math.floor(defender.kingSquare / 8);
@@ -60,10 +62,38 @@
         }
         return rankProgress - weakness - active.files.reduce((sum, count) => sum + Math.max(0, count - 1), 0);
     }
+    function profile(board,own,other,color) {
+        const dir=color==="w"?-1:1, k=own.kingSquare, file=k%8;
+        let space=0,shield=0,targets=0,loose=0,passed=0,blocked=0,lines=0,support=0;
+        for(let x=Math.max(0,file-1);x<=Math.min(7,file+1);x++){
+            const p=board[k-file+x+dir*8];
+            shield+=Number(p?.type==="p" && p.color===color)-Number(!own.files[x]);
+        }
+        for(const [x,y] of own.pawns){
+            const progress=dir*(y-(dir===1?1:6));
+            if(!other.pawns.some(([a,b])=>Math.abs(a-x)<=1 && (b-y)*dir>0))passed+=progress+1;
+            if(board[x+8*(y+dir)]?.type==="p")blocked++;
+        }
+        for(let i=0;i<64;i++){
+            const p=board[i];
+            if(own.attacked[i] && (Math.floor(i/8)-3.5)*dir>0)space++;
+            if(!p)continue;
+            if(p.color!==color){
+                if(own.attacked[i] && p.type!=="p" && p.type!=="k")targets+=other.attacked[i]?0.5:2;
+            }else{
+                if(p.type==="r" && !own.files[i%8])lines+=other.files[i%8]?1:2;
+                if(own.attacked[i])support++;
+                if(other.attacked[i] && !own.attacked[i])loose+=values[p.type]/320;
+            }
+        }
+        return {space,shield,targets,loose,passed,blocked,lines,support};
+    }
     A.features = (game, color) => {
         const board = game.board().flat();
         const active = side(board, color), passive = side(board, A.opponent(color));
         return {
+            ...profile(board,active,passive,color),
+            threat:active.strength[passive.kingSquare], exposure:passive.strength[active.kingSquare],
             phase: board.reduce((n, p) => n + ({ q: 4, r: 2, b: 1, n: 1 }[p?.type] || 0), 0),
             kingCenter: -Math.abs(active.kingSquare % 8 - 3.5) - Math.abs(Math.floor(active.kingSquare / 8) - 3.5),
             material: active.material - passive.material, defense: -pressure(passive, active),

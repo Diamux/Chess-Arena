@@ -1,6 +1,22 @@
-# Chess Arena · SzachArena 2.20.0
+# Chess Arena · SzachArena 3.0.0
 
 A local chess club for autonomous Stockfish matches, tournaments and casual practice. The interface supports Polish and English.
+
+## New in 3.0.0 · Playing styles and learning
+
+The club still runs offline. Open **Players → Player Creator** to choose a style and up to two specialities. Expand Temperament for intensity, risk, complexity, randomness and fighting spirit. The old sliders remain under Advanced. Saved custom presets retain the base style and its specialities. Perfect always accepts the engine move, including at a reduced engine strength.
+
+**Why this move? → Advanced** shows the current plan, how many moves qualified, the engine shortlist and legal move counts, and the influence of style and memory. Stockfish supplies the candidates. MultiPV 1 leaves no choice. A fixed MultiPV is the default. Optional search policies vary the width according to phase, check and search budget. Fast searches of depth 3 or less limit deviations to 18 cp. The ceiling applies to the reported search, so a deeper search can still disagree. Experimental strength adjustment permits small improvements over a limited engine choice. It has no Elo calibration.
+
+**Player → Learning and experience** shows game equivalents, practice counts and recent memories. Style signal counts eligible decisions that increased pressure, improved safety, gained centre control or expressed the corresponding profile trait. It is a frequency, not a quality grade. The statistics page compares points by base style in games played on this device. The default club Elo still includes rated library games. The source selector on the leaderboard can recompute standings from just the games calculated by Stockfish.
+
+Experience affects the cost of choosing weaker moves. The opening book learns from the first fourteen plies. After five games against an opponent, recorded pressure and exchange tendencies can influence future decisions. Manual post-game review and optional idle review can teach a player to avoid a specific move after a loss of at least 65 cp. A later review below 25 cp clears the warning. The engine weights and the player's base style remain unchanged. No points are added directly to the rating.
+
+**Settings → General → Learning and experience** controls the memory budget, global freeze, repertoire, review and opponent memory. Automatic study is off by default. When enabled it considers selected deviations in a bounded queue and uses one local engine while the club is idle. Turn it off to pause. In live tournaments the default settles a round in fixture order. Frozen tournaments skip learning. AutoArena applies results in schedule order between sets of disjoint pairings. Fresh games can vary temperament and start with simulated experience, without invented game history.
+
+A rated game contributes one game equivalent, casual play half, fast mode 0.35. Imports, interrupted games and library templates give none. The three growth rates scale the experience effect, which saturates at 5,000 equivalents. New playing revisions and copies start fresh. The reset action clears only the player's memory and experience. Keep a backup before editing a playing profile.
+
+**Compatibility.** Keep a full .sza backup before upgrading. Existing v2 data stays in place. When possible the app prepares a temporary pre-upgrade .sza copy. Download it from Settings → Data before reloading or closing the tab. Old profiles resolve their style lazily and old games keep their original moves. Existing players can start fresh or reconstruct experience from current-revision games on their player page. Compact games without decision logs cannot restore missing observations. Only use one version of the app at a time. Older clients may discard the new fields.
 
 ## New in 2.20.0 · Night at the club
 
@@ -144,3 +160,5 @@ Open tests/index.html to run the regression suite. In a separate browser profile
 ## License
 
 The original Chess Arena code is licensed under the [GNU General Public License, version 3 only](LICENSE) (GPL-3.0-only). The application is provided without warranty. Bundled Stockfish, chess.js and the chess piece images retain their own licenses. See [component notices and corresponding source](LICENSES.md) for attribution and redistribution details.
+
+See the [personality lab and release measurements](tests/EVOLUTION.md) for the comparison protocol and limitations.

@@ -36,7 +36,7 @@
             share * complexity * Math.min(1.7, (ply - 6) / 8);
         return Math.max(1, Math.floor(Math.min(safe, left / 8, share * 2, limit)));
     };
-    A.goCommand = (control, clock, remaining, engine, color = "w", ply = 0, legal = 20, fast = false) => {
+    A.goCommand = (control, clock, remaining, engine, color = "w", ply = 0, legal = 20, fast = false, mind) => {
         const limits = Object.create(null);
         if (control.search) limits[control.search.mode] = control.search.value;
         if (engine.searchMode !== "clock") {
@@ -53,7 +53,10 @@
             const cap = engine.searchMode === "clock"
                 ? A.clockBudget(base, remaining[color], clock.increment, ply, legal)
                 : A.timedSearchBudget(base, remaining[color], clock.increment, ply);
-            limits.movetime = Math.min(limits.movetime || Infinity, cap);
+            // Experienced clock players keep a small extra reserve in time trouble.
+            const reserve=engine.searchMode==="clock" && remaining[color]<base/5 && mind?.career ?
+                Math.min(0.1,mind.career.skills[6]/5000)*Math.min(1,mind.progress) : 0;
+            limits.movetime = Math.min(limits.movetime || Infinity, Math.max(1,Math.floor(cap*(1-reserve))));
             softStop = limits.movetime + 100;
         }
         for (const [mode, value] of Object.entries(limits)) tokens.push(mode, value);
@@ -117,6 +120,8 @@
                 startedAt: nowISO(), endedAt: null, status: "in_progress", result: null, termination: null,
                 moves: [], finalClocks: this.clock.snapshot(), imported: false
             };
+            this.minds=A.minds(white,black,A.store.data.players,A.store.data.settings,A.isAutomated(plan)&&A.store.data.settings.fastMoves);
+            this.record.evolution=A.recordEvolution(this.minds,this.minds.w.fast);
             if (plan.event) this.record.event = plan.event;
             if (plan.source === "autoplay") {
                 this.record.source = plan.source;
@@ -146,6 +151,7 @@
             try {
                 const color = this.game.turn();
                 this.engine = new A.Stockfish(this.record.runtime.backend === "threaded");
+                this.width=this.searchProfiles[color].multiPV;
                 const info = await this.engine.init(this.searchProfiles[color], this.record.runtime.threads);
                 if (gen !== this.generation || !this.live) return;
                 if (info.name !== this.record.engineVersion) A.fail("error.engineResponse");
@@ -204,16 +210,18 @@
                 this.deadline = setTimeout(checkDeadline, Math.ceil(left));
             }
             try {
-                if (this.engineSide !== color && this.resetBetweenSides) {
-                    await engine.configure(this.searchProfiles[color], this.record.runtime.threads, true);
+                const multiPV=A.searchWidth(profile.engine,this.minds[color],this.game,legal);
+                if ((this.engineSide !== color && this.resetBetweenSides) || this.width!==multiPV) {
+                    await engine.configure({...this.searchProfiles[color],multiPV}, this.record.runtime.threads, this.engineSide!==color && this.resetBetweenSides);
+                    this.width=multiPV;
                     if (generation !== this.generation || !this.live || this.pulse()) return;
                     this.engineSide = color;
                 }
                 const remaining = this.clock.snapshot(), timeLeft = remaining[color];
                 if (timeLeft === 0) { this.flag(color); return; }
-                const request = A.goCommand(this.record.control, this.clock, remaining, profile.engine, color, this.record.moves.length, legal, A.isAutomated(this.record) && A.store.data.settings.fastMoves);
+                const request = A.goCommand(this.record.control, this.clock, remaining, profile.engine, color, this.record.moves.length, legal, this.minds[color].fast,this.minds[color]);
                 const reply = await engine.analyze({
-                    position, ...request, expected: Math.min(profile.engine.multiPV, legal), generation,
+                    position, ...request, expected: Math.min(multiPV, legal), generation,
                     timeout: timeLeft === null ? 120000 : Math.min(Math.ceil(timeLeft) + 1000, request.softStop + 1200),
                     onInfo: info => {
                         if (this.generation !== generation || !info.score || !info.pv) return;
@@ -232,7 +240,7 @@
                 if (this.generation !== reply.generation || !this.live || this.pulse()) return;
                 if (this.clock.read(color) === 0) { this.flag(color); return; }
                 const selected = A.selectMove(this.game, reply, profile.personality, this.record.seed,
-                    this.record.moves.length, this.positions, profile.engine);
+                    this.record.moves.length, this.positions, profile.engine,this.minds[color]);
                 if (!selected) { this.interrupt("illegal"); return; }
                 const settledAt = performance.now();
                 if (this.clock.read(color, settledAt) === 0) { this.flag(color); return; }

@@ -314,6 +314,7 @@
         }
     }
     setInterval(updateTableClocks,1000);
+    setInterval(()=>{if(!document.hidden)void A.studyNext().catch(error=>console.warn("Review deferred",error));},5000);
     A.gameChanged.on(({ kind }) => {
         if (["phase", "finish", "saved"].includes(kind)) {
             updateSidebarCounts();
@@ -332,5 +333,6 @@
     navigate();
     renderStatus();
     void A.probeEngine();
+    if(A.store.upgradeCopy || A.store.upgradeWarning)A.notice(A.store.upgradeCopy?"evo.backupReady":"evo.backupWarning",A.store.upgradeWarning?"warn":undefined);
     A.wakeAutomation();
 })(Arena);

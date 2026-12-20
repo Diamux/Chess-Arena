@@ -43,6 +43,7 @@
     A.keyOption = (value, key, selected) => A.option(value, A.t(key), selected, key);
     A.arenaOptions = (selected, includeCustom = true) => Object.keys(A.arenas).filter(id => includeCustom || id !== "custom")
         .map(id => A.option(id, A.arenaName(id), selected, id === "custom" ? "arena.custom" : "")).join("");
+    A.growthField=selected=>A.field("evo.growth",'<select name="growth">'+["off","light","standard","extended"].map(k=>A.keyOption(k,"evo."+k,selected||"standard")).join("")+'</select>');
     A.styleOptions = (selected, all = false, includeSaved = false) => {
         const group = (key, options) => `<optgroup label="${A.txt(key)}" data-group-label="${key}">${options}</optgroup>`;
         const builtIn = Object.entries(A.presetGroups).map(([name, ids]) => group("preset.group." + name,

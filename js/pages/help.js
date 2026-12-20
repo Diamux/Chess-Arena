@@ -13,6 +13,7 @@
         const title = tab => tab==="help" ? "nav.help" : tab==="changes" ? "changes.title" : "help."+tab;
         const key = page==="changes"?"changes.journal":title(page);
         const releases=[
+            ["3.0.0","Evolution","2026-12-20","",["add:evolution"]],
             ["2.20.0","Night","2026-12-20","94f71a851ad1f11d2bcd9f83ea48a9b439d8f985",["add:night","improve:access","fix:coords"]],
             ["2.19.1","Forms","2026-12-20","50850e4ebe32f3a55dfb134e93e542d56121deae",["improve:formsLayout","fix:formsCache"]],
             ["2.19.0","Auto","2026-12-20","e0e91b7c1f78d6d2682665d0525fdfbfddad24fa",["add:autoPlay","add:autoWatch","improve:autoStats","fix:autoLimits"]],
@@ -37,7 +38,7 @@
                         const [kind,body]=note.split(":");
                         return `<li><strong class="note-${kind}">${tr("changes."+kind)}</strong> · ${tr("changes."+body)}</li>`;
                     }).join("")}</ul>
-                    <a href="${url}" target="_blank" rel="noopener noreferrer">${tr("changes.code")} · ${sha.slice(0,8)} ↗</a></details>`;
+                    ${sha?`<a href="${url}" target="_blank" rel="noopener noreferrer">${tr("changes.code")} · ${sha.slice(0,8)} ↗</a>`:""}</details>`;
             }).join("")+'</div>';
         const guide={start:"battle",autoplay:"queues/new",time:"arenas",ranks:"leaderboard",profiles:"creator",
             styles:"players",events:"tournaments/new",generator:"settings/tools",metrics:"statistics",data:"settings/data",restore:"settings/data",exports:"settings/data",erase:"settings/data",memory:"settings/data",policyDate:"help/changes"};

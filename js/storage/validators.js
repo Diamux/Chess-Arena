@@ -51,6 +51,11 @@
     A.checkedPersonality = raw => {
         object(raw);
         return {
+            ...(raw.base==null ? {} : {
+                base:choice(raw.base,[...A.archetypes,"perfect"]),
+                focus:[...new Set(array(raw.focus,2).map(k=>choice(k,A.specialties)))],
+                intensity:value(raw.intensity,0,100),complexity:value(raw.complexity,0,100),fight:value(raw.fight,0,100)
+            }),
             preset: choice(raw.preset, Object.keys(A.presets)),
             ...Object.fromEntries(A.traits.map(key => [key, value(raw[key], 0, 100)])),
             maxEvaluationLossCp: value(raw.maxEvaluationLossCp, 0, 400)
@@ -75,6 +80,10 @@
             ...(raw.favorite != null && flag(raw.favorite) ? { favorite: true } : {}),
             category: id(raw.category), color: color(raw.color ?? A.profileColors[0]), archived: flag(raw.archived ?? false),
             createdAt: date(raw.createdAt), updatedAt: date(raw.updatedAt),
+            ...(raw.career ? {career:A.checkedCareer(raw.career)} : {}),
+            ...(raw.growth ? {growth:choice(raw.growth,["off","light","standard","extended"])} : {}),
+            ...(raw.analysisMode ? {analysisMode:choice(raw.analysisMode,["native","economy","balanced","quality"])} : {}),
+            ...(raw.adaptive!=null ? {adaptive:flag(raw.adaptive)} : {}),
             ...config(raw), revisions: revisions.sort((a, b) => a.revision - b.revision)
         };
     };
@@ -240,11 +249,17 @@
     function explanation(raw, selected) {
         if (!raw) return null;
         if (raw.uci !== selected) A.fail("error.move");
+        if(raw.decision && raw.decision.observed?.length!==8)A.fail("error.data");
         const traits = {};
         for (const trait of A.traits) {
             if (raw.traits?.[trait] != null) traits[trait] = value(raw.traits[trait], -1000, 1000);
         }
         return {
+            ...(raw.decision ? {decision:{
+                plan:choice(raw.decision.plan,A.plans),
+                ...Object.fromEntries(["legal","rows","choices","philosophy","strategy","specialty","learned"].map(k=>[k,value(raw.decision[k],-500,500)])),
+                observed:array(raw.decision.observed,8).map(n=>value(n,-100000,100000))
+            }}:{}),
             ...(raw.single==null?{}:{single:flag(raw.single)}), uci: selected, best: uci(raw.best), bestScore: score(raw.bestScore), selectedScore: score(raw.selectedScore),
             loss: measured(raw.loss), reason: choice(raw.reason, ["perfect", "personality", "fallback", "limited", "kept", "rookie"]),
             bonus: value(raw.bonus, -10000, 10000), risk: value(raw.risk, 0, 10000), noise: value(raw.noise, -1000, 1000), traits,
@@ -359,6 +374,8 @@
             schemaVersion: A.schemaVersion, id: id(raw.id), arenaId, rated: flag(raw.rated), control, initialFen,
             white: snapshot(raw.white), black: snapshot(raw.black), engineVersion: word(raw.engineVersion, 100),
             seed: word(raw.seed, 96), startedAt, endedAt, status, result, termination, moves, finalClocks,
+            ...(raw.evolution?{evolution:{...(raw.evolution.round!=null?{round:value(raw.evolution.round,0,1e9)}:{}),version:choice(raw.evolution.version,[2]),fast:flag(raw.evolution.fast),
+                w:value(raw.evolution.w,0,1e12),b:value(raw.evolution.b,0,1e12)}}:{}),
             imported: flag(raw.imported ?? false)
         };
         if (raw.event != null) {
@@ -414,6 +431,9 @@
         for (const key of ["tint","outside","outline","underline","strongFocus","symbols","snowfall","ornaments","autosave", "animation", "highlight", "checkHighlight", "coordinates", "soundMove", "soundCapture", "soundCheck", "soundEnd"]) {
             if (A.own(raw, key)) settings[key] = flag(raw[key]);
         }
+        for(const k of ["freeze","bookMemory","errorMemory","adapt","autoStudy"])if(raw[k]!=null)settings[k]=flag(raw[k]);
+        if(raw.memory!=null)settings.memory=choice(raw.memory,["economy","standard","extended"]);
+        if(raw.evolutionMode!=null)settings.evolutionMode=choice(raw.evolutionMode,["round","frozen","continuous"]);
         if (raw.detail != null) settings.detail = choice(raw.detail, ["eco","standard","full"]);
         if (raw.profileName) settings.profileName = word(raw.profileName, 48);
         settings.lang = raw.lang == null ? null : choice(raw.lang, A.i18n.languages());

@@ -693,6 +693,72 @@
         check(pick(100).uci === "e4d5" && pick(0).uci === "f3g4");
         check(A.materialChange({ color: "w", captured: "r", promotion: "q" }, "w") === 1300);
     });
+    test("Custom styles preserve the original plan, specialties and all temperament settings",()=>{
+        const original=A.presets.king_hunter;
+        const copy=A.checkedPersonality({...original,...A.identity(original),preset:"custom"});
+        check(A.same(A.identity(original),A.identity(copy)));
+        expectError(()=>A.checkedPersonality({...copy,focus:["bad"]}),"error.data");
+        const game=new Chess(), analysis={bestmove:"e2e4",rows:["e2e4","d2d4","b1c3"].map(uci=>
+            ({pv:[uci],score:{kind:"cp",value:20,bound:null}}))};
+        const choose=p=>A.selectMove(game,analysis,p,"test",0,position(game),A.defaults.engine);
+        check(A.same(choose(copy),choose(original)));
+        check(choose(copy).decision.plan==="attack");
+        check(A.searchWidth(A.defaults.engine,{mode:"quality"},game,20)===8);
+        check(A.searchWidth(A.defaults.engine,{mode:"quality",fast:true},game,20)===4);
+        check(A.searchWidth({...A.defaults.engine,multiPV:1},{mode:"quality"},game,20)===1);
+        for(let i=0;i<100;i++)check(A.selectMove(game,analysis,A.presets.perfect,String(i),0,position(game),
+            {strengthMode:"rookie"}).uci==="e2e4");
+    });
+    test("Learning requires a finished real game and reviews change decisions without modifying DNA",()=>{
+        const player=A.makePlayer("Ares","aggressive"), rival=A.makePlayer("Kai","defensive");
+        const players=[player,rival], white=A.snapshot(player),black=A.snapshot(rival),game=new Chess();
+        const settings={...A.defaults.settings,bookMemory:false};
+        const analysis={bestmove:"a2a3",rows:["a2a3","h2h3"].map(uci=>({pv:[uci],score:{kind:"cp",value:0,bound:null}}))};
+        const choose=()=>A.selectMove(game,analysis,player.personality,"seed",0,position(game),player.engine,
+            A.minds(white,black,players,settings).w);
+        const first=choose(), record={white,black,rated:true,initialFen:A.startFen,status:"finished",control:{},
+            moves:[{uci:first.uci,why:first}],evolution:{version:2},review:{rows:[{lossCp:180}]}};
+        for(const patch of [{sample:0},{imported:true},{status:"interrupted"},{status:"in_progress"},{evolution:null}])
+            A.learn(players,settings,{...record,...patch});
+        A.learn(players,{freeze:true},record);
+        check(!player.career);
+        A.learn(players,settings,record);
+        check(player.career.xp===100 && choose().uci===first.uci);
+        A.learn(players,settings,record,true);
+        check(player.career.games===1 && player.career.errors.length===1 && choose().uci!==first.uci);
+        check(A.same(white,A.snapshot(player)) && A.same(A.checkedPlayer(player).career,player.career));
+        const corrupted=A.clone(player);
+        corrupted.career.queue=[["invalid","e2e4",0]];
+        expectError(()=>A.checkedPlayer(corrupted),"error.fen");
+        settings.errorMemory=false;
+        check(choose().uci===first.uci);
+        player.growth="off";
+        A.learn(players,settings,record);
+        check(player.career.games===1);
+    });
+    test("Five thousand training updates preserve personality, bound progress and retain a reproducible snapshot",()=>{
+        const p=A.makePlayer("Atlas","positional"), q=A.makePlayer("B","perfect");
+        const white=A.snapshot(p),black=A.snapshot(q),players=[p,q],settings=A.defaults.settings;
+        const m={white,black,rated:true,status:"finished",initialFen:A.startFen,control:{},result:"1-0",
+            evolution:{version:2},moves:[{uci:"e2e4",why:{loss:2}}]};
+        for(let n=0;n<5000;n++)A.learn(players,settings,m);
+        const ctx=A.minds(white,black,players,settings);
+        check(ctx.w.progress===1 && p.career.xp===500000 && p.career.book.length===1 && p.career.book[0][2]===5000);
+        check(!q.career && A.same(A.snapshot(p),white) && A.checkedPlayer(p).career.rivals.length===1);
+    });
+    test("A shallow line cannot spend a deep-search risk budget",()=>{
+        const game=new Chess(),reply={bestmove:"a2a3",rows:["a2a3","e2e4"].map((uci,i)=>({
+            depth:3,pv:[uci],score:{kind:"cp",value:20-19*i,bound:null}
+        }))};
+        const why=A.selectMove(game,reply,A.presets.center_strategist,"shallow",0,position(game),A.defaults.engine);
+        check(why.uci==="a2a3" && why.candidates.some(r=>r.reason==="loss"));
+    });
+    test("Tactical safety overrides preferences, including mating lines",()=>{
+        const game=new Chess(),analysis={bestmove:"d2d4",rows:[
+            {pv:["d2d4"],score:{kind:"mate",value:2,bound:null}},{pv:["e2e4"],score:{kind:"cp",value:500,bound:null}}]};
+        for(const preset of Object.values(A.presets))
+            check(A.selectMove(game,analysis,preset,"mate",0,position(game),A.defaults.engine).uci===analysis.bestmove);
+    });
     test("Versioned player data validation", () => {
         const player = A.makePlayer("Sample");
         check(A.checkedPlayer(player).name === "Sample");
@@ -1168,6 +1234,7 @@
         summary.textContent = passed + " / " + tests.length + " passed";
         summary.dataset.passed = String(passed);
         summary.dataset.total = String(tests.length);
+        document.getElementById("run-lab").disabled=false;
     }
     void run();
 })(Arena);

@@ -15,6 +15,7 @@
                     ${A.field("common.style", `<select name="style">${A.styleOptions("", true)}</select>`)}
                     ${A.field("rating.provisional", `<select name="provisional">${A.keyOption("", "common.all", "")}
                         ${A.keyOption("provisional", "rating.onlyProvisional", "")}${A.keyOption("established", "rating.onlyEstablished", "")}</select>`)}
+                    ${A.originFilter()}
                     ${A.numberField("min", "rating.minimum", 0, 0, 100000)}
                     ${A.field("common.sort", `<select name="sort">
                         ${A.keyOption("rating", "rating.arenaElo", "rating")}${A.keyOption("played", "stats.games", "rating")}
@@ -23,16 +24,21 @@
                 </div><div data-rankings></div>
                 ${A.note("rating.provisionalNote")}
             </div>`, { icon: "cup", titleHtml: A.escape(A.arenaName(arenaId)) + " · " + tr("nav.leaderboard") })}`;
-        let page = 0;
+        let page = 0, scoped;
         const el = selector => A.query(root, selector);
         const value = name => el('[name="' + name + '"]').value;
         function render() {
+            const origin=value("origin"), matches=A.store.data.matches;
+            if(origin && (scoped?.origin!==origin || scoped.matches!==matches)){
+                scoped={origin,matches,index:A.getRatingIndex(matches.filter(m=>A.matchesOrigin(m,origin)))};
+            }
+            const ratings=origin?scoped.index:A.store.ratings;
             el("[data-rating-tabs]").innerHTML = A.ratedArenas.map(arena =>
                 `<a href="#leaderboard/${arena}"${arena === arenaId ? ' aria-current="page"' : ""}>${A.escape(A.arenaName(arena))}
-                    <span class="rank-count">${A.num(A.store.ratings.pools[arena].size)}</span></a>`).join("");
+                    <span class="rank-count">${A.num(ratings.pools[arena].size)}</span></a>`).join("");
             const search = value("search").trim().toLocaleLowerCase(A.i18n.locale);
             const sort = value("sort"), provisional = value("provisional"), style = value("style"), minimum = Number(value("min"));
-            const pool = A.store.ratings.pools[arenaId];
+            const pool = ratings.pools[arenaId];
             const base = [...pool.values()].sort((a, b) => b.current - a.current || a.profile.name.localeCompare(b.profile.name, A.i18n.locale) ||
                 A.ratingKey(a.profile).localeCompare(A.ratingKey(b.profile))).map((rating, i) => ({
                 rating, rank: i + 1, player: A.playerById(rating.profile.playerId)

@@ -205,6 +205,9 @@
             ${line("battle.bonus", A.signed(why.bonus))}
             ${line("battle.risk", A.num(why.risk))}
             ${line("battle.noise", A.signed(why.noise))}
+            ${why.decision?line("evo.plan",A.t("plan."+why.decision.plan))+
+                line("evo.choices",[why.decision.choices,why.decision.rows,why.decision.legal].join(" / "))+
+                ["philosophy","specialty","strategy","learned"].map(k=>line("evo."+k,A.signed(why.decision[k]))).join(""):""}
             </dl>
             ${traits.length ? "<dl class=\"detail-list\">" + traits.map(([trait, value]) => line("trait." + trait, A.signed(value))).join("") + "</dl>" : ""}
             ${candidates}</details>`;

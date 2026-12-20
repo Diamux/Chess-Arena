@@ -28,6 +28,7 @@
         },
         categories: ["aggressive", "defensive", "gambit", "other"].map(id => ({ id, name: null })),
         settings: {
+            freeze:false, bookMemory:true, errorMemory:true, adapt:true, autoStudy:false, memory:"standard", evolutionMode:"round",
             lang: null, arena: "blitz", tempo: "3+2", speed: 1, switchDelay: 5, fastMoves: false, autosave: true, detail: "standard",
             lightField:"#f3edc8", darkField:"#89a469", tint:false, scheme:"light", pieceSize:"standard", outside:false, outline:false, underline:false, strongFocus:false, symbols:true,
             season:"auto", ornaments:true, snowfall:true, boardTheme: "green", pieceStyle: "classic", boardSize: 440, animation: true,
@@ -52,7 +53,7 @@
             pieceStyle:["classic","sepia","staunton","club","diagram","walnut","bold"], pieceSize:["small","standard","large"]
         },
         seasons:["auto","classic","spring","summer","autumn","winter","christmas","halloween","easter"],
-        simulation: new URLSearchParams(location.search).get("club")==="sim", version: "2.20.0", schemaVersion: 2, engineBuild: "Stockfish 17.1 Lite WASM", startFen, arenas, defaults,
+        simulation: new URLSearchParams(location.search).get("club")==="sim", version: "3.0.0", schemaVersion: 2, engineBuild: "Stockfish 17.1 Lite WASM", startFen, arenas, defaults,
         speeds: [0.25, 0.5, 1, 2, 5, 10, 100],
         avatars: ["wN", "bN", "wK", "bK", "wQ", "bQ", "wR", "bR", "wB", "bB", "wP", "bP"],
         profileColors: ["#597a32", "#436b8c", "#8d5433", "#793e56", "#635c92", "#505a5e", "#236b64", "#9b6b18", "#993d35", "#485577", "#695343", "#48683f"],

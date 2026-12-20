@@ -1,6 +1,28 @@
 (function (A) {
     "use strict";
     const tr = A.label;
+    function careerDetails(p){
+        const c=p.career, xp=(c?.xp||0)/100;
+        const rows=[["evo.growth",A.t("evo."+(p.growth||"standard"))],["evo.level",A.num(A.levels.filter(n=>xp>=n).length)],
+            ["evo.xp",A.num(xp,2)],["stats.games",A.num(c?.games||0)]];
+        if(c?.start)rows.push(["evo.start",A.num(c.start/100)]);
+        if(c)rows.push(["evo.bookMemory",A.num(c.book.length)],["evo.errorMemory",A.num(c.errors.length)],
+            ["evo.adapt",A.num(c.rivals.length)],["evo.pending",A.num(c.queue.length)],["evo.avoided",A.num(c.avoided)],
+            ["evo.aligned",c.choices>=30?A.percent(c.aligned/c.choices):A.t("evo.few")]);
+        return `<details class="info"><summary>${tr("evo.title")}</summary><div class="details-body stack">
+            ${A.detailList(rows)}
+            ${c?`<details><summary>${tr("evo.progress")}</summary><canvas class="chart" data-xp width="480" height="160" role="img" data-aria="evo.progress"></canvas></details>
+                ${c.choices?`<details><summary>${tr("evo.observed")}</summary>${A.detailList(
+                    ["pressure","safety","center","forcing","offer","counter","material","trade"].map((k,i)=>
+                        ["observed."+k,A.num(c.observed[i]/(100*c.choices),2)]))}</details>`:""}
+                <details><summary>${tr("evo.skills")}</summary>${A.detailList(A.skills.map((k,i)=>["skill."+k,A.num(c.skills[i])]))}</details>
+                <details><summary>${tr("evo.recent")}</summary>${A.detailList([
+                    ...c.book.slice(0,4).map(r=>["evo.bookMemory",r[1]+" × "+r[2]]),
+                    ...c.errors.slice(0,4).map(r=>["evo.errorMemory",r[1]+" −"+r[2]+" cp"]),
+                    ...c.rivals.slice(0,4).map(r=>["evo.adapt",(A.playerById(r[0])?.name||"—")+" × "+r[1]])])}</details>
+                ${A.btn("evo.reset","reset-career","small")}`:A.btn("evo.rebuild","rebuild-career","small")}
+        </div></details>`;
+    }
     const playerFiles = () => `<label class="btn button-file">${A.icon("archive")}${tr("player.import")}
         <input type="file" accept=".json,application/json" data-aria="player.import" data-player-import></label>`;
     const allCategories = selected => A.keyOption("", "common.all", selected) + A.store.data.categories.map(category =>
@@ -109,7 +131,16 @@
             if (sum("samples")) rows.push(["club.samples", A.num(sum("samples"))],
                 ["club.changed", A.percent(sum("changes")/sum("samples"))],
                 ["lab.loss", A.num(sum("loss")/sum("lossesCp"),2)]);
-            el("[data-config]").innerHTML = A.detailList(rows);
+            const identity=A.identity(config.personality);
+            rows.push(["evo.base",A.styleName(identity.base)],...identity.focus.map(k=>["evo.specialty",A.t("focus."+k)]));
+            el("[data-config]").innerHTML = A.detailList(rows)+(config===player?careerDetails(player):"");
+            const chart=el("[data-xp]");
+            if(chart){
+                const played=revGames.filter(m=>m.evolution && !m.imported && m.sample==null).sort(A.byFinish);
+                const points=played.map((m,x)=>({x,y:m.evolution[A.playerColor(m,player.id)]/100}));
+                points.push({x:points.length,y:player.career.xp/100});
+                A.drawChart(chart,[{points}],{low:0});
+            }
             const stats = A.statsFor(revGames, match => A.playerColor(match, player.id));
             const insights = A.gameInsights(revGames, match => A.playerColor(match, player.id));
             el("[data-profile-stats]").innerHTML = `<div class="metrics">
@@ -140,6 +171,13 @@
                     renderEvents();
                 } else if (action === "favorite") {
                     await A.setAppearance(new Set([id]), "favorite", !player.favorite);
+                } else if(action==="rebuild-career"){
+                    if(await A.confirm("evo.rebuildConfirm"))await A.store.rebuildCareer(id);
+                } else if(action==="reset-career"){
+                    if(await A.confirm("evo.confirm"))await A.store.transact("players",db=>{
+                        const p=db.players.find(x=>x.id===player.id);
+                        if(p)delete p.career;
+                    });
                 } else if (action === "duplicate") {
                     const duplicate = await A.duplicatePlayer(player);
                     A.notice("notice.duplicated");

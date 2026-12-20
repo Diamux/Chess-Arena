@@ -35,6 +35,23 @@
         strategy: ["positional", "center_strategist", "defensive", "counterattack", "materialist", "simplifier",
             "endgame", "passive", "very_passive"]
     };
+    A.archetypes = ["balanced","aggressive","defensive","positional","tactical","gambit","counterattack","materialist"];
+    A.specialties = ["king_hunter","center_strategist","endgame","simplifier","initiative","pawns","prophylaxis",
+        "open","closed","exchange","flank","activity","fortress","queen","passed"];
+    const templates = {
+        aggressive:["aggressive","initiative"], very_aggressive:["aggressive","king_hunter","initiative"],
+        gambit:["gambit","open"], defensive:["defensive","prophylaxis"], passive:["defensive"],
+        very_passive:["defensive","fortress"], positional:["positional","activity"], tactical:["tactical","initiative"],
+        endgame:["positional","endgame"], chaotic:["aggressive"], anti_draw:["aggressive"],
+        king_hunter:["aggressive","king_hunter"], initiative:["aggressive","initiative","activity"],
+        center_strategist:["positional","center_strategist"], simplifier:["positional","simplifier"]
+    };
+    // Resolve old profiles without rewriting historical snapshots or library keys.
+    A.identity = p => {
+        const [base,...focus]=templates[p.preset] || [p.preset==="custom" ? "balanced" : p.preset];
+        return {base:p.base??base, focus:p.focus??focus, intensity:p.intensity??(p.preset==="very_aggressive"?100:75),
+            complexity:p.complexity??(100-p.tradePreference), fight:p.fight??(100-p.drawPreference)};
+    };
     A.makePlayer = (name = "", preset = "balanced", engine = {}) => ({
         id: A.id(), revision: 1, schemaVersion: A.schemaVersion, name, description: "", avatar: "wN",
         category: "other", color: A.profileColors[0], archived: false,

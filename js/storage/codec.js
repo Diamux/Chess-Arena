@@ -45,12 +45,13 @@
             return {...m,white:profiles[m.white],black:profiles[m.black]};
         });
     };
+    const decisionFields=["plan","philosophy","strategy","specialty","learned","legal","rows","choices","observed"];
     A.moveBlock = m => {
         const {id,review,moves}=m;
         if (m.sample!=null) return {id,review};
         if (!m.compact) return {id,review,moves};
         const reasons=moves.some(m=>m.why) ? moves.map(({why:w})=>w ?
-            [w.best,w.reason,w.loss,w.bonus,w.risk,w.noise,w.traits,w.bestScore,w.selectedScore,w.single] : null) : undefined;
+            [w.best,w.reason,w.loss,w.bonus,w.risk,w.noise,w.traits,w.bestScore,w.selectedScore,w.single,w.decision && decisionFields.map(k=>w.decision[k])] : null) : undefined;
         return {id,review,reasons,line:A.encodeMoves(moves),times:moves.map(x=>x.analysisMs),
             clocks:m.control.whiteMs ? moves.map(x=>[x.clocks.w,x.clocks.b]) : undefined};
     };
@@ -63,8 +64,10 @@
         }));
         if (block.reasons) rows.forEach((move,i)=>{
             if (!block.reasons[i]) return;
-            const [best,reason,loss,bonus,risk,noise,traits,bestScore,selectedScore,single]=block.reasons[i];
-            move.why={single,uci:move.uci,best,reason,loss,bonus,risk,noise,traits,bestScore,selectedScore,candidates:[]};
+            const [best,reason,loss,bonus,risk,noise,traits,bestScore,selectedScore,single,values]=block.reasons[i];
+            if(values && (!Array.isArray(values)||values.length!==decisionFields.length))A.fail("error.data");
+            const decision=values && Object.fromEntries(decisionFields.map((k,j)=>[k,values[j]]));
+            move.why={...(decision?{decision}:{}),single,uci:move.uci,best,reason,loss,bonus,risk,noise,traits,bestScore,selectedScore,candidates:[]};
         });
         if (head.sample==null && rows?.length!==moves.length) A.fail("storage.corrupt");
         return {...head,moves:rows || [],review:block.review};

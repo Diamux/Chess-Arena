@@ -1,7 +1,7 @@
 (function(A) {
     "use strict";
     const styles=["aggressive","defensive","gambit","positional","tactical","king_hunter","balanced","simplifier"];
-    A.simStyles=styles;
+    A.simStyles=[...styles,"counterattack","materialist"];
     const day=86400000;
     A.communityControl=()=>A.arenas.unlimited.controls.find(c=>c.id==="depth4");
     A.librarySide=(side,key)=>side && styles.includes(key) && A.same(side.personality,A.presets[key]) &&
@@ -40,14 +40,24 @@
         size*(size-1)/2*(format==="return" ? 2 : 1);
     function player(i,when,options,seed) {
         const name=options.names?.[i] || (options.prefix ? options.prefix+" "+(i+1) : A.nickName(options.nick||"random",seed,i));
-        let style=options.style && options.style!=="mixed" ? options.style : styles[(i+(i>>4))%styles.length];
+        const available=options.fresh ? A.simStyles : styles;
+        let style=options.style && options.style!=="mixed" ? options.style : available[(i+(i>>4))%available.length];
         if (style==="weighted") {
-            let at=A.seeded(seed,"style"+i)*options.mix.reduce((a,b)=>a+b,0);
-            style=styles[options.mix.findIndex(w=>(at-=w)<0)];
+            let at=A.seeded(seed,"style"+i)*options.mix.slice(0,available.length).reduce((a,b)=>a+b,0);
+            style=available[options.mix.findIndex(w=>(at-=w)<0)];
         }
         const custom=A.store.data.presets?.find(x=>"user:"+x.id===style);
         const engine=options.distribution ? A.drawEngine(options.distribution,seed,i) : {};
         const p=A.makePlayer(name,custom?"custom":style,engine);
+        if(options.fresh && options.randomTemper && !custom && style!=="perfect"){
+            const identity=A.identity(p.personality);
+            const pick=Math.floor(A.seeded(seed,"focus"+i)*A.specialties.length);
+            Object.assign(p.personality,identity,{focus:[...new Set([...identity.focus,A.specialties[pick]])].slice(0,2),
+                intensity:55+Math.floor(A.seeded(seed,"intensity"+i)*46)});
+        }
+        if(options.growth)p.growth=options.growth;
+        if(options.fresh && [100,500,1000].includes(options.startXP) && style!=="perfect")
+            p.career=A.startCareer(options.startXP*100);
         if (options.category) p.category=options.category;
         if (custom) p.personality=A.clone(custom.personality);
         p.createdAt=p.updatedAt=iso(when);
@@ -62,7 +72,8 @@
         return {...A.sampleFields(sample),seed:"arena-"+sample,result,termination,moves:{length}};
     }
     // Each timed game runs its own clock, independent of other workers.
-    async function play(engine,white,black,signal,control,seed,detail,fast) {
+    async function play(engine,white,black,signal,control,seed,detail,fast,players,settings) {
+        const minds=A.minds(white,black,players,settings,fast);
         const clock=new A.ChessClock(control);
         const game=new Chess(), positions=new Map([[A.positionKey(game),1]]);
         const moves=[], history=[];
@@ -72,16 +83,18 @@
         for (let ply=0;ply<A.maxPlies;ply++) {
             signal.throwIfAborted();
             const side=game.turn()==="w" ? white : black;
-            if (reset && ply) await engine.configure(profiles[game.turn()],1,true);
+
             const color=game.turn();
             const legal=game.moves().length;
-            const request=A.goCommand(control,clock,clock.snapshot(),side.engine,color,ply,legal,fast);
+            const multiPV=A.searchWidth(side.engine,minds[color],game,legal);
+            await engine.configure({...profiles[color],multiPV},1,!!(reset && ply));
+            const request=A.goCommand(control,clock,clock.snapshot(),side.engine,color,ply,legal,fast,minds[color]);
             clock.start(color);
             const analysis=await engine.analyze({position:"position startpos"+(ply ? " moves "+history.join(" ") : ""),
-                ...request,generation:ply,expected:Math.min(side.engine.multiPV,legal),timeout:120000});
-            const why=A.selectMove(game,analysis,side.personality,seed,ply,positions,side.engine);
+                ...request,generation:ply,expected:Math.min(multiPV,legal),timeout:120000});
+            const why=A.selectMove(game,analysis,side.personality,seed,ply,positions,side.engine,minds[color]);
             const {used,flagged}=clock.stop(undefined,true);
-            if (flagged) return {batch:true,seed,runtime,...A.flagResult(game,color),moves,finalClocks:clock.snapshot()};
+            if (flagged) return {batch:true,evolution:A.recordEvolution(minds,fast),seed,runtime,...A.flagResult(game,color),moves,finalClocks:clock.snapshot()};
             const move=why && A.playUci(game,why.uci);
             if (!move) A.fail("error.move");
             history.push(why.uci);
@@ -92,11 +105,11 @@
             const end=A.endedPosition(game,n);
             if (end) {
                 const styleTotals=A.compactStyles({moves});
-                const record={batch:true,seed,runtime,...end,moves,finalClocks:clock.snapshot()};
+                const record={batch:true,evolution:A.recordEvolution(minds,fast),seed,runtime,...end,moves,finalClocks:clock.snapshot()};
                 if (detail!=="full") {
                     record.compact=true;
                     if (detail==="standard") record.styleTotals=styleTotals;
-                    for (const move of moves) move.why=detail==="standard" ? A.shortWhy(move.why) : null;
+                    for (const move of moves) move.why=A.shortWhy(move.why);
                 }
                 return record;
             }
@@ -185,7 +198,7 @@
             const names=new Set(db.players.map(p=>p.name.toLowerCase()));
             if (source==="copy" && options.copies?.length!==count) A.fail("sim.pick");
             for (let i=0;i<count;i++) {
-                const row=source==="copy" ? A.checkedPlayer({...options.copies[i], id:A.id(), revision:1,
+                const row=source==="copy" ? A.checkedPlayer({...options.copies[i], career:null,id:A.id(), revision:1,
                     revisions:[],category:"other",archived:false,createdAt:iso(start),updatedAt:iso(start)}) :
                     player(i,start,options,seed);
                 const name=row.name;
@@ -204,6 +217,7 @@
         const arenaId="unlimited",control=A.arenas.unlimited.controls.find(c=>c.id===(fresh && options.tempo || "depth4"));
         if (control?.id==="depth80" && roster.some(p=>p.engine.searchMode==="clock")) A.fail("sim.manualLimit");
         if (!control) A.fail("error.limit");
+        const training=roster.map(p=>({...p,career:p.career?A.clone(p.career):undefined}));
         const sides=new Map(roster.map(p=>[p.id,A.snapshot(p)]));
         const ratings=A.getRatingIndex(db.matches);
         const rotation=fresh && options.rotation?.length ? options.rotation : [];
@@ -259,21 +273,24 @@
         let done=resume?.done||0, next=0, savedAt=performance.now();
         const {copies,names,pause,...savedOptions}=options;
         const state={options:savedOptions,base,seed,start,end,cursors,detail};
+        if(fresh && includeActive)state.beforeTraining=resume?.beforeTraining||active.map(p=>[p.id,p.career||null]);
         async function checkpoint() {
             if (!save) return;
             signal.throwIfAborted();
-            await save({...state,done}, {matches,queues:configs,tournaments,players:added});
+            await save({...state,done}, {matches,queues:configs,tournaments,players:added,training});
             matches.length=0;
             savedAt=performance.now();
         }
         async function wave(plans,resultsForCup) {
             signal.throwIfAborted();
             const results=await Promise.all(plans.map(({white,black,control},i)=>fresh ?
-                play(engines[i],white,black,signal,control,seed+"-"+(done+i),detail,options.fast) : libraryMatch(white,black,cursors)));
+                play(engines[i],white,black,signal,control,seed+"-"+(done+i),detail,options.fast,training,db.settings) : libraryMatch(white,black,cursors)));
             for (const [i,plan] of plans.entries()) {
                 const record={schemaVersion:A.schemaVersion,id:A.id(),initialFen:A.startFen,arenaId,control,
                     status:"finished",rated:true,imported:false,engineVersion:A.engineBuild,finalClocks:{w:null,b:null},
                     startedAt:iso(instant(done)),endedAt:iso(instant(done+1)-1),...plan,...results[i]};
+                if(fresh && (!plan.event || db.settings?.evolutionMode!=="frozen"))A.learn(training,db.settings,record);
+                if(fresh && detail==="eco")for(const m of record.moves)m.why=null;
                 matches.push(record);
                 resultsForCup?.push(record);
                 remember(history(record.arenaId),record);
@@ -336,6 +353,8 @@
                     for (let fixture=done-until;fixture<cupGames && plans.length<width;fixture++) {
                         const row=waiting ? waiting[plans.length] : A.tournamentFixture(cup,fixture);
                         if (!row) break;
+                        if(db.settings?.evolutionMode==="round" && plans.length && !waiting &&
+                            A.tournamentFixture(cup,plans[0].event.fixture).round!==row.round)break;
                         const {white,black}=row;
                         if (used.has(white.playerId)||used.has(black.playerId)) break;
                         used.add(white.playerId); used.add(black.playerId);
@@ -346,7 +365,7 @@
                 }
             }
         } finally { signal.removeEventListener("abort",stop); stop(); }
-        return {players:added,matches,tournaments,queues:configs};
+        return {players:training.slice(training.length-added.length),matches,tournaments,queues:configs};
     };
     async function locked(action) {
         if (!navigator.locks?.request) return action();
@@ -370,6 +389,13 @@
                     db.pending?.seed!==previous?.seed || db.pending?.done!==previous?.done ||
                     db.matches.length!==base.matches+done-batch.matches.length) A.fail("error.conflict");
                 if (!previous) db.players.push(...batch.players);
+                if(config.fresh && batch.training){
+                    const updates=new Map(batch.training.map(p=>[p.id,p]));
+                    for(const p of db.players){
+                        const trained=updates.get(p.id);
+                        if(trained?.career)p.career=A.clone(trained.career);
+                    }
+                }
                 db.queues=db.queues.slice(0,base.queues).concat(batch.queues.map(q=>({...q,enabled:final && !!config.live})));
                 db.tournaments=db.tournaments.slice(0,base.tournaments).concat(batch.tournaments.map(t=>({...t})));
                 db.matches=db.matches.concat(batch.matches);
@@ -385,6 +411,14 @@
         const prior=A.store.data.pending;
         await A.store.transact("generation",db=>{
             if (!prior || db.pending?.seed!==prior.seed || db.pending.done!==prior.done) A.fail("error.conflict");
+            if(discard && prior.beforeTraining){
+                const priorCareers=new Map(prior.beforeTraining);
+                for(const p of db.players)if(priorCareers.has(p.id)){
+                    const c=priorCareers.get(p.id);
+                    if(c)p.career=A.checkedCareer(c);
+                    else delete p.career;
+                }
+            }
             if (discard) for (const [key,n] of Object.entries(prior.base)) db[key]=db[key].slice(0,n);
             db.pending=null;
         });

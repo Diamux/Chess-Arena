@@ -258,7 +258,7 @@
                 list.innerHTML = A.matchRows(pager.rows, "empty.filter") + pager.html;
                 pager.enable(list);
             }
-            const styles = new Map();
+            const styles = new Map(), pairs=new Map();
             for (const match of matches) {
                 for (const [color, side] of selectedSides.get(match.id)) {
                     const key = side.personality.preset;
@@ -266,6 +266,13 @@
                     row.games++;
                     row[A.outcomeFor(match, color)]++;
                     styles.set(key, row);
+                    if(match.sample==null && !match.imported){
+                        const us=A.identity(side.personality).base, them=A.identity(match[color==="w"?"black":"white"].personality).base;
+                        const pair=us+"/"+them, entry=pairs.get(pair)||{n:0,points:0};
+                        entry.n++;
+                        entry.points+=match.result==="1/2-1/2"?0.5:Number(match.result===A.win(color));
+                        pairs.set(pair,entry);
+                    }
                 }
             }
             el("[data-stats-styles]").innerHTML = styles.size ? A.table(
@@ -273,6 +280,15 @@
                 [...styles.entries()].sort((a, b) => b[1].games - a[1].games).map(([key, row]) =>
                     countRow(A.styleName(key), row).slice(0, 5))
             ) : A.empty("empty.styles");
+            if(pairs.size){
+                const bases=[...new Set([...pairs.keys()].flatMap(k=>k.split("/")))];
+                const matrix=A.table(["common.style",...bases.map(k=>"style."+k)],bases.map(base=>[
+                    A.txt("style."+base),...bases.map(other=>{
+                        const r=pairs.get(base+"/"+other);
+                        return r?A.percent(r.points/r.n)+" ("+A.num(r.n)+")":"—";
+                    })]));
+                el("[data-stats-styles]").insertAdjacentHTML("beforeend",`<details class="info"><summary>${tr("evo.matrix")}</summary>${matrix}</details>`);
+            }
             const lines = new Map();
             if (player) {
                 for (const match of matches.sort(A.byFinish)) {

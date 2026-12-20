@@ -107,6 +107,39 @@
         return { row, sacrifice: sacrifice >= 220 ? sacrifice : 0 };
     }
 
+    // Share the review slot with manual analysis. The saved queue survives tab closure.
+    A.studyNext=async()=>{
+        const {players,settings,pending}=A.store.data;
+        if(!settings.autoStudy || settings.freeze || !settings.errorMemory || pending || A.generatorJob ||
+            A.store.dirty || A.store.issue || A.currentMatches().some(m=>m.live||m.saving) ||
+            !A.canStartReview() || A.engineStatus!=="ready")return;
+        const player=players.find(p=>p.career?.queue.length && !p.archived && p.growth!=="off");
+        if(!player)return;
+        const task=player.career.queue[0], [key,uci,offer]=task;
+        const fen=A.validFen(key.split("#")[0]+" 1"), chess=new Chess(fen);
+        const controller=new AbortController(), engine=new A.Stockfish(false);
+        activeReview=controller;
+        controller.signal.addEventListener("abort",()=>engine.close(),{once:true});
+        try{
+            const depth={economy:8,standard:10,extended:12}[settings.memory];
+            await engine.init({...A.defaults.engine,multiPV:A.reviewMethod.multiPV});
+            const result=await compareMove(chess,"position fen "+fen,uci,depth,(position,d,expected,forced)=>
+                engine.analyze({position,go:"go depth "+d+(forced?" searchmoves "+forced:""),expected,timeout:20000}));
+            if(controller.signal.aborted)return;
+            await A.store.transact("study",db=>{
+                const p=db.players.find(p=>p.id===player.id && p.revision===player.revision);
+                if(db.settings.freeze || !db.settings.autoStudy || !db.settings.errorMemory || p?.growth==="off" ||
+                    !A.same(p?.career?.queue[0],task))return;
+                p.career.queue.shift();
+                A.studyLesson(p.career,key,uci,result?.row.lossCp,offer,
+                    Math.min({economy:100,standard:300,extended:1000}[settings.memory],Math.floor(30000/db.players.length)));
+            });
+        }finally{
+            engine.close();
+            if(activeReview===controller)activeReview=null;
+            A.wakeAutomation?.();
+        }
+    };
     A.runGameReview = async (record, previous, onProgress, controller, options={}) => {
         const depth = options.depth ?? previous?.depth ?? A.reviewMethod.depth;
         const only = options.only;

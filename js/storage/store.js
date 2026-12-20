@@ -7,6 +7,7 @@
         schemaVersion: A.schemaVersion, gameEpoch: null, lastBackup:null, players: [], matches: [], presets: [],
         categories: A.clone(A.defaults.categories), settings: A.clone(A.defaults.settings), tournaments: [], queues: []
     });
+    const legacyClubs=new WeakSet();
     function checkedData(data) {
         if (data.schemaVersion !== A.schemaVersion) A.fail("error.version");
         if (!Array.isArray(data.players) || !Array.isArray(data.matches) || !Array.isArray(data.categories) ||
@@ -19,10 +20,12 @@
             (data.tournaments != null && !Array.isArray(data.tournaments))) {
             A.fail("error.data");
         }
+        for(const p of data.players)if(p.career)p.career=A.checkedCareer(p.career);
         data.tournaments = (data.tournaments ?? []).map(A.checkedTournament);
         data.queues = A.checkedQueues(data.queues, data.autoplay);
         data.gameEpoch = A.validId(data.gameEpoch) ? data.gameEpoch : null;
         delete data.autoplay;
+        if(!A.own(data.settings,"evolutionMode") && (data.matches.length||data.players.length))legacyClubs.add(data);
         data.settings = A.checkedSettings(data.settings);
         return data;
     }
@@ -105,6 +108,15 @@
                     this.archiveError=error.name;
                 }
                 const data = await this.readDurable();
+                if(legacyClubs.has(data)){
+                    try{
+                        const backup=await this.readBackup(null,data);
+                        this.upgradeCopy=await A.compressBackup(backup);
+                    }catch(error){
+                        this.upgradeWarning=true;
+                        console.warn("Could not prepare the pre-upgrade backup",error);
+                    }
+                }
                 if (previous && !pointer && this.archive) {
                     try {
                         await this.writeDurable(data);
@@ -291,8 +303,8 @@
             this.chain=task.catch(()=>{});
             return task;
         }
-        async readBackup(eventId) {
-            const { matches, gameEpoch, lastBackup, pending, ...state } = this.data;
+        async readBackup(eventId,source=this.data) {
+            const { matches, gameEpoch, lastBackup, pending, ...state } = source;
             if (eventId) {
                 state.tournaments = state.tournaments.filter(t => t.id === eventId);
                 const roster = new Set(state.tournaments.flatMap(t=>t.roster.map(row=>row.playerId)));
@@ -319,18 +331,58 @@
                 }
                 else Object.assign(db, fresh());
                 db.gameEpoch = A.id();
-            }, !historyOnly);
+            }, !historyOnly).then(result=>{
+                this.upgradeCopy=null;
+                this.upgradeWarning=false;
+                return result;
+            });
+        }
+        rebuildCareer(id){
+            return this.transact("players",async db=>{
+                const player=db.players.find(p=>p.id===id);
+                if(!player || player.career)A.fail("error.conflict");
+                let count=0;
+                for(const row of db.matches){
+                    if(row.status!=="finished" || row.sample!=null || row.imported ||
+                        ![row.white,row.black].some(s=>s.playerId===id && s.revision===player.revision))continue;
+                    const detail=await this.detail(row);
+                    const match={...detail,evolution:detail.evolution||{version:1,fast:false}};
+                    A.learn([player],db.settings,match);
+                    if(match.review && A.reviewMatchesEngine(match.review))A.learn([player],db.settings,match,true);
+                    if(++count%10===0)await new Promise(resolve=>setTimeout(resolve,0));
+                }
+            });
+        }
+        async train(db,match){
+            if(!match.evolution || match.status!=="finished" || db.settings.freeze)return;
+            if(!match.event || db.settings.evolutionMode==="continuous")return A.learn(db.players,db.settings,match);
+            if(db.settings.evolutionMode==="frozen")return;
+            const event=db.tournaments.find(t=>t.id===match.event.tournamentId);
+            const related=db.matches.filter(m=>m.event?.tournamentId===event.id && m.id!==match.id);
+            const progress=A.tournamentProgress(event,[...related,match]);
+            const round=progress.fixtures.get(match.event.fixture)?.round;
+            if(round==null)return A.learn(db.players,db.settings,match);
+            match.evolution.round=round;
+            if(progress.waiting.some(f=>f.round===round))return;
+            // Commit the round in fixture order even when workers finish out of order.
+            for(const [index,row] of [...progress.results].sort(([a],[b])=>a-b)){
+                if(row.evolution?.round!==round || progress.fixtures.get(index)?.round!==round)continue;
+                A.learn(db.players,db.settings,row===match?match:await this.detail(row));
+            }
         }
         saveMatch(record, epoch = this.data.gameEpoch) {
             const match = copy(record);
             const queueId = A.queueIdFor(match);
-            return this.transact(match.status === "in_progress" ? "draft" : "match", db => {
+            return this.transact(match.status === "in_progress" ? "draft" : "match", async db => {
                 if (epoch !== db.gameEpoch ||
                     (match.event && !db.tournaments.some(row => row.id === match.event.tournamentId)) ||
                     (queueId && !db.queues.some(row => row.id === queueId))) return false;
                 if (match.event && match.status === "finished" && db.matches.some(row =>
                     row.id !== match.id && row.status === "finished" && !row.imported &&
                     A.fixtureKey(row) === A.fixtureKey(match))) return;
+                const existing=db.matches.find(row=>row.id===match.id);
+                if(existing && existing.status!=="in_progress")return;
+                await this.train(db,match);
                 if (db.settings.detail !== "full" && match.status !== "in_progress") compact(match,db.settings.detail==="standard");
                 const index = db.matches.findIndex(item => item.id === match.id);
                 if (index < 0) { db.matches.push(match); return match; }
@@ -366,6 +418,8 @@
                 if (!match || match.status === "in_progress" || match.initialFen !== record.initialFen ||
                     match.moves.length !== record.moves.length ||
                     match.moves.some((move, index) => move.uci !== record.moves[index].uci)) return;
+                if(cache?.rows && !match.imported && match.evolution && (!match.event||db.settings.evolutionMode!=="frozen"))
+                    A.learn(db.players,db.settings,{...match,review:{rows:cache.rows.map((r,i)=>A.same(r,match.review?.rows[i])?null:r)}},true);
                 match.review = cache;
                 db.matches[index]=match;
             });
@@ -405,8 +459,10 @@
         if (!data.categories.some(category => category.id === player.category)) A.fail("error.category");
         if (!previous) data.players.push(player);
         else {
-            const changed = !A.same(previous.engine, player.engine) || !A.same(previous.personality, player.personality);
+            const changed = (previous.analysisMode||"native")!==(player.analysisMode||"native") ||
+                !!previous.adaptive!==!!player.adaptive || !A.same(previous.engine, player.engine) || !A.same(previous.personality, player.personality);
             player.revision = previous.revision + (changed ? 1 : 0);
+            if (changed) delete player.career;
             if (changed) player.revisions.push({
                 revision: previous.revision, engine: previous.engine, personality: previous.personality, updatedAt: previous.updatedAt
             });
@@ -418,6 +474,7 @@
         const name = A.t("player.copyName", { name: player.name.slice(0, 37) }).slice(0, 48);
         const now = new Date().toISOString();
         const duplicate = { ...A.clone(player), name, id: A.id(), revision: 1, revisions: [], archived: false, createdAt: now, updatedAt: now };
+        delete duplicate.career;
         db.players.push(duplicate);
         return duplicate;
     });

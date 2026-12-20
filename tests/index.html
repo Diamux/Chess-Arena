@@ -31,6 +31,7 @@
     <script defer src="../js/engine/stockfish-adapter.js"></script>
     <script defer src="../js/engine/position-features.js"></script>
     <script defer src="../js/engine/personality-engine.js"></script>
+    <script defer src="../js/players/evolution.js"></script>
     <script defer src="../js/engine/game-review.js"></script>
     <script defer src="../js/game/game-controller.js"></script>
     <script defer src="../js/game/swiss.js"></script>
@@ -43,12 +44,21 @@
     <script defer src="../js/ui/event-report.js"></script>
     <script defer src="../js/ui/match-setup.js"></script>
     <script defer src="../js/pages/community.js"></script>
+    <script defer src="philosophy.js"></script>
+    <script defer src="league.js"></script>
+    <script defer src="learning.js"></script>
+    <script defer src="career.js"></script>
     <script defer src="suite.js"></script>
 </head>
 <body>
     <main class="portal prose">
         <h1>SzachArena.pl browser tests</h1>
         <p id="summary" aria-live="polite">Running tests…</p>
+        <details><summary>Personality lab</summary>
+            <p>Runs local Stockfish searches. This may take several minutes.</p>
+            <button type="button" class="btn" disabled id="run-lab">Compare styles and recall</button>
+            <pre id="lab-results" aria-live="polite"></pre>
+        </details>
         <ol id="results"></ol>
         <p><a href="../index.html">Open SzachArena.pl</a></p>
     </main>

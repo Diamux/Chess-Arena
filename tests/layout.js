@@ -23,7 +23,7 @@ start.onclick=async()=>{
             const w=await openPage(simulation?"?club=sim#settings/tools":"#home");
             const d=w.document, A=w.Arena;
             if (simulation) A.mainClubPlayers=async()=>[A.makePlayer("Example A"),A.makePlayer("Example B")];
-            check(A.version==="2.20.0","asset version");
+            check(A.version==="3.0.0","asset version");
             if (!simulation) {
                 await checkViewer(w,check);
                 w.location.hash="practice";
@@ -39,7 +39,7 @@ start.onclick=async()=>{
             for (const lang of ["en","pl"]) {
                 A.i18n.setLanguage(lang);
                 for (const path of simulation ? ["settings/tools"] :
-                    ["home","creator/bulk","settings/general","settings/appearance","settings/engine","settings/data","help/privacy","help/changes"]) {
+                    ["home","creator","creator/bulk","settings/general","settings/appearance","settings/engine","settings/data","help/privacy","help/changes"]) {
                     w.location.hash=path;
                     await paint();
                     const find=selector=>d.querySelector(selector);
@@ -99,7 +99,7 @@ start.onclick=async()=>{
                     }
                     if (path==="help/changes") {
                         find('[data-action="expand"]').click();
-                        check(d.querySelectorAll(".release[open]").length===13,"expand releases");
+                        check(d.querySelectorAll(".release[open]").length===14,"expand releases");
                         const links=[...d.querySelectorAll(".release a")];
                         check(links.length===13 && links.every(a=>/^https:\/\/github\.com\/Diamux\/Chess-Arena\/commit\/[0-9a-f]{40}$/.test(a.href)
                             && a.textContent.includes(a.href.split("/").pop().slice(0,8))),"commit links");

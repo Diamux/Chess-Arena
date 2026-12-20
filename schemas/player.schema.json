@@ -80,7 +80,9 @@
     "archived": {
       "type": "boolean"
     },
-    "favorite": { "type": "boolean" },
+    "favorite": {
+      "type": "boolean"
+    },
     "color": {
       "enum": [
         "#597a32",
@@ -137,6 +139,91 @@
         "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$"
       },
       "maxItems": 4000
+    },
+    "growth": {
+      "enum": [
+        "off",
+        "light",
+        "standard",
+        "extended"
+      ]
+    },
+    "analysisMode": {
+      "enum": [
+        "native",
+        "economy",
+        "balanced",
+        "quality"
+      ]
+    },
+    "adaptive": {
+      "type": "boolean"
+    },
+    "career": {
+      "type": "object",
+      "required": [
+        "games",
+        "xp",
+        "book",
+        "errors",
+        "queue",
+        "rivals",
+        "skills",
+        "observed",
+        "choices",
+        "aligned",
+        "avoided"
+      ],
+      "properties": {
+        "games": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "xp": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "start": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "choices": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "aligned": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "avoided": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "book": {
+          "type": "array",
+          "maxItems": 400
+        },
+        "errors": {
+          "type": "array",
+          "maxItems": 1000
+        },
+        "rivals": {
+          "type": "array",
+          "maxItems": 150
+        },
+        "queue": {
+          "type": "array",
+          "maxItems": 8
+        },
+        "skills": {
+          "type": "array",
+          "maxItems": 7
+        },
+        "observed": {
+          "type": "array",
+          "maxItems": 8
+        }
+      }
     }
   },
   "$defs": {
@@ -177,7 +264,8 @@
           "enum": [
             "full",
             "elo",
-            "skill", "rookie"
+            "skill",
+            "rookie"
           ]
         },
         "targetElo": {
@@ -328,6 +416,58 @@
           "type": "integer",
           "minimum": 0,
           "maximum": 400
+        },
+        "base": {
+          "enum": [
+            "balanced",
+            "aggressive",
+            "defensive",
+            "positional",
+            "tactical",
+            "gambit",
+            "counterattack",
+            "materialist",
+            "perfect"
+          ]
+        },
+        "focus": {
+          "type": "array",
+          "maxItems": 2,
+          "uniqueItems": true,
+          "items": {
+            "enum": [
+              "king_hunter",
+              "center_strategist",
+              "endgame",
+              "simplifier",
+              "initiative",
+              "pawns",
+              "prophylaxis",
+              "open",
+              "closed",
+              "exchange",
+              "flank",
+              "activity",
+              "fortress",
+              "queen",
+              "passed"
+            ]
+          }
+        },
+        "intensity": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "complexity": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "fight": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100
         }
       }
     }

@@ -1,7 +1,7 @@
 (async function(A) {
     "use strict";
     const button=document.getElementById("run"), status=document.getElementById("status");
-    const count=10000, key="SzachArena.archive-test";
+    const count=[25000,50000].includes(+location.search.slice(1)) ? +location.search.slice(1) : 10000, key="SzachArena.archive-test";
     const verifying=!!sessionStorage.getItem(key);
     const assert=(ok,label)=>{ if (!ok) throw Error(label); };
     const moves="e2e4 e7e5 d2d4 e5d4 d1d4 b8c6 d4c3 f8b4 e1e2 b4c3 b1c3 d7d6 c3d5 e8f8 c1e3 h7h5 c2c3 h8h6 h2h3 a7a5 a2a4 a8a6 e2d1 a6a8 d1c2 a8b8 f1e2 b7b6 e2b5 c8b7 e3h6 g7h6 b5c6 b7c6 c2d3 c6d5 c3c4 d5b7 g2g4 h5g4 h3g4 d8f6 h1h3 b7e4 d3e3 f6b2 a1f1 b2a3 e3f4 e4d3 f1b1 a3a4 f4g3 d3c4 g1f3 a4c6 f3e5 d6e5 h3h6 c6h6 g3g2 c4d5 f2f3 h6d2 g2g3 d2f4 g3g2 f4f3 g2h2 f3g2".split(" ").map(uci=>({uci,clocks:{w:null,b:null}}));
@@ -49,7 +49,7 @@
         const size=store.archive.blocks.reduce((n,b)=>n+b.size,0);
         await store.reset(false);
         assert(!store.dirty && !store.archive.blocks.length,"cleanup");
-        status.textContent="PASS · "+location.protocol+" OPFS · 10,000 games · 700,000 plies · "+size+" bytes · reload, ratings, backup and replay verified";
+        status.textContent="PASS · "+location.protocol+" OPFS · "+count+" games · "+(70*count)+" plies · "+size+" bytes · reload, ratings, backup and replay verified";
     }
     function fail(e) { status.textContent="FAIL · "+(verifying ? "reload" : "write")+" · "+e.message; console.error(e); }
     button.onclick=()=>run(false).catch(fail);
