@@ -1,6 +1,13 @@
 // Version, translation suffix, date, implementation commit and categorized notes.
 Arena.releases = [
     [
+        "3.1.0",
+        "Club",
+        "2026-12-21",
+        "c98b46e71d19a5c7bdcb13a4b7730e861670c0fb",
+        ["add:quickStyles", "improve:groupStyles", "fix:emptyFocus", "change:project"],
+    ],
+    [
         "3.0.0",
         "Evolution",
         "2026-12-20",

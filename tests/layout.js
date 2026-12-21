@@ -33,7 +33,7 @@ start.onclick = async () => {
             const d = w.document,
                 A = w.Arena;
             if (simulation) A.mainClubPlayers = async () => [A.makePlayer("Example A"), A.makePlayer("Example B")];
-            check(A.version === "3.0.0", "asset version");
+            check(A.version === "3.1.0", "asset version");
             if (!simulation) {
                 await checkViewer(w, check);
                 w.location.hash = "practice";
