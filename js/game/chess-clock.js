@@ -8,7 +8,9 @@
             this.active = null;
             this.startedAt = null;
         }
-        get timed() { return this.remaining.w !== null; }
+        get timed() {
+            return this.remaining.w !== null;
+        }
         start(color, at = this.now()) {
             if (this.active) throw new Error("clock");
             this.active = color;

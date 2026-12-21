@@ -1,24 +1,52 @@
 (function (A) {
     "use strict";
-    const ruleFinishes = ["checkmate", "stalemate", "deadPosition", "repeat3", "repeat5", "rule50", "rule75", "flag", "flagDraw"];
+    const ruleFinishes = [
+        "checkmate",
+        "stalemate",
+        "deadPosition",
+        "repeat3",
+        "repeat5",
+        "rule50",
+        "rule75",
+        "flag",
+        "flagDraw",
+    ];
     A.isOfficialControl = (arenaId, control) => {
         if (!A.own(A.arenas, arenaId) || !A.arenas[arenaId].ranked) return false;
-        return A.arenas[arenaId].controls.some(official => official.id === control.id &&
-            (official.search ? !control.whiteMs && !control.blackMs && !control.incrementMs
-                && A.same(official.search, control.search) && !control.opening?.length :
-                !control.search && !control.opening?.length && ["whiteMs", "blackMs", "incrementMs"].every(k => control[k] === official[k])));
+        return A.arenas[arenaId].controls.some(
+            (official) =>
+                official.id === control.id &&
+                (official.search
+                    ? !control.whiteMs &&
+                      !control.blackMs &&
+                      !control.incrementMs &&
+                      A.same(official.search, control.search) &&
+                      !control.opening?.length
+                    : !control.search &&
+                      !control.opening?.length &&
+                      ["whiteMs", "blackMs", "incrementMs"].every((k) => control[k] === official[k]))
+        );
     };
-    A.ratedFinish = match => match.rated === true && !match.imported && match.status === "finished" &&
-        ["1-0", "0-1", "1/2-1/2"].includes(match.result) && ruleFinishes.includes(match.termination) &&
-        match.initialFen === A.startFen && match.white.playerId && match.black.playerId &&
-        match.white.playerId !== match.black.playerId && A.isOfficialControl(match.arenaId, match.control);
+    A.ratedFinish = (match) =>
+        match.rated === true &&
+        !match.imported &&
+        match.status === "finished" &&
+        ["1-0", "0-1", "1/2-1/2"].includes(match.result) &&
+        ruleFinishes.includes(match.termination) &&
+        match.initialFen === A.startFen &&
+        match.white.playerId &&
+        match.black.playerId &&
+        match.white.playerId !== match.black.playerId &&
+        A.isOfficialControl(match.arenaId, match.control);
     A.elo = (own, opp, actual) => own + 32 * (actual - 1 / (1 + 10 ** ((opp - own) / 400)));
-    A.ratingKey = player => player.playerId + "/" + player.revision;
-    A.byFinish = (a, b) => (a.endedAt || a.startedAt).localeCompare(b.endedAt || b.startedAt) || a.id.localeCompare(b.id);
-    A.fixtureKey = record => record.event ? record.event.tournamentId + "/" + record.event.fixture : null;
+    A.ratingKey = (player) => player.playerId + "/" + player.revision;
+    A.byFinish = (a, b) =>
+        (a.endedAt || a.startedAt).localeCompare(b.endedAt || b.startedAt) || a.id.localeCompare(b.id);
+    A.fixtureKey = (record) => (record.event ? record.event.tournamentId + "/" + record.event.fixture : null);
     A.getRatingIndex = (matches, previous) => {
-        const pools = previous?.pools || Object.fromEntries(A.ratedArenas.map(id => [id, new Map()]));
-        const changes = previous?.changes || new Map(), fixtures = previous?.fixtures || new Set();
+        const pools = previous?.pools || Object.fromEntries(A.ratedArenas.map((id) => [id, new Map()]));
+        const changes = previous?.changes || new Map(),
+            fixtures = previous?.fixtures || new Set();
         let latest = previous?.latest;
         for (const match of [...matches].sort(A.byFinish)) {
             if (!A.ratedFinish(match) || changes.has(match.id)) continue;
@@ -28,12 +56,23 @@
             latest = match;
             const pool = pools[match.arenaId];
             pool.version = (pool.version || 0) + 1;
-            const wkey = A.ratingKey(match.white), bkey = A.ratingKey(match.black);
+            const wkey = A.ratingKey(match.white),
+                bkey = A.ratingKey(match.black);
             const before = [pool.get(wkey)?.current ?? 1500, pool.get(bkey)?.current ?? 1500];
             const wScore = match.result === "1-0" ? 1 : match.result === "0-1" ? 0 : 0.5;
             const result = {};
-            [[wkey, match.white, wScore, "w"], [bkey, match.black, 1 - wScore, "b"]].forEach(([key, profile, score, color], i) => {
-                const rating = pool.get(key) || { peak: -Infinity, ratedGames: 0, wins: 0, draws: 0, losses: 0, history: [] };
+            [
+                [wkey, match.white, wScore, "w"],
+                [bkey, match.black, 1 - wScore, "b"],
+            ].forEach(([key, profile, score, color], i) => {
+                const rating = pool.get(key) || {
+                    peak: -Infinity,
+                    ratedGames: 0,
+                    wins: 0,
+                    draws: 0,
+                    losses: 0,
+                    history: [],
+                };
                 const current = A.elo(before[i], before[1 - i], score);
                 rating.peak = Math.max(rating.peak, current);
                 rating.current = current;
@@ -50,13 +89,28 @@
         }
         return { pools, changes, fixtures, latest };
     };
-    A.outcomeFor = (match, color) => match.result === "1/2-1/2" ? "draws" :
-        match.result === A.win(color) ? "wins" : "losses";
-    A.completed = matches => matches.filter(match => match.status === "finished");
+    A.outcomeFor = (match, color) =>
+        match.result === "1/2-1/2" ? "draws" : match.result === A.win(color) ? "wins" : "losses";
+    A.completed = (matches) => matches.filter((match) => match.status === "finished");
     A.statsFor = (matches, selectColor = () => "w") => {
-        const out = { games: 0, wins: 0, draws: 0, losses: 0, averagePlies: null, averageMs: null, averageNodes: null,
-            winStreak: 0, unbeaten: 0 };
-        let plies = 0, analysisMs = 0, timed = 0, nodes = 0, analyzed = 0, streak = 0, unbeaten = 0;
+        const out = {
+            games: 0,
+            wins: 0,
+            draws: 0,
+            losses: 0,
+            averagePlies: null,
+            averageMs: null,
+            averageNodes: null,
+            winStreak: 0,
+            unbeaten: 0,
+        };
+        let plies = 0,
+            analysisMs = 0,
+            timed = 0,
+            nodes = 0,
+            analyzed = 0,
+            streak = 0,
+            unbeaten = 0;
         for (const match of A.completed(matches).sort(A.byFinish)) {
             const color = selectColor(match);
             if (!color) continue;
@@ -68,9 +122,12 @@
             out.winStreak = Math.max(out.winStreak, streak);
             out.unbeaten = Math.max(out.unbeaten, unbeaten);
             plies += match.moves.length;
-            const totals=A.moveTotals(match);
-            for (const row of selectColor===allSides ? [totals.w,totals.b] : [totals[color]]) {
-                analysisMs+=row.ms; timed+=row.timed; nodes+=row.nodes; analyzed+=row.analyzed;
+            const totals = A.moveTotals(match);
+            for (const row of selectColor === allSides ? [totals.w, totals.b] : [totals[color]]) {
+                analysisMs += row.ms;
+                timed += row.timed;
+                nodes += row.nodes;
+                analyzed += row.analyzed;
             }
         }
         if (out.games) out.averagePlies = plies / out.games;
@@ -78,13 +135,25 @@
         if (analyzed) out.averageNodes = nodes / analyzed;
         return out;
     };
-    function allSides() { return "w"; }
-    A.statsAll = matches => A.statsFor(matches, allSides);
-    A.playerColor = (match, id) => match.white.playerId === id ? "w" : match.black.playerId === id ? "b" : null;
+    function allSides() {
+        return "w";
+    }
+    A.statsAll = (matches) => A.statsFor(matches, allSides);
+    A.playerColor = (match, id) => (match.white.playerId === id ? "w" : match.black.playerId === id ? "b" : null);
     A.gameInsights = (matches, selectColor = () => "w") => {
-        const colors = new Map(), sources = new Map(), endings = new Map(), openings = new Map();
-        const recent = [], grades = new Map();
-        let duration = 0, timedGames = 0, reviewed = 0, reasoned = 0, styleChanges = 0, styleSamples = 0, styleLoss = 0;
+        const colors = new Map(),
+            sources = new Map(),
+            endings = new Map(),
+            openings = new Map();
+        const recent = [],
+            grades = new Map();
+        let duration = 0,
+            timedGames = 0,
+            reviewed = 0,
+            reasoned = 0,
+            styleChanges = 0,
+            styleSamples = 0,
+            styleLoss = 0;
         const add = (group, key, outcome) => {
             const row = group.get(key) || { games: 0, wins: 0, draws: 0, losses: 0 };
             row.games++;
@@ -103,28 +172,47 @@
             }
             if (recent.length < 10) recent.push({ match, outcome });
             const elapsed = Date.parse(match.endedAt) - Date.parse(match.startedAt);
-            if (match.sample==null && !match.batch && Number.isFinite(elapsed) && elapsed >= 0) { duration += elapsed; timedGames++; }
-            const sample=A.moveTotals(match)[color];
-            reasoned+=sample.samples;
-            styleChanges+=sample.changes;
-            styleLoss+=sample.loss;
-            styleSamples+=sample.lossesCp;
-            for (const grade of match.archive?.grades[color] || []) { grades.set(grade,(grades.get(grade)||0)+1); reviewed++; }
+            if (match.sample == null && !match.batch && Number.isFinite(elapsed) && elapsed >= 0) {
+                duration += elapsed;
+                timedGames++;
+            }
+            const sample = A.moveTotals(match)[color];
+            reasoned += sample.samples;
+            styleChanges += sample.changes;
+            styleLoss += sample.loss;
+            styleSamples += sample.lossesCp;
+            for (const grade of match.archive?.grades[color] || []) {
+                grades.set(grade, (grades.get(grade) || 0) + 1);
+                reviewed++;
+            }
             for (const [index, row] of (match.review?.rows || []).entries()) {
                 if (!row?.grade || match.moves[index]?.color !== color) continue;
                 grades.set(row.grade, (grades.get(row.grade) || 0) + 1);
                 reviewed++;
             }
         }
-        return { colors, sources, endings, openings, recent: recent.reverse(), grades, reviewed, reasoned, styleChanges,
+        return {
+            colors,
+            sources,
+            endings,
+            openings,
+            recent: recent.reverse(),
+            grades,
+            reviewed,
+            reasoned,
+            styleChanges,
             averageSeconds: timedGames ? duration / timedGames / 1000 : null,
-            averageStyleLoss: styleSamples ? styleLoss / styleSamples : null };
+            averageStyleLoss: styleSamples ? styleLoss / styleSamples : null,
+        };
     };
-    A.styleResults = matches => {
+    A.styleResults = (matches) => {
         const results = new Map();
         for (const match of A.completed(matches)) {
-            for (const [color, side] of [["w", "white"], ["b", "black"]]) {
-                const style = match[side].personality.preset;
+            for (const [color, side] of [
+                ["w", "white"],
+                ["b", "black"],
+            ]) {
+                const style = A.identity(match[side].personality).base;
                 const line = results.get(style) || { games: 0, wins: 0, draws: 0, losses: 0 };
                 line.games++;
                 line[A.outcomeFor(match, color)]++;

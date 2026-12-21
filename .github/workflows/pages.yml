@@ -24,8 +24,10 @@ jobs:
     steps:
       - uses: actions/checkout@v6
         with:
-          fetch-depth: 2
+          fetch-depth: 0
           persist-credentials: false
+      - name: Verify release notes and commit links
+        run: node tools/check-releases.cjs
       - name: Prepare versioned site
         run: |
           mkdir site
