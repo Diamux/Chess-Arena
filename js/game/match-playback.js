@@ -1,11 +1,18 @@
 (function (A) {
     "use strict";
-    const keys = new Map([["ArrowLeft", -1], ["ArrowRight", 1], ["ArrowUp", -Infinity], ["ArrowDown", Infinity],
-        ["Home", -Infinity], ["End", Infinity]]);
+    const keys = new Map([
+        ["ArrowLeft", -1],
+        ["ArrowRight", 1],
+        ["ArrowUp", -Infinity],
+        ["ArrowDown", Infinity],
+        ["Home", -Infinity],
+        ["End", Infinity],
+    ]);
     // The top engine line can be different from the move the bot actually played.
-    A.playedScore = move => move?.why?.selectedScore ??
-        (move && move.info?.pv?.[0]===move.uci && !move.info.score?.bound ? move.info.score : null);
-    A.playbackKey = key => keys.get(key) ?? null;
+    A.playedScore = (move) =>
+        move?.why?.selectedScore ??
+        (move && move.info?.pv?.[0] === move.uci && !move.info.score?.bound ? move.info.score : null);
+    A.playbackKey = (key) => keys.get(key) ?? null;
     A.MatchPlayback = class MatchPlayback {
         constructor(moves, state, draw, timers = window) {
             this.moves = moves;
@@ -14,9 +21,15 @@
             this.timers = timers;
             this.timer = null;
         }
-        get cursor() { return this.state.cursor; }
-        get mode() { return this.state.mode; }
-        get speed() { return this.state.speed; }
+        get cursor() {
+            return this.state.cursor;
+        }
+        get mode() {
+            return this.state.mode;
+        }
+        get speed() {
+            return this.state.speed;
+        }
         show(mode, cursor = this.cursor, scroll = false) {
             this.clear();
             this.state.mode = mode;

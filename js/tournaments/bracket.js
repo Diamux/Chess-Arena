@@ -2,16 +2,17 @@
     "use strict";
     function seedOrder(size) {
         let order = [1, 2];
-        for (let n = 4; n <= size; n *= 2) order = order.flatMap(seed => [seed, n + 1 - seed]);
+        for (let n = 4; n <= size; n *= 2) order = order.flatMap((seed) => [seed, n + 1 - seed]);
         return order;
     }
-    const winnerOf = node => ({ node, loser: false });
-    const loserOf = node => ({ node, loser: true });
+    const winnerOf = (node) => ({ node, loser: false });
+    const loserOf = (node) => ({ node, loser: true });
     function adjacent(slots) {
         return Array.from({ length: slots.length / 2 }, (_, index) => slots.slice(2 * index, 2 * index + 2));
     }
     function template(sides, double, thirdPlace, near) {
-        const nodes = [], winners = [];
+        const nodes = [],
+            winners = [];
         const add = (group, stage, slots, number) => {
             const node = { index: nodes.length, group, stage, slots, number };
             nodes.push(node);
@@ -21,9 +22,9 @@
         const order = seedOrder(width);
         if (near) {
             let next = 1;
-            for (let i=0;i<width;i++) if (order[i] <= sides.length) order[i] = next++;
+            for (let i = 0; i < width; i++) if (order[i] <= sides.length) order[i] = next++;
         }
-        let slots = order.map(seed => ({ seed, side: sides[seed - 1] || null }));
+        let slots = order.map((seed) => ({ seed, side: sides[seed - 1] || null }));
         while (slots.length > 1) {
             const stage = winners.length + 1;
             const wave = adjacent(slots).map((pair, i) => add("winners", stage, pair, i + 1));
@@ -51,48 +52,87 @@
         return { nodes, crown: final, reset, winnerRounds };
     }
     A.resolveBracket = (sides, double, offset, take, series, thirdPlace, near) => {
-        const structure = template(sides, double, thirdPlace, near), states = [], waiting = [];
+        const structure = template(sides, double, thirdPlace, near),
+            states = [],
+            waiting = [];
         // Fixture IDs reserve the full series and one tiebreak for every node.
         const span = series ? 8 : 2;
         const seeds = new Map(sides.map((side, index) => [side.playerId, index + 1]));
-        const resolveSlot = slot => {
+        const resolveSlot = (slot) => {
             if (slot.seed) return { ready: true, side: slot.side, seed: slot.seed };
             const state = states[slot.node.index];
-            return { ready: state.done, side: slot.loser ? state.loser : state.winner, from: slot.node, drop: slot.loser };
+            return {
+                ready: state.done,
+                side: slot.loser ? state.loser : state.winner,
+                from: slot.node,
+                drop: slot.loser,
+            };
         };
         for (const node of structure.nodes) {
             const slots = node.slots.map(resolveSlot);
-            const [left, right] = slots.map(slot => slot.side);
-            const late = node === structure.bronze || node.stage > 1 ||
+            const [left, right] = slots.map((slot) => slot.side);
+            const late =
+                node === structure.bronze ||
+                node.stage > 1 ||
                 (node.group === "winners" && node.stage === structure.winnerRounds - 1);
             const stage = node.group === "final" || node === structure.crown ? "final" : late ? "later" : "opening";
             const length = series?.[stage] ?? 1;
             const points = [0, 0];
-            const state = { ...node, slots, length, points, games: [], fixtures: [], championship: node === structure.crown, done: false,
-                winner: null, loser: null, tie: false, skipped: false };
+            const state = {
+                ...node,
+                slots,
+                length,
+                points,
+                games: [],
+                fixtures: [],
+                championship: node === structure.crown,
+                done: false,
+                winner: null,
+                loser: null,
+                tie: false,
+                skipped: false,
+            };
             states.push(state);
-            if (slots.some(slot => !slot.ready)) continue;
+            if (slots.some((slot) => !slot.ready)) continue;
             if (node === structure.reset) {
                 const final = states[structure.crown.index];
                 if (!final.done) continue;
-                if (final.winner === final.slots[0].side) { state.skipped = true; continue; }
+                if (final.winner === final.slots[0].side) {
+                    state.skipped = true;
+                    continue;
+                }
             }
             if (!left || !right) {
                 state.done = true;
                 state.winner = left || right;
                 continue;
             }
-            const firstWhite = node === structure.reset ?
-                states[structure.crown.index].games.at(-1).black.playerId === left.playerId : node.index % 2 === 0;
+            const firstWhite =
+                node === structure.reset
+                    ? states[structure.crown.index].games.at(-1).black.playerId === left.playerId
+                    : node.index % 2 === 0;
             for (let game = 0; game <= length; game++) {
                 const leftIsWhite = game % 2 === 0 ? firstWhite : !firstWhite;
-                const white = leftIsWhite ? left : right, black = leftIsWhite ? right : left;
+                const white = leftIsWhite ? left : right,
+                    black = leftIsWhite ? right : left;
                 const tiebreak = game === length;
-                const fixture = { index: offset + node.index * span + game, round: node.stage,
-                    bracket: node.group, nodeIndex: node.index, number: node.number, game: game + 1, tiebreak, white, black };
+                const fixture = {
+                    index: offset + node.index * span + game,
+                    round: node.stage,
+                    bracket: node.group,
+                    nodeIndex: node.index,
+                    number: node.number,
+                    game: game + 1,
+                    tiebreak,
+                    white,
+                    black,
+                };
                 state.fixtures.push(fixture);
                 const match = take(fixture);
-                if (!match) { waiting.push(fixture); break; }
+                if (!match) {
+                    waiting.push(fixture);
+                    break;
+                }
                 state.games.push(match);
                 if (match.result === "1/2-1/2") {
                     points[0] += 0.5;
@@ -104,17 +144,29 @@
                 const lead = points[0] - points[1];
                 if (!tiebreak && Math.abs(lead) <= length - game - 1) continue;
                 state.tie = lead === 0;
-                state.winner = state.tie ? (seeds.get(left.playerId) < seeds.get(right.playerId) ? left : right) :
-                    lead > 0 ? left : right;
+                state.winner = state.tie
+                    ? seeds.get(left.playerId) < seeds.get(right.playerId)
+                        ? left
+                        : right
+                    : lead > 0
+                      ? left
+                      : right;
                 state.loser = state.winner === left ? right : left;
                 state.done = true;
                 break;
             }
         }
-        const final = states[structure.crown.index], reset = structure.reset && states[structure.reset.index];
+        const final = states[structure.crown.index],
+            reset = structure.reset && states[structure.reset.index];
         const result = reset && !reset.skipped ? reset : final;
         const bronze = structure.bronze && states[structure.bronze.index];
-        return { nodes: states, waiting, complete: result.done && (!bronze || bronze.done),
-            champion: result.winner, runnerUp: result.loser, bronze };
+        return {
+            nodes: states,
+            waiting,
+            complete: result.done && (!bronze || bronze.done),
+            champion: result.winner,
+            runnerUp: result.loser,
+            bronze,
+        };
     };
 })(Arena);

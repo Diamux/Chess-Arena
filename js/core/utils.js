@@ -1,22 +1,32 @@
 (function (A) {
     "use strict";
     const entities = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
-    A.escape = value => String(value ?? "").replace(/[&<>"']/g, char => entities[char]);
-    A.clone = value => JSON.parse(JSON.stringify(value));
-    A.id = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), x => x.toString(16).padStart(2, "0")).join("");
-    A.validId = value => typeof value === "string" && /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/.test(value);
+    A.escape = (value) => String(value ?? "").replace(/[&<>"']/g, (char) => entities[char]);
+    A.clone = (value) => JSON.parse(JSON.stringify(value));
+    A.id = () =>
+        Array.from(crypto.getRandomValues(new Uint8Array(16)), (x) => x.toString(16).padStart(2, "0")).join("");
+    A.validId = (value) => typeof value === "string" && /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/.test(value);
     A.clamp = (x, min, max) => Math.min(max, Math.max(min, x));
-    A.isObject = value => value !== null && typeof value === "object" && !Array.isArray(value);
+    A.isObject = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
     A.integer = (value, min, max) => Number.isSafeInteger(value) && value >= min && value <= max;
-    A.fail = code => { throw new Error(code); };
+    A.fail = (code) => {
+        throw new Error(code);
+    };
     A.same = (a, b) => {
         if (a === b) return true;
         if (a == null || b == null || typeof a !== "object" || typeof b !== "object") return false;
-        if (Array.isArray(a) || Array.isArray(b)) return Array.isArray(a) && Array.isArray(b)
-            && a.length === b.length && a.every((value, i) => A.same(value, b[i]));
-        const keys = Object.keys(a).filter(key => a[key] !== undefined);
-        return keys.length === Object.keys(b).filter(key => b[key] !== undefined).length
-            && keys.every(key => A.own(b, key) && A.same(a[key], b[key]));
+        if (Array.isArray(a) || Array.isArray(b))
+            return (
+                Array.isArray(a) &&
+                Array.isArray(b) &&
+                a.length === b.length &&
+                a.every((value, i) => A.same(value, b[i]))
+            );
+        const keys = Object.keys(a).filter((key) => a[key] !== undefined);
+        return (
+            keys.length === Object.keys(b).filter((key) => b[key] !== undefined).length &&
+            keys.every((key) => A.own(b, key) && A.same(a[key], b[key]))
+        );
     };
     A.own = (obj, key) => Object.prototype.hasOwnProperty.call(obj, key);
     A.route = (page, id) => "#" + page + (id ? "/" + encodeURIComponent(id) : "");
@@ -40,7 +50,7 @@
             },
             emit(detail) {
                 for (const callback of callbacks) callback(detail);
-            }
+            },
         };
     };
     A.seeded = (seed, salt) => {

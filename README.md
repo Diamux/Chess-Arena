@@ -1,6 +1,119 @@
-# Chess Arena · SzachArena 3.0.0
+# Chess Arena · SzachArena 3.1.0
 
-A local chess club for autonomous Stockfish matches, tournaments and casual practice. The interface supports Polish and English.
+Run a chess club in your browser. Watch Stockfish play both sides, organize tournaments or play against the engine. The interface supports Polish and English.
+
+[Open Chess Arena](https://diamux.github.io/Chess-Arena/)
+
+## Start offline
+
+1. Extract the entire ZIP into a writable folder and keep the folder structure intact.
+2. Open **index.html** directly in a modern browser with WebAssembly and Web Workers. No installation, server, database service or account is required.
+3. Choose PL or EN. Start a quick match or open Players to create a group of bots.
+4. To play as White, select **Play the computer**. Set a local display name in Settings or play as a guest. Practice uses Stockfish skill 6. Leaving the page ends this unrated, unsaved game.
+
+## What you can do
+
+In Quick match, choose a style and up to two different specialities for each side. Expand Temperament to tune risk, intensity and other preferences. Perfect always uses Stockfish’s choice. For a rated game, create two players and open New match.
+
+Save a combination in Player Creator to reuse it in a match or in Bulk add players. The player list, rankings and statistics group players by their base style. Old presets keep their original settings.
+
+## Find your way around the code
+
+| Folder | Contents |
+| --- | --- |
+| js/pages and js/ui | Screens and shared controls |
+| js/players and js/engine | Profiles, learning and move selection |
+| js/game and js/tournaments | Game rules, queues, pairings and prizes |
+| js/storage and schemas | Saves, imports, backups and data formats |
+| js/ratings and js/data | Ratings, reports, game library and release notes |
+| js/core and js/i18n | Shared utilities and translations |
+| css and assets | Layout, controls, pieces and sounds |
+| tests and tools | Browser tests, data checks and documentation tools |
+| vendor and licenses | Bundled dependencies and their notices |
+
+## How a game runs
+
+The form takes a snapshot of both players. Stockfish supplies candidates, the style selects a move and the game controller updates the board and clocks. The club saves the result for rankings and reports. Follow the files in the [architecture guide](docs/ARCHITECTURE.md).
+
+## Verification
+
+Open tests/index.html to run the regression suite. In a separate browser profile, open tests/layout.html over HTTP to check both languages at 320, 390, 768 and 1366 pixels. To replay all 126,359 library plies and check results, openings and move counts, run `node tests/verify-library.cjs` from the repository root with Node 22 or newer. It exercises clocks, rules, queues, ratings, tournament formats, review and the bundled engine. Check the home page and practice mode manually after browser updates. The bundled dependencies are listed in [LICENSES.md](LICENSES.md). Run `sha256sum -c SHA256SUMS` from the extracted directory to check vendor file integrity. No package manager, CDN or remote analytics is used.
+
+## Club guide
+
+## Run a club
+
+Create up to 1,024 cards in one batch using a prefix or one name per line. A selected queue supports 1,024 cards. The all-players option includes all eligible active bots. Use mixed rotation to spread play across arenas and time controls. Matchmaking considers rest time, recent opponents, ratings and color balance.
+
+Automatic clock management is the default for new bots. The engine receives both clocks and increments. The first eight plies have short search ceilings scaled to the time control. The first search in 30+0 has a 525 ms ceiling. Later ceilings depend on remaining time, increment, move number and the number of legal choices. Each ceiling limits analysis time, not total wall time. Manual limits and untimed play remain available. Playback speed affects the viewer only.
+
+The automatic setting allows up to eight tables. Manual settings allow up to 32 depending on reported CPU and memory. One table is reserved for manual games when possible. Each table uses a single-threaded worker. Keep the tab active and prevent sleep during long games. Clock disruptions may interrupt games. Closing the browser stops play.
+
+## Club generator
+
+Open **Settings → Data and tools**. The first panel adds games, queues, players and events directly to the current club, including its Elo standings. Back up the club before a large batch. The legacy simulation link below the form opens the original separate save. Old data is never merged automatically.
+
+- **Fresh Stockfish games** is the default. Start with 32 players, 32 games, four four-player round robins and four queues. Each game starts from the initial position. The default search ceiling is depth 4 in Unlimited. The normal candidate selector applies the current side's personality and engine limits. Use this mode to measure a bot's play. You can create or import your own profiles in the current club before starting.
+- **Style library** contains 1,024 templates across 64 ordered style pairs, with 1,016 distinct move sequences. IDs 0–511 are the original Stockfish 17.1 Lite depth 4, MultiPV 4 games. IDs 512–1023 swap two same-side opening moves that lead back to the same position. Their continuations and results are reused and their original decision statistics are omitted. Use fresh games to measure strength. Both library profiles must match the stock settings.
+- The generator sets the roster size (up to 1,024), games, days, tournaments (up to 100 per batch), entrants (2–32) and queues (up to 32 total). Tournament games count toward the batch total. The scheduler partitions the roster among queues, pauses their schedule during tournaments and updates Elo after every result. The optional switch starts ordinary live queues after saving. Their concurrency depends on the device.
+- Both modes assign historical dates. Later batches use active players and the available time since the last game. You can browse other views during generation. Pause before closing the tab. Large fresh batches can take hours and use substantial memory. Try smaller batches first.
+- In History and Statistics, filter by origin to separate library games, fresh games and regular play. The game export includes origin and library ID. Simulated dates are excluded from duration measurements. Both methods affect the current club’s ratings.
+
+## Matchmaking and personalities
+
+By default, a queue looks for opponents within 50 Elo. After 10, 30 and 60 seconds of waiting, the window widens by 50 points per step. After two minutes it reaches the configured ceiling (250 by default). A player without a suitable opponent waits while others can play. Random selection still respects the ceiling when rating matching is enabled.
+
+Use MultiPV of at least two to give a personality several candidate moves. Stockfish may still return only one line. Profiles score available moves within a loss limit, so an aggressive player can decline an unsound attack. Compare the move statistics on player cards.
+
+## Optional 50% score target
+
+Enable **50% Winrate — Losers’ Queue** in a queue's pairing settings. The name refers to a player theory about League of Legends and Marvel Rivals. It is off by default. It requires Elo matching and switches off random selection. The scheduler adjusts opponent preferences automatically as games finish. It leaves the engine, openings, clocks, results and rating formula unchanged. Tournament and manual pairings are unaffected.
+
+With the target enabled, the active window has an absolute ceiling of 100 Elo, even if the configured maximum is higher. Lower user limits still apply. In queues of three or more players, the upper and lower quarters of the eligible roster cannot meet. Each band contains at least one player and includes ties at its boundary. If the boundaries coincide, only the distinct highest and lowest ratings are separated. Busy players count towards these boundaries. When no eligible opponent is available the bot waits. Two-player queues still enforce the Elo ceiling.
+
+Each bot revision uses up to 20 recent completed local queue games on the same arena, including games from other queues. At least five games are needed for that bot to contribute a preference. A win scores 1, a draw 0.5 and a loss 0. The offset in Elo points is 80 times the sum of scores above or below 0.5, divided by the number of games plus four. For each candidate, subtract their offset from the waiting player's and clamp the desired gap to ±30 Elo. The queue still respects the active rating window, recent opponents and provisional ratings. A limited field can leave no alternative. There is no guaranteed win rate.
+
+In the [Stockfish comparison](tests/matchmaking/README.md), the switch changed pairings but did not consistently bring scores closer to 50%. Leave it off for standard competitive play.
+
+The queue card shows its current setting. History, live games, replays and exports use the setting at game start. Older queue records are marked unknown. Manual games and tournaments are grouped outside queues.
+
+## Statistics and export
+
+Use **Statistics → Compare and export**. All formats use the current filters and finished games only. The game table includes both opponents. Player summaries count only sides matching the filters.
+
+- Excel (.xlsx) includes a comparison, player summaries, openings, play styles and 32 columns of game data plus two origin columns. Each sheet has a frozen header and filters. Import the workbook into Google Sheets if desired.
+- CSV exports a single game or player table in UTF-8. Polish uses semicolons and decimal commas. English uses commas and decimal points.
+- HTML produces a printable summary with the selected filters. Open it locally to print to PDF or copy the tables into Google Docs.
+
+The app never uploads reports. Files contain names and identifiers. Keep them private. Exporting large workbooks temporarily uses additional memory.
+
+Win percentage counts wins only. Score percentage includes half a point per draw. To compare target settings, check the mean absolute distance from 50% in percentage points. Each player revision and arena with at least five filtered games in that group has equal weight. Lower values mean scores are closer to half. Compare similar schedules and sample sizes. The mean pre-game Elo gap only covers games in the rating history. Blank rating cells indicate missing data.
+
+## Tournaments
+
+Swiss, Swiss with playoffs, single elimination and double elimination accept up to 1,024 entrants. Round-robin and cycle events are capped at 128. Enable qualification to screen the roster before starting. Check the selected rating category, thresholds and rejection reasons. The event keeps the qualifying values recorded at entry.
+
+With 16 paid places, Professional awards 40%, 20%, 12% and 8% to the first four, then 3% each to places 5–8 and 1% each to places 9–16. Major pays 50%, 22%, 12%, 8% and four shares of 2%. Weights are normalized for the paid field. Custom percentages must total 100.
+
+The entry limit does not guarantee enough browser storage for a complete season. Export regularly. A tournament export includes the event, its players, their categories and event games. Importing it preserves your settings. Use a full backup to transfer the whole club.
+
+## Local data
+
+When a read/write probe succeeds, the app uses the browser’s Origin Private File System (OPFS). It stores up to 64 games per block with a separate index for history and stats. It loads moves on demand. New files are written before switching a localStorage pointer. The first migration verifies the written files before switching. Without OPFS the app uses a smaller localStorage save with gzip when available. If an existing archive is inaccessible, return to the original browser and location.
+
+Storage varies by browser, especially on file URLs and in private browsing. Settings shows estimates and can request protection against automatic removal. If the browser declines, ordinary storage remains available while space permits. Keep regular backups. Export before clearing data, changing domain, moving the folder or switching browsers. The app cannot transfer data across origins. Avoid simultaneous editing in multiple tabs. A failed save can leave changes in memory. Export and retry before closing. Compact archives store moves as two-byte codes and share repeated player snapshots. JSON backups support two million explicit plies. Compressed .sza backups store up to eight million explicit plies in gzip blocks of 256 games, with a 32 MiB expanded limit per block. Both formats support up to 50,000 games and 256 MiB of data. Library games use references to the bundled games. Restore a pre-2.18 simulation backup using the legacy club link. For larger clubs, export individual tournaments regularly.
+
+The app runs Stockfish locally and uses no analytics. GitHub Pages logs visitor IP addresses for security. See [GitHub Pages documentation](https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages).
+
+## Upgrade from 2.9–2.17
+
+Export a full JSON backup in the old version **before** moving folders. Open the new version and restore it from Settings. Check your counts before deleting any old installation. Versions 2.10 through 2.19 share a storage key. Close older tabs before upgrading. After migration, older versions cannot read the archive directly. The app uses a separate key from 2.9 and never opens an old IndexedDB archive. Restored queues start paused. Imported engine profiles retain their previous limits. Choose automatic clock management for each old bot that still has depth 9. Editing the engine creates a new rated revision.
+
+## Release history
+
+## New in 3.1.0 · Club styles
+
+Quick match, full setup and player creation share the same specialities. Balanced starts with both fields empty. The club groups older profiles by base style. Open Help → Updates for individual changes and implementation links.
 
 ## New in 3.0.0 · Playing styles and learning
 
@@ -62,16 +175,6 @@ In practice, Tab enters or leaves the board. Arrow keys move between squares, Ho
 - Check **Why this move?** below the moves. Standard saves retain short reasons for new games. Existing compact games and library templates have no original per-move explanations. The statistics screen labels immediate material losses as a proxy that can also include mistakes.
 - Set Appearance to Classic to disable automatic seasonal colors. Holiday dates use the local calendar. The sidebar links to favorites, categories and active tables.
 
-## Club generator
-
-Open **Settings → Data and tools**. The first panel adds games, queues, players and events directly to the current club, including its Elo standings. Back up the club before a large batch. The legacy simulation link below the form opens the original separate save. Old data is never merged automatically.
-
-- **Fresh Stockfish games** is the default. Start with 32 players, 32 games, four four-player round robins and four queues. Each game starts from the initial position. The default search ceiling is depth 4 in Unlimited. The normal candidate selector applies the current side's personality and engine limits. Use this mode to measure a bot's play. You can create or import your own profiles in the current club before starting.
-- **Style library** contains 1,024 templates across 64 ordered style pairs, with 1,016 distinct move sequences. IDs 0–511 are the original Stockfish 17.1 Lite depth 4, MultiPV 4 games. IDs 512–1023 swap two same-side opening moves that lead back to the same position. Their continuations and results are reused and their original decision statistics are omitted. Use fresh games to measure strength. Both library profiles must match the stock settings.
-- The generator sets the roster size (up to 1,024), games, days, tournaments (up to 100 per batch), entrants (2–32) and queues (up to 32 total). Tournament games count toward the batch total. The scheduler partitions the roster among queues, pauses their schedule during tournaments and updates Elo after every result. The optional switch starts ordinary live queues after saving. Their concurrency depends on the device.
-- Both modes assign historical dates. Later batches use active players and the available time since the last game. You can browse other views during generation. Pause before closing the tab. Large fresh batches can take hours and use substantial memory. Try smaller batches first.
-- In History and Statistics, filter by origin to separate library games, fresh games and regular play. The game export includes origin and library ID. Simulated dates are excluded from duration measurements. Both methods affect the current club’s ratings.
-
 ## New in 2.14.0
 
 - Store games in a local file archive. Choose compact, standard or detailed recording in Settings. All modes preserve moves, results and clock readings for validation. Standard retains style summaries and brief explanations. Detailed retains engine search lines. Post-game reviews are optional in all modes.
@@ -87,75 +190,6 @@ Open **Settings → Data and tools**. The first panel adds games, queues, player
 - Open a tournament and select Statistics for an Excel workbook with nine sheets, game CSV or printable HTML. Only the first valid completed game per fixture counts. Awards use official placements. Dark horse compares seed and finish only for ordered seeded fields. The fastest mate counts plies. Honors have no effect on payouts.
 - Activity uses local calendar dates. Opening recognition uses a small move-order dictionary. Unknown lines show up to four plies. Player form uses points including half a point for draws. Opponent comparisons require at least three meetings. Ratings, pairing waits and engine samples may be unavailable in older or imported games.
 - The documentation links open static HTML in new tabs. Downloads are separate. Maintainers can refresh these pages with `node tools/docs.cjs` after editing documentation. Running the site needs no build or server.
-
-## Start offline
-
-1. Extract the entire ZIP into a writable folder and keep the folder structure intact.
-2. Open **index.html** directly in a modern browser with WebAssembly and Web Workers. No installation, server, database service or account is required.
-3. Choose PL or EN. Start a quick match or open Players to create a group of bots.
-4. To play as White, select **Play the computer**. Set a local display name in Settings or play as a guest. Practice uses Stockfish skill 6. Leaving the page ends this unrated, unsaved game.
-
-## Upgrade from 2.9–2.17
-
-Export a full JSON backup in the old version **before** moving folders. Open the new version and restore it from Settings. Check your counts before deleting any old installation. Versions 2.10 through 2.19 share a storage key. Close older tabs before upgrading. After migration, older versions cannot read the archive directly. The app uses a separate key from 2.9 and never opens an old IndexedDB archive. Restored queues start paused. Imported engine profiles retain their previous limits. Choose automatic clock management for each old bot that still has depth 9. Editing the engine creates a new rated revision.
-
-## Run a club
-
-Create up to 1,024 cards in one batch using a prefix or one name per line. A selected queue supports 1,024 cards. The all-players option includes all eligible active bots. Use mixed rotation to spread play across arenas and time controls. Matchmaking considers rest time, recent opponents, ratings and color balance.
-
-Automatic clock management is the default for new bots. The engine receives both clocks and increments. The first eight plies have short search ceilings scaled to the time control. The first search in 30+0 has a 525 ms ceiling. Later ceilings depend on remaining time, increment, move number and the number of legal choices. Each ceiling limits analysis time, not total wall time. Manual limits and untimed play remain available. Playback speed affects the viewer only.
-
-The automatic setting allows up to eight tables. Manual settings allow up to 32 depending on reported CPU and memory. One table is reserved for manual games when possible. Each table uses a single-threaded worker. Keep the tab active and prevent sleep during long games. Clock disruptions may interrupt games. Closing the browser stops play.
-
-## Matchmaking and personalities
-
-By default, a queue looks for opponents within 50 Elo. After 10, 30 and 60 seconds of waiting, the window widens by 50 points per step. After two minutes it reaches the configured ceiling (250 by default). A player without a suitable opponent waits while others can play. Random selection still respects the ceiling when rating matching is enabled.
-
-Use MultiPV of at least two to give a personality several candidate moves. Stockfish may still return only one line. Profiles score available moves within a loss limit, so an aggressive player can decline an unsound attack. Compare the move statistics on player cards.
-
-## Optional 50% score target
-
-Enable **50% Winrate — Losers’ Queue** in a queue's pairing settings. The name refers to a player theory about League of Legends and Marvel Rivals. It is off by default. It requires Elo matching and switches off random selection. The scheduler adjusts opponent preferences automatically as games finish. It leaves the engine, openings, clocks, results and rating formula unchanged. Tournament and manual pairings are unaffected.
-
-With the target enabled, the active window has an absolute ceiling of 100 Elo, even if the configured maximum is higher. Lower user limits still apply. In queues of three or more players, the upper and lower quarters of the eligible roster cannot meet. Each band contains at least one player and includes ties at its boundary. If the boundaries coincide, only the distinct highest and lowest ratings are separated. Busy players count towards these boundaries. When no eligible opponent is available the bot waits. Two-player queues still enforce the Elo ceiling.
-
-Each bot revision uses up to 20 recent completed local queue games on the same arena, including games from other queues. At least five games are needed for that bot to contribute a preference. A win scores 1, a draw 0.5 and a loss 0. The offset in Elo points is 80 times the sum of scores above or below 0.5, divided by the number of games plus four. For each candidate, subtract their offset from the waiting player's and clamp the desired gap to ±30 Elo. The queue still respects the active rating window, recent opponents and provisional ratings. A limited field can leave no alternative. There is no guaranteed win rate.
-
-In the [Stockfish comparison](tests/matchmaking/README.md), the switch changed pairings but did not consistently bring scores closer to 50%. Leave it off for standard competitive play.
-
-The queue card shows its current setting. History, live games, replays and exports use the setting at game start. Older queue records are marked unknown. Manual games and tournaments are grouped outside queues.
-
-## Statistics and export
-
-Use **Statistics → Compare and export**. All formats use the current filters and finished games only. The game table includes both opponents. Player summaries count only sides matching the filters.
-
-- Excel (.xlsx) includes a comparison, player summaries, openings, play styles and 32 columns of game data plus two origin columns. Each sheet has a frozen header and filters. Import the workbook into Google Sheets if desired.
-- CSV exports a single game or player table in UTF-8. Polish uses semicolons and decimal commas. English uses commas and decimal points.
-- HTML produces a printable summary with the selected filters. Open it locally to print to PDF or copy the tables into Google Docs.
-
-The app never uploads reports. Files contain names and identifiers. Keep them private. Exporting large workbooks temporarily uses additional memory.
-
-Win percentage counts wins only. Score percentage includes half a point per draw. To compare target settings, check the mean absolute distance from 50% in percentage points. Each player revision and arena with at least five filtered games in that group has equal weight. Lower values mean scores are closer to half. Compare similar schedules and sample sizes. The mean pre-game Elo gap only covers games in the rating history. Blank rating cells indicate missing data.
-
-## Tournaments
-
-Swiss, Swiss with playoffs, single elimination and double elimination accept up to 1,024 entrants. Round-robin and cycle events are capped at 128. Enable qualification to screen the roster before starting. Check the selected rating category, thresholds and rejection reasons. The event keeps the qualifying values recorded at entry.
-
-With 16 paid places, Professional awards 40%, 20%, 12% and 8% to the first four, then 3% each to places 5–8 and 1% each to places 9–16. Major pays 50%, 22%, 12%, 8% and four shares of 2%. Weights are normalized for the paid field. Custom percentages must total 100.
-
-The entry limit does not guarantee enough browser storage for a complete season. Export regularly. A tournament export includes the event, its players, their categories and event games. Importing it preserves your settings. Use a full backup to transfer the whole club.
-
-## Local data
-
-When a read/write probe succeeds, the app uses the browser’s Origin Private File System (OPFS). It stores up to 64 games per block with a separate index for history and stats. It loads moves on demand. New files are written before switching a localStorage pointer. The first migration verifies the written files before switching. Without OPFS the app uses a smaller localStorage save with gzip when available. If an existing archive is inaccessible, return to the original browser and location.
-
-Storage varies by browser, especially on file URLs and in private browsing. Settings shows estimates and can request protection against automatic removal. If the browser declines, ordinary storage remains available while space permits. Keep regular backups. Export before clearing data, changing domain, moving the folder or switching browsers. The app cannot transfer data across origins. Avoid simultaneous editing in multiple tabs. A failed save can leave changes in memory. Export and retry before closing. Compact archives store moves as two-byte codes and share repeated player snapshots. JSON backups support two million explicit plies. Compressed .sza backups store up to eight million explicit plies in gzip blocks of 256 games, with a 32 MiB expanded limit per block. Both formats support up to 50,000 games and 256 MiB of data. Library games use references to the bundled games. Restore a pre-2.18 simulation backup using the legacy club link. For larger clubs, export individual tournaments regularly.
-
-The app runs Stockfish locally and uses no analytics. GitHub Pages logs visitor IP addresses for security. See [GitHub Pages documentation](https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages).
-
-## Verification
-
-Open tests/index.html to run the regression suite. In a separate browser profile, open tests/layout.html over HTTP to check both languages at 320, 390, 768 and 1366 pixels. To replay all 126,359 library plies and check results, openings and move counts, run `node tests/verify-library.cjs` from the repository root with Node 22 or newer. It exercises clocks, rules, queues, ratings, tournament formats, review and the bundled engine. Check the home page and practice mode manually after browser updates. The bundled dependencies are listed in [LICENSES.md](LICENSES.md). Run `sha256sum -c SHA256SUMS` from the extracted directory to check vendor file integrity. No package manager, CDN or remote analytics is used.
 
 ## License
 
