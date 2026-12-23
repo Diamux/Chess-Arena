@@ -70,6 +70,8 @@ select { padding-right: 18px; }
 .page-intro { color: var(--muted); margin-top: -6px; font-size: 12px; }
 .hero { position: relative; overflow: hidden; min-height: 166px; display: flex; align-items: center; border: 1px solid #536e38; background: radial-gradient(ellipse at 72% 5%,#8ca95c88,transparent 58%), linear-gradient(112deg, #354f26, #547736 66%, #4b6a36); box-shadow: inset 0 1px #cbd9af6b; }
 .hero-content { position: relative; z-index: 2; padding: 18px 22px; max-width: 65%; }
+.hero .actions { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); max-width:352px; align-items:stretch; }
+.hero .actions .btn { width:100%; }
 .hero h1 { color: #fffdf3; font-size: 29px; text-shadow: 1px 2px #2c4420; }
 .hero p { color: #eef4df; font-size: 13px; margin: 8px 0 13px; max-width: 415px; }
 .hero-art { position: absolute; inset: 0 0 0 auto; width: 42%; display: grid; place-items: center; pointer-events: none; }
@@ -362,7 +364,9 @@ details.info[open] > summary { border-bottom: 1px solid var(--line-light); }
 #settings-form .toggle, #community .toggle { align-items:center; min-height:32px; }
 #settings-form .note, #settings-form .form-grid + .form-grid, .theme-preview { margin-top:12px; }
 #settings-form .form-grid.two, .bulk-fields { align-items:end; }
-#settings-form .form-grid.archive-options { align-items:center; }
+#settings-form .form-grid.archive-options { grid-template-columns:minmax(0,1fr); }
+#settings-form .learning-settings > summary { padding:8px 12px; }
+#settings-form .learning-settings .details-body { padding:12px; gap:12px; }
 #settings-form .archive-options .note { margin:0; }
 #settings-form :where(.form-grid.two) :is(select,input:not([type=checkbox])), .bulk-fields :is(input,select) { min-height:2.5em; }
 #settings-form .settings-checks {
@@ -373,7 +377,7 @@ details.info[open] > summary { border-bottom: 1px solid var(--line-light); }
     align-items:center;
 }
 #settings-form .game-checks { margin-top:12px; }
-.game-checks > * + * { border-top:1px solid var(--line-light); }
+:is(.game-checks,.learning-settings .settings-checks) > * + * { border-top:1px solid var(--line-light); }
 #settings-form .settings-checks .toggle { gap:8px; padding:5px 0; cursor:pointer; }
 #settings-form .settings-checks input { flex:none; width:16px; height:16px; cursor:pointer; }
 .settings-checks .hint-field { display:flex; align-items:center; gap:3px; }

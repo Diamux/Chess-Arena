@@ -142,7 +142,7 @@
         },
         seasons: ["auto", "classic", "spring", "summer", "autumn", "winter", "christmas", "halloween", "easter"],
         simulation: new URLSearchParams(location.search).get("club") === "sim",
-        version: "3.1.0",
+        version: "3.1.1",
         schemaVersion: 2,
         engineBuild: "Stockfish 17.1 Lite WASM",
         startFen,
@@ -177,6 +177,7 @@
         legacyQueueId: "default",
         seriesLengths: [1, 3, 5, 7],
         maxPrizePool: 1000000000,
+        tournamentErrors: ["engineError", "clockDisturbed", "moveLimit", "illegal"],
         pauseReasons: ["interrupted", "config", "save", "emergency"],
         tournamentFormats: [
             "round-robin",

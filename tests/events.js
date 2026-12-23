@@ -48,7 +48,7 @@
         check(progress.bracket.nodes.some((node) => node.winner && !node.games.length));
     });
     test("Double elimination requires two losses and resets a final won by the lower bracket", () => {
-        for (const count of [2, 4, 5, 8, 13, 16, 32]) {
+        for (const count of [2, 4, 5, 8, 13, 16, 32, 128]) {
             const event = testEvent("double-elimination", count);
             const { progress, results } = runEvent(event, (fixture, snapshot) => {
                 if (fixture.bracket !== "final" || fixture.round !== 1) return fixture.index % 3 ? "1-0" : "0-1";

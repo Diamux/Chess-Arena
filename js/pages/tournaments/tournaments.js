@@ -13,7 +13,7 @@
                 ${A.linkBtn("nav.queues", "#queues", "", "play")}
                 ${A.linkBtn("tournament.new", "#tournaments/new", "primary", "add")}</div></header>
             <p class="page-intro">${tr("tournament.intro")}</p>
-            ${A.panel("nav.tournaments", "<div data-tournaments></div>", { icon: "cup", flush: true })}
+            ${A.panel("tournament.list", "<div data-tournaments></div>", { icon: "cup", flush: true })}
             ${A.note("tournament.openTab")}`;
         const target = A.query(root, "[data-tournaments]");
         function render() {
@@ -101,7 +101,7 @@
             <div class="tournament-progress stack">
                 <div data-event-meta></div><div class="metrics" data-event-metrics></div>
                 <p class="note" data-event-winner hidden></p>
-                <p class="note warn" data-event-warning hidden></p>
+                <p class="note warn" data-event-warning role="status" hidden></p>
                 <div class="actions">
                     ${A.btn("tournament.pause", "tournament-pause")}${A.btn("tournament.resume", "tournament-resume", "primary", "play")}
                     ${A.btn("automation.emergencyStop", "stop-tournament", "danger")}
@@ -118,6 +118,21 @@
             ${A.panel("prize.results", '<div class="stack" data-event-prizes></div>', { id: "event-prizes", icon: "cup" })}
             ${A.panel("nav.statistics", "<div data-event-report></div>", { id: "event-stats", icon: "chart" })}
             ${A.note("tournament.openTab")}`;
+        let warningTimer;
+        function updateWarning(event) {
+            clearTimeout(warningTimer);
+            const warning = el("[data-event-warning]");
+            const retry = event.phase === "running" && A.tournamentRetry(id);
+            warning.hidden = !event.pauseReason && !retry;
+            if (retry) {
+                warning.textContent = A.t("tournament.retry", {
+                    cause: A.t("end." + retry.ended),
+                    seconds: Math.max(1, Math.ceil((retry.due - Date.now()) / 1000)),
+                    attempt: retry.attempt,
+                });
+                warningTimer = setTimeout(() => updateWarning(event), 1000);
+            } else warning.textContent = event.pauseReason ? A.t("tournament.pauseReason." + event.pauseReason) : "";
+        }
         const el = (selector) => A.query(root, selector);
         const bracketView = A.hasBracket(initial.format) ? A.mountTournamentBracket(el("#event-bracket")) : null;
         const prizePanel = el("#event-prizes"),
@@ -200,9 +215,7 @@
             winner.hidden = !progress.champion;
             if (progress.champion)
                 winner.innerHTML = `${tr("tournament.winner")} <strong>${A.profileLink(progress.champion.name, progress.champion.playerId)}</strong>`;
-            const warning = el("[data-event-warning]");
-            warning.hidden = !event.pauseReason;
-            warning.textContent = event.pauseReason ? A.t("tournament.pauseReason." + event.pauseReason) : "";
+            updateWarning(event);
             const pause = el('[data-action="tournament-pause"]'),
                 resume = el('[data-action="tournament-resume"]');
             const stop = el('[data-action="stop-tournament"]'),
@@ -390,6 +403,7 @@
             active: render,
             engine: render,
             destroy() {
+                clearTimeout(warningTimer);
                 bracketView?.destroy();
             },
             store(reason) {

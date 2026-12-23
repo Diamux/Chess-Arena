@@ -33,8 +33,9 @@ start.onclick = async () => {
             const d = w.document,
                 A = w.Arena;
             if (simulation) A.mainClubPlayers = async () => [A.makePlayer("Example A"), A.makePlayer("Example B")];
-            check(A.version === "3.1.0", "asset version");
+            check(A.version === "3.1.1", "asset version");
             if (!simulation) {
+                await checkTournamentRetries(A, check);
                 await checkViewer(w, check);
                 w.location.hash = "practice";
                 await paint();
@@ -199,7 +200,8 @@ start.onclick = async () => {
                         check(
                             links.length === w.Arena.releases.length &&
                                 links.every(
-                                    (a) =>
+                                    (a, i) =>
+                                        (i === 0 && a.href === "https://github.com/Diamux/Chess-Arena/commit/main") ||
                                         /^https:\/\/github\.com\/Diamux\/Chess-Arena\/commit\/[0-9a-f]{40}$/.test(
                                             a.href
                                         ) && a.textContent.includes(a.href.split("/").pop().slice(0, 8))
@@ -279,6 +281,14 @@ start.onclick = async () => {
                             );
                         }
                         if (path === "settings/general") {
+                            const learning = find(".learning-settings");
+                            const panel = find('[name="autosave"]').closest(".panel");
+                            check(learning.getBoundingClientRect().top - panel.getBoundingClientRect().bottom === 12,
+                                "learning panel spacing " + px);
+                            learning.open = true;
+                            check(rect("freeze").width === 16 && rect("freeze").left === rect("autosave").left,
+                                "learning checkboxes " + px);
+                            learning.open = false;
                             const save = find('[name="autosave"]').closest("label");
                             const help = save.nextElementSibling.getBoundingClientRect();
                             check(help.left - save.getBoundingClientRect().right <= 5, "inline save help " + px);
@@ -308,6 +318,34 @@ start.onclick = async () => {
         start.disabled = false;
     }
 };
+
+async function checkTournamentRetries(A, check) {
+    const byId = A.tournamentById, phase = A.store.tournamentPhase;
+    const pauses = [];
+    const emit = (id, termination, kind = "finish") => {
+        const record = { event: { tournamentId: id, fixture: 0 }, status: "interrupted", termination };
+        A.gameChanged.emit({ kind, match: { record } });
+    };
+    try {
+        A.tournamentById = () => ({ phase: "running" });
+        A.store.tournamentPhase = async (id, state, reason) => pauses.push([id, state, reason].join("/"));
+        for (const [index, cause] of ["clockDisturbed", "engineError"].entries()) {
+            const start = Date.now();
+            emit("cup", cause);
+            const retry = A.tournamentRetry("cup");
+            check(retry?.due >= start + 5000 * (index + 1) && retry.attempt === index + 1 && !pauses.length,
+                "retry tournament fixture " + cause);
+        }
+        emit("cup", "engineError");
+        emit("other", "clockDisturbed", "save-failed");
+        check(pauses.join() === "cup/paused/engineError,other/paused/save", "retry limit and save protection");
+        await paint();
+    } finally {
+        A.tournamentById = byId;
+        A.store.tournamentPhase = phase;
+        A.store.changed.emit("tournament");
+    }
+}
 
 async function checkViewer(w, check) {
     const A = w.Arena,

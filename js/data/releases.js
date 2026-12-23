@@ -1,5 +1,14 @@
 // Version, translation suffix, date, implementation commit and categorized notes.
+// Replace the current reference with its SHA when adding the next release.
+const releaseCommit = "$Format:%H$";
 Arena.releases = [
+    [
+        "3.1.1",
+        "Recovery",
+        "2026-12-23",
+        releaseCommit.startsWith("$") ? "main" : releaseCommit,
+        ["fix:retryGames", "improve:formSpacing"],
+    ],
     [
         "3.1.0",
         "Club",

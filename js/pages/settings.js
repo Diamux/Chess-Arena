@@ -30,11 +30,13 @@
         </div><div class="settings-checks game-checks">
             ${A.toggle("fastMoves", "watch.fast", current.fastMoves)}
             ${checks(["autosave"], "settings.")}
-        </div><details class="info"><summary>${tr("evo.title")}</summary><div class="details-body stack">
+        </div>`;
+        const learning = `<details class="info learning-settings"><summary>${tr("evo.title")}</summary><div class="details-body stack">
             <div class="form-grid two">
             ${selection("memory", "evo.memory", options(["economy", "standard", "extended"], "evo.", current.memory))}
             ${selection("evolutionMode", "evo.event", options(["frozen", "round", "continuous"], "evo.", current.evolutionMode))}
-            </div>${checks(["freeze", "bookMemory", "errorMemory", "adapt", "autoStudy"], "evo.")}
+            </div>
+            <div class="settings-checks">${checks(["freeze", "bookMemory", "errorMemory", "adapt", "autoStudy"], "evo.")}</div>
             ${A.note("evo.studyHint")}
         </div></details>`;
         const look = (name, prefix = name) =>
@@ -134,6 +136,7 @@
                 <div class="stack" data-group="general">
                     ${A.panel("prefs.profile", general, { icon: "people" })}
                     ${A.panel("prefs.play", game, { icon: "play" })}
+                    ${learning}
                     ${A.panel("settings.audio", audio, { icon: "speaker" })}
                 </div>
                 <div class="stack" data-group="appearance">

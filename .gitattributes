@@ -4,3 +4,5 @@ licenses/** -text linguist-vendored
 *.png binary
 *.wav binary
 *.gz binary
+# Pin the current release to its own commit in Pages builds and git archives.
+js/data/releases.js export-subst

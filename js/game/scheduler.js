@@ -12,6 +12,12 @@
         suspended = false,
         queued = false;
     const retries = new Map();
+    const fixtureRetries = new Map();
+    A.tournamentRetry = (id) => {
+        for (const retry of fixtureRetries.values())
+            if (retry.id === id && retry.due > Date.now()) return retry;
+    };
+    const retryDelay = (attempt) => attempt * 5000;
     const pausing = new Set();
     const isActiveFixture = (match) => A.isAutomated(match.record) && (match.live || match.saving);
     const runningEvents = () =>
@@ -115,9 +121,16 @@
                     }
                     const count = scheduled.filter((match) => match.record.event?.tournamentId === event.id).length;
                     if (!canStart || count >= event.parallel) continue;
-                    const fixture = progress.waiting.find(
-                        (row) => !bots.has(row.white.playerId) && !bots.has(row.black.playerId)
-                    );
+                    const fixture = progress.waiting.find((row) => {
+                        const retry = fixtureRetries.size && fixtureRetries.get(
+                            A.fixtureKey({ event: { tournamentId: event.id, fixture: row.index } })
+                        );
+                        if (retry && retry.due > Date.now()) {
+                            nextPlayAt = Math.min(nextPlayAt, retry.due);
+                            return false;
+                        }
+                        return !bots.has(row.white.playerId) && !bots.has(row.black.playerId);
+                    });
                     if (!fixture) continue;
                     plan = {
                         arenaId: event.arenaId,
@@ -229,6 +242,9 @@
     }
 
     A.store.changed.on((reason) => {
+        for (const [key, retry] of fixtureRetries)
+            if (["reset", "import", "generation"].includes(reason) || A.tournamentById(retry.id)?.phase !== "running")
+                fixtureRetries.delete(key);
         if (["queues", "automation-stop", "reset", "generation", "import", "external", "history"].includes(reason)) {
             A.clearQueueWindows();
             for (const id of retries.keys()) if (!A.queueById(id)?.enabled) retries.delete(id);
@@ -262,8 +278,20 @@
         const interrupted =
             kind === "finish" && match.record.status === "interrupted" && match.record.termination !== "reload";
         const saveFailed = kind === "save-failed" || (kind === "saved" && A.store.dirty);
+        if (event && kind === "saved" && match.record.status === "finished")
+            fixtureRetries.delete(A.fixtureKey(match.record));
+        const ended = match.record.termination;
+        if (event && interrupted && ["clockDisturbed", "engineError"].includes(ended)) {
+            const id = event.tournamentId;
+            const key = A.fixtureKey(match.record);
+            const attempt = (fixtureRetries.get(key)?.attempt || 0) + 1;
+            if (attempt <= 2 && A.tournamentById(id)?.phase === "running" && !pausing.has(id)) {
+                fixtureRetries.set(key, { id, attempt, ended, due: Date.now() + retryDelay(attempt) });
+                A.wakeAutomation();
+                return;
+            }
+        }
         if (queueId && interrupted) {
-            const ended = match.record.termination;
             if (ended === "stopped" || !A.queueById(queueId)?.enabled) {
                 A.wakeAutomation();
                 return;
@@ -274,7 +302,7 @@
             while (failedAt.length && failedAt[0] < now - 90000) failedAt.shift();
             if (now >= retry.due) failedAt.push(now);
             if (failedAt.length < 3) {
-                retry.due = Math.max(retry.due, now + 5000 * failedAt.length);
+                retry.due = Math.max(retry.due, now + retryDelay(failedAt.length));
                 retries.set(queueId, retry);
                 A.wakeAutomation();
                 return;
@@ -284,7 +312,8 @@
             const key = event?.tournamentId || "queue/" + queueId;
             if (pausing.has(key)) return;
             pausing.add(key);
-            const reason = saveFailed ? "save" : "interrupted";
+            const specific = event && A.tournamentErrors.includes(ended);
+            const reason = saveFailed ? "save" : specific ? ended : "interrupted";
             const pause = event
                 ? A.store.tournamentPhase(key, "paused", reason)
                 : A.store.toggleQueue(queueId, false, reason);

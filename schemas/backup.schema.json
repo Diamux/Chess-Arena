@@ -253,6 +253,10 @@
             "enum": [
               null,
               "interrupted",
+              "clockDisturbed",
+              "engineError",
+              "moveLimit",
+              "illegal",
               "config",
               "save",
               "emergency"

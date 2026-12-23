@@ -22,8 +22,12 @@ for (const [number, suffix, date, sha, notes] of Arena.releases) {
     assert(!versions.has(number), number);
     versions.add(number);
     assert.equal(new Date(date).toISOString().slice(0, 10), date);
-    assert.match(sha, /^[a-f0-9]{40}$/);
-    execFileSync("git", ["cat-file", "-e", sha + "^{commit}"]);
+    const current = number === version && sha === "main";
+    if (current) {
+        const attr = execFileSync("git", ["check-attr", "export-subst", "js/data/releases.js"], { encoding: "utf8" });
+        assert.match(attr, /export-subst: set/);
+    } else assert.match(sha, /^[a-f0-9]{40}$/);
+    execFileSync("git", ["cat-file", "-e", (current ? "HEAD" : sha) + "^{commit}"]);
     assert(notes.length > 0, number);
     const keys = ["head" + suffix, "summary" + suffix];
     for (const note of notes) {

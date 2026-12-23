@@ -264,7 +264,7 @@
             parallel: value(raw.parallel, 1, A.maxTables - 1),
             rated: flag(raw.rated),
             phase: choice(raw.phase, ["running", "paused", "finished"]),
-            pauseReason: raw.pauseReason == null ? null : choice(raw.pauseReason, A.pauseReasons),
+            pauseReason: raw.pauseReason == null ? null : choice(raw.pauseReason, [...A.pauseReasons, ...A.tournamentErrors]),
         };
     };
     A.checkedQueue = (raw) => {

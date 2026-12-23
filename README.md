@@ -1,4 +1,4 @@
-# Chess Arena · SzachArena 3.1.0
+# Chess Arena · SzachArena 3.1.1
 
 Run a chess club in your browser. Watch Stockfish play both sides, organize tournaments or play against the engine. The interface supports Polish and English.
 
@@ -124,6 +124,8 @@ The club still runs offline. Open **Players → Player Creator** to choose a sty
 **Player → Learning and experience** shows game equivalents, practice counts and recent memories. Style signal counts eligible decisions that increased pressure, improved safety, gained centre control or expressed the corresponding profile trait. It is a frequency, not a quality grade. The statistics page compares points by base style in games played on this device. The default club Elo still includes rated library games. The source selector on the leaderboard can recompute standings from just the games calculated by Stockfish.
 
 Experience affects the cost of choosing weaker moves. The opening book learns from the first fourteen plies. After five games against an opponent, recorded pressure and exchange tendencies can influence future decisions. Manual post-game review and optional idle review can teach a player to avoid a specific move after a loss of at least 65 cp. A later review below 25 cp clears the warning. The engine weights and the player's base style remain unchanged. No points are added directly to the rating.
+
+Live tournaments retry a game after a clock disruption or engine error. The first retry waits 5 seconds and the second waits 10 seconds. Other available boards keep playing. If both retries fail or a result cannot be saved, check the tournament warning before resuming. Keep the tab active when playing timed games.
 
 **Settings → General → Learning and experience** controls the memory budget, global freeze, repertoire, review and opponent memory. Automatic study is off by default. When enabled it considers selected deviations in a bounded queue and uses one local engine while the club is idle. Turn it off to pause. In live tournaments the default settles a round in fixture order. Frozen tournaments skip learning. AutoArena applies results in schedule order between sets of disjoint pairings. Fresh games can vary temperament and start with simulated experience, without invented game history.
 
