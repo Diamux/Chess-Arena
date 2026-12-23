@@ -112,7 +112,7 @@
             const matchup = a && b && a !== b;
             const matches = !matchup
                 ? []
-                : A.completed(A.store.data.matches).filter(
+                : A.finishedGames().filter(
                       (match) => A.playerColor(match, a) && A.playerColor(match, b)
                   );
             const player = A.playerById(a);
@@ -149,7 +149,7 @@
                 A.txt("stats.perspective", { name: player.name }) +
                 "</p>" +
                 A.table(statTable, rows);
-            const pager = A.paginate([...matches].sort(A.byFinish).reverse(), page);
+            const pager = A.paginate([...matches].reverse(), page);
             page = pager.active;
             meetings.innerHTML = A.matchRows(pager.rows) + pager.html;
             pager.enable(meetings);
@@ -358,7 +358,7 @@
             const end = filters.to ? new Date(filters.to + "T23:59:59.999").getTime() : Infinity;
             const player = A.playerById(filters.player);
             const selectedSides = new Map();
-            const matches = A.completed(A.store.data.matches).filter((match) => {
+            const matches = A.finishedGames().filter((match) => {
                 if (
                     (filters.arena && match.arenaId !== filters.arena) ||
                     (filters.tempo && match.control.id !== filters.tempo) ||
@@ -396,7 +396,6 @@
                 });
             }
             const groups = A.reportGroups(matches, selectedSides, A.store.ratings.changes);
-            matches.sort(A.byFinish);
             groups.players.sort((a, b) => b.games - a.games);
             selection = {
                 groups,
@@ -445,7 +444,7 @@
             endingPanel.hidden = !filters.termination;
             if (filters.termination) {
                 const list = el("[data-ending-matches]");
-                const pager = A.paginate([...matches].sort(A.byFinish).reverse(), endingPage);
+                const pager = A.paginate([...matches].reverse(), endingPage);
                 endingPage = pager.active;
                 list.innerHTML = A.matchRows(pager.rows, "empty.filter") + pager.html;
                 pager.enable(list);
@@ -497,7 +496,7 @@
             }
             const lines = new Map();
             if (player) {
-                for (const match of matches.sort(A.byFinish)) {
+                for (const match of matches) {
                     for (const [color, side] of selectedSides.get(match.id)) {
                         const rating = A.store.ratings.changes.get(match.id)?.[color]?.after;
                         if (!Number.isFinite(rating)) continue;

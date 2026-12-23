@@ -122,17 +122,13 @@
         }
         const clubTimer = setInterval(clubStatus, 1500);
         function update() {
-            const finished = A.completed(A.store.data.matches);
+            const finished = A.finishedGames();
             get("[data-home-metrics]").innerHTML =
                 A.metric("home.playerCount", A.num(A.players().filter((player) => !player.archived).length)) +
                 A.metric("home.gameCount", A.num(finished.length)) +
                 A.metric("home.ratedCount", A.num(A.store.ratings.changes.size)) +
                 A.metric("home.status", A.t("engine." + A.engineStatus));
-            get("[data-recent-matches]").innerHTML = A.matchRows(
-                [...finished].sort(A.byFinish).reverse(),
-                "empty.matches",
-                5
-            );
+            get("[data-recent-matches]").innerHTML = A.matchRows(finished.reverse(), "empty.matches", 5);
             get("[data-recent-players]").innerHTML = latestPlayers();
             rank();
         }
@@ -155,7 +151,7 @@
             },
             engine() {
                 setup.update();
-                update();
+                get("[data-home-metrics] .metric:last-child strong").textContent = A.t("engine." + A.engineStatus);
                 club();
             },
             active() {

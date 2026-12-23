@@ -9,7 +9,84 @@
             number: A.num(node.number),
         });
 
-    function contestant(slot, node, index) {
+    const score = (points) => points.map((n) => A.num(n, 1)).join("–");
+    const followButton = (side, id) => {
+        const selected = A.followed(id) === side.playerId;
+        const key = selected ? "watch.unfollow" : "watch.follow";
+        return `<button type="button" class="filter-link follow-player" data-follow="${A.escape(side.playerId)}"
+            aria-pressed="${selected}" aria-label="${A.txt(key)} · ${A.escape(side.name)}">${tr(key)}</button>`;
+    };
+    const gameRows = (node, count = node.games.length) =>
+        A.seriesScores(node)
+            .slice(0, count)
+            .map(({ game, winner, points }, i) => {
+                const title = node.fixtures[i].tiebreak ? tr("watch.tie") : A.txt("watch.game", { n: A.num(i + 1) });
+                return `<li><a href="${A.route("history", game.id)}">${title} · ${winner ? A.escape(winner.name) : tr("battle.result.draw")}</a>
+            <strong>${score(points)}</strong><small>${tr("common.white")} ${A.escape(game.white.name)} · ${tr("common.black")} ${A.escape(game.black.name)} · ${A.escape(game.result)}</small></li>`;
+            })
+            .join("");
+    const verdict = (node, points, done = node.done) => {
+        if (done && node.winner)
+            return A.txt(node.games.length ? "watch.won" : "watch.bye", { name: node.winner.name });
+        return points[0] === points[1]
+            ? tr("watch.equal")
+            : A.txt("watch.leads", { name: node.slots[points[0] > points[1] ? 0 : 1].side.name });
+    };
+    A.seriesPanel = (record, compact = false, finished = false) => {
+        const event = record.event && A.tournamentById(record.event.tournamentId);
+        if (
+            !event ||
+            record.imported ||
+            !event.roster ||
+            !(A.hasBracket(event.format) || A.hasSwissRounds(event.format))
+        )
+            return "";
+        const progress = A.tournamentProgress(event),
+            fixture = progress.fixtures.get(record.event.fixture);
+        if (!fixture) return "";
+        const node = A.seriesNode(record);
+        const sides = node ? node.slots.map((slot) => slot.side) : [record.white, record.black];
+        const count = node
+            ? node.fixtures.findIndex((f) => f.index === fixture.index) +
+              Number(finished && progress.results.get(fixture.index)?.id === record.id)
+            : 0;
+        const points = node && (A.seriesScores(node)[count - 1]?.points || [0, 0]);
+        const end = node?.done && count === node.games.length;
+        const game = !node
+            ? ""
+            : fixture.tiebreak
+              ? tr("watch.tie")
+              : A.txt("watch.game", { n: A.num(fixture.game) }) + "/" + A.num(node?.length);
+        const live =
+            !compact &&
+            A.liveMatches().find(
+                (m) =>
+                    m.record.id !== record.id &&
+                    m.record.event?.tournamentId === event.id &&
+                    ((node && node.fixtures.some((f) => f.index === m.record.event.fixture)) ||
+                        (A.followed(event.id) && A.playerColor(m.record, A.followed(event.id))))
+            );
+        return `<div class="series-panel">
+            <div class="series-meta">${A.escape(A.fixtureStage(fixture))}${node ? " · BO" + A.num(node.length) + " · " + game : ""}</div>
+            <div class="series-line">${sides
+                .map(
+                    (side, i) => `<div><strong>${A.escape(side.name)}</strong>
+                ${node ? `<b>${A.num(points[i], 1)}</b>` : ""}
+                <small>${tr(record.white.playerId === side.playerId ? "common.white" : "common.black")} · ${followButton(side, event.id)}</small></div>`
+                )
+                .join("")}</div>
+            ${
+                !compact && node
+                    ? `<div role="status">${verdict(node, points, end)}
+                ${end && node.tie ? tr("tournament.seedAdvance") : ""}</div>
+                ${count ? `<ol class="series-games">${gameRows(node, count)}</ol>` : ""}`
+                    : ""
+            }
+            ${live ? A.linkBtn("live.watch", A.route("battle", live.record.id), "small", "play") : ""}
+        </div>`;
+    };
+
+    function contestant(slot, node, index, id) {
         const winner = Boolean(slot.side && node.winner === slot.side);
         const name = slot.side ? A.dot(slot.side) + A.profileLink(slot.side.name, slot.side.playerId) : "";
         const origin =
@@ -19,12 +96,12 @@
                 : "";
         return `<div class="bracket-player${winner ? " advanced" : ""}">
             <div class="bracket-person">${name}${winner ? A.icon("status") + '<span class="sr-only">' + tr("tournament.advance") + "</span>" : ""}
-                ${origin || (!name ? tr("tournament.bye") : "")}</div>
+                ${slot.side && id ? followButton(slot.side, id) : ""}${origin || (!name ? tr("tournament.bye") : "")}</div>
             <strong class="bracket-score"${node.games.length ? " data-series-score" : ""}>${node.games.length ? A.num(node.points[index], 1) : "·"}</strong>
         </div>`;
     }
 
-    function card(node, live) {
+    function card(node, live, id) {
         const running = node.fixtures.map((fixture) => live.get(fixture.index)).find((match) => match?.live);
         const status = running
             ? "live"
@@ -35,21 +112,14 @@
               : node.fixtures.length
                 ? "ready"
                 : "waiting";
-        const matches = node.games
-            .map((game, i) => {
-                const title = A.txt(node.fixtures[i].tiebreak ? "tournament.tiebreakResult" : "tournament.gameResult", {
-                    number: A.num(i + 1),
-                    result: game.result,
-                });
-                return `<li><a href="${A.route("history", game.id)}" title="${A.escape(game.white.name + " / " + game.black.name)}">${title}</a></li>`;
-            })
-            .join("");
+        const matches = node.games.length;
         return `<article class="bracket-match${running ? " current" : ""}" data-bracket-node="${node.index}" tabindex="-1"
             aria-label="${A.txt("tournament.bracket.series", { code: label(node) })}">
             <div class="bracket-caption"><strong>${A.escape(label(node))}</strong>
                 <small class="badge" data-series-length>${A.txt("tournament.seriesLabel", { length: A.num(node.length) })}</small>
                 <small class="bracket-state" data-state="${status}">${tr("tournament.bracket.state." + status)}</small></div>
-            ${node.slots.map((slot, index) => contestant(slot, node, index)).join("")}
+            ${node.slots.map((slot, index) => contestant(slot, node, index, id)).join("")}
+            ${node.winner || matches ? `<div class="series-verdict">${verdict(node, node.points)}</div>` : ""}
             ${
                 matches || running || node.tie
                     ? `<div class="bracket-actions">
@@ -57,7 +127,7 @@
                 ${
                     matches
                         ? `<details data-bracket-games><summary>${A.txt("tournament.bracket.games", { count: A.num(node.games.length) })}</summary>
-                    <ol>${matches}</ol></details>`
+                    <ol class="series-games"></ol></details>`
                         : ""
                 }
                 ${node.tie ? `<small>${tr("tournament.seedAdvance")}</small>` : ""}</div>`
@@ -76,7 +146,7 @@
         return A.t("tournament.roundLabel", { round: A.num(stage) });
     }
 
-    function markup(bracket, live) {
+    function markup(bracket, live, id) {
         return groups
             .map((group) => {
                 const nodes = bracket.nodes.filter(
@@ -85,13 +155,13 @@
                 if (!nodes.length) return "";
                 const stages = [...new Set(nodes.map((node) => node.stage))];
                 return `<div class="bracket-scroll" id="bracket-${group}" data-bracket-lane="${group}" role="region" tabindex="0"
-                aria-label="${A.txt("tournament.bracket." + group)}">${stages
+                aria-label="${A.txt("tournament.bracket." + group)}"><div class="bracket-tree">${stages
                     .map((stage) => {
                         const round = nodes.filter((node) => node.stage === stage);
                         return `<section class="bracket-stage" data-bracket-stage="${stage}"><h3>${A.escape(stageHeading(group, round, stages))}</h3>
-                        <div class="bracket-round-matches">${round.map((node) => card(node, live)).join("")}</div></section>`;
+                        <div class="bracket-round-matches">${round.map((node) => card(node, live, id)).join("")}</div></section>`;
                     })
-                    .join("")}</div>`;
+                    .join("")}</div></div>`;
             })
             .join("");
     }
@@ -106,8 +176,9 @@
                     )
                     .join("")}
             </div>
-            <label class="bracket-round-picker" data-bracket-round-picker hidden>${tr("tournament.round")}
+            <label class="bracket-round-picker" data-bracket-round-picker hidden>${tr("watch.from")}
                 <select data-bracket-round></select></label>
+            <button type="button" class="btn small" data-active-round>${tr("watch.active")}</button>
         </div>
         <div class="bracket-scroll-controls" data-bracket-scroll-controls hidden>
             <button type="button" class="btn small bracket-arrow" data-bracket-step="-1" data-aria="tournament.bracket.left"
@@ -118,7 +189,13 @@
         </div>
     </div><div data-event-bracket></div>`;
 
-    A.mountTournamentBracket = (panel) => {
+    const views = new Map();
+    A.mountTournamentBracket = (panel, event, follow) => {
+        const id = event?.id;
+        const saved = views.get(id) || {};
+        let bracket, live, lastLang, lastFollow, layoutFrame;
+        const cards = new Map();
+        const opened = saved.opened || new Set();
         const el = (selector) => A.query(panel, selector);
         const canvas = el("[data-event-bracket]"),
             controls = el("[data-bracket-controls]");
@@ -129,10 +206,9 @@
         const buttons = A.list(groupPicker, "[data-bracket-group]"),
             range = el("[data-bracket-position]");
         const steps = A.list(scrollControls, "[data-bracket-step]");
-        const positions = new Map(),
-            rounds = new Map();
-        let group = "winners",
-            lastMarkup;
+        const positions = saved.positions || new Map(),
+            rounds = saved.rounds || new Map();
+        let group = saved.group || "winners";
         const activeLane = () => A.query(canvas, "[data-bracket-lane]:not([hidden])");
         const scrollMax = (lane) => lane.scrollWidth - lane.clientWidth;
         // Use the actual source slots so byes and uneven rounds stay connected.
@@ -140,12 +216,15 @@
             const lane = activeLane();
             if (!lane) return;
             lane.querySelector(".bracket-lines")?.remove();
-            if (lane.hasAttribute("data-single-round")) return;
-            const cards = new Map(A.list(lane, "[data-bracket-node]").map((card) => [card.dataset.bracketNode, card]));
-            const paths = [];
+
+            const tree = lane.firstElementChild;
+            const paths = [],
+                route = [],
+                possible = [];
+            const future = new Set();
             for (const link of lane.querySelectorAll("[data-bracket-source]")) {
-                const from = cards.get(link.dataset.bracketSource);
-                if (!from) continue;
+                const from = cards.get(Number(link.dataset.bracketSource))?.element;
+                if (!from || !from.offsetWidth || !link.offsetWidth) continue;
                 const to = link.closest(".bracket-player");
                 const a = from.getBoundingClientRect(),
                     b = to.getBoundingClientRect();
@@ -154,19 +233,29 @@
                 const end = x + b.left - a.right,
                     mid = (x + end) / 2;
                 const target = from.offsetTop + b.top - a.top + b.height / 2;
-                if (end > x) paths.push(`M${x} ${y}H${mid}V${target}H${end}`);
+                const source = bracket.nodes[Number(link.dataset.bracketSource)];
+                const targetCard = to.closest(".bracket-match");
+                const destination = bracket.nodes[Number(targetCard.dataset.bracketNode)];
+                const slot = destination.slots.find((s) => s.from?.index === source.index);
+                let lines = paths;
+                if (from.matches(".tracked") && targetCard.matches(".tracked")) lines = route;
+                else if (!source.done && !slot?.drop && (from.matches(".tracked") || future.has(source.index))) {
+                    future.add(destination.index);
+                    lines = possible;
+                }
+                if (end > x) lines.push(`M${x} ${y}H${mid}V${target}H${end}`);
             }
-            if (paths.length)
-                lane.insertAdjacentHTML(
+            if (paths.length || route.length || possible.length)
+                tree.insertAdjacentHTML(
                     "afterbegin",
-                    `<svg class="bracket-lines" aria-hidden="true" width="${lane.scrollWidth}" height="${lane.clientHeight}"><path d="${paths.join(" ")}"/></svg>`
+                    `<svg class="bracket-lines" aria-hidden="true" width="${tree.scrollWidth}" height="${tree.offsetHeight}"><path d="${paths.join(" ")}"/><path class="future-path" d="${possible.join(" ")}"/><path class="tracked-path" d="${route.join(" ")}"/></svg>`
                 );
         }
         function sync() {
             const lane = activeLane();
             const max = lane ? scrollMax(lane) : 0;
             scrollControls.hidden = max <= 1;
-            controls.hidden = groupPicker.hidden && roundPicker.hidden && scrollControls.hidden;
+            controls.hidden = !lane || (groupPicker.hidden && roundPicker.hidden && scrollControls.hidden);
             if (!lane || scrollControls.hidden) return;
             range.value = Math.round((lane.scrollLeft / max) * 100);
             range.setAttribute("aria-controls", lane.id);
@@ -175,7 +264,7 @@
         }
         function rememberPosition() {
             const lane = activeLane();
-            if (lane && !lane.hasAttribute("data-single-round")) positions.set(group, lane.scrollLeft);
+            if (lane) positions.set(group, [lane.scrollLeft, lane.scrollTop]);
         }
         function showRound() {
             const lane = activeLane();
@@ -196,9 +285,10 @@
                     if (roundList.innerHTML !== choices) roundList.innerHTML = choices;
                     roundList.value = round;
                 }
-                lane.toggleAttribute("data-single-round", Boolean(round));
-                for (const stage of stages) stage.hidden = Boolean(round && stage.dataset.bracketStage !== round);
-                lane.scrollLeft = round ? 0 : (positions.get(group) ?? 0);
+                for (const stage of stages) stage.hidden = Number(stage.dataset.bracketStage) < Number(round);
+                const [x, y] = positions.get(group) || [0, 0];
+                lane.querySelector(".bracket-lines")?.remove();
+                lane.scrollTo(x, y);
             }
             connect();
             sync();
@@ -226,6 +316,7 @@
             scrollToControls();
             rememberPosition();
             rounds.set(group, roundList.value);
+            positions.delete(group);
             showRound();
         });
         canvas.addEventListener("click", (event) => {
@@ -235,7 +326,7 @@
             if (!card) return;
             const lane = card.closest("[data-bracket-lane]");
             const selected = rounds.get(lane.dataset.bracketLane);
-            if (selected)
+            if (Number(selected) > Number(card.closest("[data-bracket-stage]").dataset.bracketStage))
                 rounds.set(lane.dataset.bracketLane, card.closest("[data-bracket-stage]").dataset.bracketStage);
             select(lane.dataset.bracketLane);
             card.focus({ preventScroll: true });
@@ -245,7 +336,7 @@
             button.addEventListener("click", () => {
                 const lane = activeLane();
                 if (!lane || button.getAttribute("aria-disabled") === "true") return;
-                const stage = A.query(lane, ".bracket-stage");
+                const stage = A.query(lane, ".bracket-stage:not([hidden])");
                 lane.scrollLeft +=
                     Number(button.dataset.bracketStep) *
                     (stage.offsetWidth + parseFloat(getComputedStyle(lane).columnGap));
@@ -255,57 +346,163 @@
             const lane = activeLane();
             if (lane) lane.scrollLeft = (Number(range.value) / 100) * scrollMax(lane);
         });
-        canvas.addEventListener("scroll", sync, true);
-        canvas.addEventListener("toggle", connect, true);
-        const observer = new ResizeObserver(() => {
-            connect();
-            sync();
-        });
+        canvas.addEventListener(
+            "scroll",
+            (e) => {
+                if (e.target === activeLane()) sync();
+            },
+            true
+        );
+        function layout() {
+            if (layoutFrame) return;
+            layoutFrame = requestAnimationFrame(() => {
+                layoutFrame = null;
+                connect();
+                sync();
+            });
+        }
+        const observer = new ResizeObserver(layout);
         observer.observe(canvas);
+        function expand(detail) {
+            const index = Number(detail.closest("[data-bracket-node]").dataset.bracketNode);
+            if (detail.open) {
+                opened.add(index);
+                const list = detail.querySelector("ol");
+                if (!list.childElementCount) list.innerHTML = gameRows(bracket.nodes[index]);
+            } else opened.delete(index);
+        }
+        canvas.addEventListener(
+            "toggle",
+            (e) => {
+                if (!e.target.matches("[data-bracket-games]")) return;
+                expand(e.target);
+                layout();
+            },
+            true
+        );
+        canvas.addEventListener("click", (e) => {
+            const button = e.target.closest("[data-follow]");
+            if (button) follow?.(button.dataset.follow);
+        });
+        let drag;
+        canvas.addEventListener("pointerdown", (e) => {
+            if (e.pointerType !== "mouse" || e.button || e.target.closest("button,a,summary,.bracket-match")) return;
+            const lane = activeLane();
+            if (!lane || (e.target === lane && (e.offsetX >= lane.clientWidth || e.offsetY >= lane.clientHeight)))
+                return;
+            drag = [e.clientX + lane.scrollLeft, e.clientY + lane.scrollTop];
+            lane.setPointerCapture(e.pointerId);
+        });
+        canvas.addEventListener("pointermove", (e) => {
+            if (drag && e.buttons === 1) activeLane()?.scrollTo(drag[0] - e.clientX, drag[1] - e.clientY);
+        });
+        canvas.addEventListener("lostpointercapture", () => (drag = null));
+        function locate(node) {
+            if (!node) return;
+            if (Number(rounds.get(node.group)) > node.stage) rounds.delete(node.group);
+            select(node.group);
+            const card = cards.get(node.index)?.element;
+            card?.focus({ preventScroll: true });
+            card?.scrollIntoView({ block: "center", inline: "nearest" });
+        }
+        el("[data-active-round]").onclick = () =>
+            locate(
+                bracket.nodes.find((n) => n.fixtures.some((f) => live.get(f.index)?.live)) ||
+                    bracket.nodes.find((n) => !n.done && n.fixtures.length)
+            );
+        function signature(node) {
+            return [
+                node.winner?.playerId,
+                node.done,
+                node.length,
+                ...node.slots.map((s) => s.side?.playerId || s.ready),
+                ...node.games.map((g) => g.id),
+                ...node.fixtures.map((f) => live.get(f.index)?.live && live.get(f.index).record.id),
+            ].join("/");
+        }
+        function register(node, element, key) {
+            cards.set(node.index, { element, key });
+            const detail = element.querySelector("details");
+            if (detail && opened.has(node.index)) {
+                detail.open = true;
+                expand(detail);
+            }
+        }
+        let structure;
         return {
-            show(bracket, live) {
-                const next = bracket ? markup(bracket, live) : A.empty("tournament.playoffPending");
-                if (next === lastMarkup) return;
-                lastMarkup = next;
-                const focused = document.activeElement;
-                const restoreFocus = activeLane()?.contains(focused);
-                const node = restoreFocus && focused.closest("[data-bracket-node]")?.dataset.bracketNode;
-                const open = new Set(
-                    A.list(canvas, "[data-bracket-games][open]").map(
-                        (detail) => detail.closest("[data-bracket-node]").dataset.bracketNode
-                    )
-                );
-                rememberPosition();
-                canvas.innerHTML = next;
-                const lanes = A.list(canvas, "[data-bracket-lane]");
-                const available = lanes.map((lane) => lane.dataset.bracketLane);
-                for (const button of buttons) {
-                    const key = button.dataset.bracketGroup;
-                    button.hidden = !available.includes(key);
-                    if (!button.hidden) button.setAttribute("aria-controls", "bracket-" + key);
-                    else button.removeAttribute("aria-controls");
+            locate,
+            show(next, current) {
+                live = current;
+                bracket = next;
+                const tracked = A.followed(id);
+                const nodes = next?.nodes.filter((n) => !n.skipped && (!n.done || n.winner)) || [];
+                const shape = nodes.map((n) => n.index + "-" + n.length).join();
+                const rebuild = structure !== shape || lastLang !== A.i18n.language;
+                structure = shape;
+                lastLang = A.i18n.language;
+                const active = el("[data-active-round]");
+                active.disabled = !nodes.some((n) => !n.done && n.fixtures.length);
+                if (rebuild) {
+                    rememberPosition();
+                    cards.clear();
+                    canvas.innerHTML = next ? markup(next, live, id) : A.empty("tournament.playoffPending");
+                    for (const element of canvas.querySelectorAll("[data-bracket-node]")) {
+                        const node = next.nodes[Number(element.dataset.bracketNode)];
+                        register(node, element, signature(node));
+                    }
                 }
-                groupPicker.hidden = available.length < 2;
-                for (const lane of lanes) lane.hidden = true;
-                select(available.includes(group) ? group : available[0] || "winners");
-                for (const detail of A.list(canvas, "[data-bracket-games]")) {
-                    detail.open = open.has(detail.closest("[data-bracket-node]").dataset.bracketNode);
+                let changed = rebuild || tracked !== lastFollow;
+                for (const node of nodes) {
+                    const old = cards.get(node.index);
+                    const key = signature(node);
+                    const selected = !!tracked && node.slots.some((s) => s.side?.playerId === tracked);
+                    let element = old.element;
+                    if (
+                        !rebuild &&
+                        (old.key !== key || (lastFollow !== tracked && (selected || element.matches(".tracked"))))
+                    ) {
+                        const focused = document.activeElement;
+                        const restore = element.contains(focused);
+                        const template = document.createElement("template");
+                        template.innerHTML = card(node, live, id);
+                        element = template.content.firstElementChild;
+                        old.element.replaceWith(element);
+                        register(node, element, key);
+                        if (restore)
+                            (
+                                Array.from(element.querySelectorAll("a,button,summary")).find(
+                                    (item) =>
+                                        item.tagName === focused.tagName &&
+                                        item.dataset.follow === focused.dataset.follow &&
+                                        item.dataset.bracketSource === focused.dataset.bracketSource &&
+                                        item.href === focused.href
+                                ) || element
+                            ).focus({ preventScroll: true });
+                        changed = true;
+                    }
+                    element.classList.toggle("tracked", selected);
                 }
-                if (restoreFocus) {
-                    const lane = activeLane();
-                    const card = node && lane && A.query(lane, `[data-bracket-node="${node}"]`);
-                    const replacement =
-                        card &&
-                        A.list(card, "a, button, summary").find(
-                            (item) =>
-                                item.tagName === focused.tagName &&
-                                item.getAttribute("href") === focused.getAttribute("href") &&
-                                item.dataset.bracketSource === focused.dataset.bracketSource
-                        );
-                    (replacement || card || lane)?.focus({ preventScroll: true });
-                }
+                lastFollow = tracked;
+                canvas.classList.toggle("tracking", !!tracked);
+                if (rebuild) {
+                    const lanes = A.list(canvas, "[data-bracket-lane]");
+                    const available = lanes.map((l) => l.dataset.bracketLane);
+                    for (const button of buttons) {
+                        button.hidden = !available.includes(button.dataset.bracketGroup);
+                        if (!button.hidden)
+                            button.setAttribute("aria-controls", "bracket-" + button.dataset.bracketGroup);
+                    }
+                    groupPicker.hidden = available.length < 2;
+                    for (const lane of lanes) lane.hidden = true;
+                    select(available.includes(group) ? group : available[0] || "winners");
+                    active.hidden = !next;
+                    sync();
+                } else if (changed) layout();
             },
             destroy() {
+                rememberPosition();
+                if (id) views.set(id, { group, rounds, positions, opened });
+                cancelAnimationFrame(layoutFrame);
                 observer.disconnect();
             },
         };

@@ -213,7 +213,7 @@
                     · ${A.txt("player.createdOn", { date: A.date(player.createdAt) })}
                     · ${A.txt("player.updatedOn", { date: A.date(player.updatedAt) })}</div>
                 ${player.description ? '<p class="profile-description">' + A.escape(player.description) + "</p>" : ""}</div>`;
-            const games = A.completed(A.store.data.matches).filter((match) => A.playerColor(match, player.id));
+            const games = A.finishedGames().filter((match) => A.playerColor(match, player.id));
             const revGames = games.filter(
                 (match) => match[A.playerColor(match, player.id) === "w" ? "white" : "black"].revision === revision
             );
@@ -233,7 +233,7 @@
             el("[data-config]").innerHTML = A.detailList(rows) + (config === player ? careerDetails(player) : "");
             const chart = el("[data-xp]");
             if (chart) {
-                const played = revGames.filter((m) => m.evolution && !m.imported && m.sample == null).sort(A.byFinish);
+                const played = revGames.filter((m) => m.evolution && !m.imported && m.sample == null);
                 const points = played.map((m, x) => ({ x, y: m.evolution[A.playerColor(m, player.id)] / 100 }));
                 points.push({ x: points.length, y: player.career.xp / 100 });
                 A.drawChart(chart, [{ points }], { low: 0 });
@@ -282,7 +282,7 @@
                   )
                 : A.empty("empty.matches");
             el("[data-profile-history]").innerHTML = A.matchRows(
-                [...revGames].sort(A.byFinish).reverse(),
+                [...revGames].reverse(),
                 "empty.matches",
                 12
             );

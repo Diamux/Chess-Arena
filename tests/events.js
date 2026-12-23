@@ -1,6 +1,86 @@
 (function (A) {
     "use strict";
     const { test, check, expectError, testEvent, resultFor, runEvent } = A.tests;
+    test("Chronology and queue form agree with a full rebuild after append and late results", () => {
+        const original = A.store,
+            event = testEvent("single-elimination", 2);
+        const first = resultFor(event, A.tournamentProgress(event, []).waiting[0], "0-1");
+        try {
+            const rows = [first];
+            A.store = { data: { matches: rows } };
+            A.openPlayHistory(event.arenaId);
+            for (const [id, result] of [
+                ["next", "1-0"],
+                ["earlier", "1/2-1/2"],
+            ]) {
+                const before = A.store.data.matches;
+                const after = [...before, { ...first, id, result }];
+                A.extendChronology(before, after);
+                A.extendAutoplayHistory(before, after);
+                A.store.data.matches = after;
+                const form = A.openPlayHistory(event.arenaId).form;
+                check(form.get(first.white.playerId).games === after.length);
+                check(A.same([...form], [...A.autoplayHistory(after, event.arenaId).form]));
+                check(A.same(A.chronological(after), [...after].sort(A.byFinish)));
+            }
+        } finally {
+            A.store = original;
+        }
+    });
+    test("Series points keep seat order across color swaps and a drawn tiebreak", () => {
+        const event = { ...testEvent("single-elimination", 2), series: { opening: 3, later: 3, final: 3 } };
+        const { progress } = runEvent(event, (f) => (f.game < 3 ? "0-1" : "1/2-1/2"));
+        const node = progress.bracket.nodes[0];
+        const rows = A.seriesScores(node);
+        check(rows[0].winner === node.games[0].black && rows[0].points.join() === "0,1");
+        check(rows[1].winner.playerId !== rows[0].winner.playerId && rows[1].points.join() === "1,1");
+        check(!rows[2].winner && rows[2].points.join() === "1.5,1.5");
+        check(rows[3].points.join() === node.points.join() && node.tie && node.winner === event.roster[0]);
+    });
+    test("Follow a player into the lower bracket, bronze match and Swiss playoffs", () => {
+        for (const format of ["single-elimination", "double-elimination", "swiss-playoff"]) {
+            const event = { ...testEvent(format, 8), thirdPlace: format === "single-elimination" };
+            const { progress, results } = runEvent(event);
+            const target = progress.bracket.nodes.find(
+                (n) => n.group === (event.thirdPlace ? "bronze" : "losers") && n.games.length
+            );
+            const id = target.slots[0].side.playerId;
+            const prior = A.tournamentProgress(event, results.slice(0, results.indexOf(target.games[0])));
+            const path = A.playerPath(prior, id);
+            check(
+                path.active && path.pending.index === target.index && path.waiting.index === target.fixtures[0].index
+            );
+            check(!A.playerPath(progress, id).active);
+        }
+    });
+    test("Appending preserves other events and refreshes rewritten archive rows", () => {
+        const event = testEvent("single-elimination", 4);
+        const original = A.store;
+        try {
+            const first = resultFor(event, A.tournamentProgress(event, []).waiting[0], "1-0");
+            const before = { matches: [first], tournaments: [event] };
+            A.store = { data: before };
+            const progress = A.tournamentProgress(event);
+            const after = { matches: [first, { ...first, id: "manual", event: null }], tournaments: [{ ...event }] };
+            A.extendTournamentIndex(before, after);
+            A.store.data = after;
+            check(A.tournamentProgress(after.tournaments[0]) === progress);
+            const current = {
+                matches: [
+                    { ...first, archive: { block: "new" } },
+                    { ...after.matches[1] },
+                    resultFor(event, progress.waiting[0], "0-1"),
+                ],
+                tournaments: [event],
+            };
+            A.extendTournamentIndex(after, current);
+            A.store.data = current;
+            const next = A.tournamentProgress(event);
+            check(next.results.size === 2 && next.results.get(0) === current.matches[0]);
+        } finally {
+            A.store = original;
+        }
+    });
     test("Round-robin schedules every pair, with a bye and reversed colors", () => {
         const roster = ["a", "b", "c", "d", "e"].map((playerId) => ({ playerId }));
         const event = { roster, legs: 2, format: "round-robin" },

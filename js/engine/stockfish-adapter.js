@@ -236,7 +236,7 @@
         }
     };
     A.engineChanged = A.createSignal();
-    A.engineStatus = "loading";
+    A.engineStatus = "idle";
     A.engineInfo = null;
     let probePromise = null;
     async function probe(threaded) {

@@ -63,7 +63,7 @@
                 source: value("source"),
             };
             const origin = value("origin");
-            const records = A.store.data.matches
+            const records = A.chronological(A.store.data.matches)
                 .filter(
                     (match) =>
                         A.matchesOrigin(match, origin) &&
@@ -76,7 +76,6 @@
                             .toLocaleLowerCase(A.i18n.locale)
                             .includes(currentSearch)
                 )
-                .sort(A.byFinish)
                 .reverse();
             const pager = A.paginate(records, page);
             page = pager.active;

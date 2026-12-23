@@ -214,20 +214,24 @@
             this.chain = task.catch(() => {});
             return this.chain;
         }
-        async writeDurable(data) {
+        async writeDurable(data, append = false) {
             if (this.archive) {
-                this.saved = await this.archive.commit(data, this.saved, data.matches === this.data.matches);
+                this.saved = await this.archive.commit(data, this.saved, data.matches === this.data.matches, append);
                 return;
             }
             if (localStorage.getItem(storageKey) !== this.saved) A.fail("error.conflict");
+            const packed =
+                data.matches === this.packedSource ? this.packed : A.shareProfiles(data.matches.map(A.packGame));
             const json = JSON.stringify({
                 ...data,
                 packed: true,
                 shared: true,
-                matches: A.shareProfiles(data.matches.map(A.packGame)),
+                matches: packed,
             });
             const value = await encode(json);
             localStorage.setItem(storageKey, value);
+            this.packedSource = data.matches;
+            this.packed = packed;
             this.saved = value;
         }
         install(data, reason, ratings) {
@@ -272,6 +276,8 @@
                     last &&
                     result === last &&
                     (!this.ratings.latest || A.byFinish(this.ratings.latest, last) <= 0);
+                const extend =
+                    append && base === this.data && !this.dirty && data.matches.length === matches.length + 1;
                 const ratings = append
                     ? A.getRatingIndex([last], this.ratings)
                     : ratingUpdate
@@ -280,7 +286,7 @@
 
                 if (repair || !["storage.corrupt", "storage.version"].includes(this.issue)) {
                     try {
-                        await this.writeDurable(data);
+                        await this.writeDurable(data, extend);
                         this.dirty = false;
                         this.issue = null;
                     } catch (error) {
@@ -290,6 +296,11 @@
                         this.issue = error.name === "QuotaExceededError" ? "storage.quota" : "storage.unavailable";
                     }
                 } else this.dirty = true;
+                if (extend) {
+                    A.extendChronology(base.matches, data.matches);
+                    A.extendAutoplayHistory?.(base.matches, data.matches);
+                    A.extendTournamentIndex?.(base, data);
+                }
                 const added = reason === "generation" && result && priorSave === this.saved;
                 this.install(data, reason, added ? A.getRatingIndex(result, this.ratings) : ratings);
                 return result;
@@ -510,12 +521,11 @@
                     )
                 )
                     return;
-                const existing = db.matches.find((row) => row.id === match.id);
-                if (existing && existing.status !== "in_progress") return;
+                const index = db.matches.findIndex((item) => item.id === match.id);
+                if (index >= 0 && db.matches[index].status !== "in_progress") return;
                 await this.train(db, match);
                 if (db.settings.detail !== "full" && match.status !== "in_progress")
                     compact(match, db.settings.detail === "standard");
-                const index = db.matches.findIndex((item) => item.id === match.id);
                 if (index < 0) {
                     db.matches.push(match);
                     return match;

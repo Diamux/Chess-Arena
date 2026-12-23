@@ -54,8 +54,13 @@
                 db.matches = Array.from({ length: count - 1 }, (_, i) => ({ ...game, id: "game" + i, seed: A.id() }));
             });
             assert(!store.dirty, "bulk write");
-            await store.saveMatch({ ...game, id: "game" + (count - 1) });
+            const firstBlock = store.archive.blocks[0].id;
+            A.chronological(store.data.matches);
+            await store.saveMatch({ ...game, id: "game" + (count - 1), endedAt: "2026-01-01T00:02:00.000Z" });
             assert(!store.dirty && store.ratings.changes.size === count, "append");
+            assert(store.archive.blocks[0].id === firstBlock, "reuse full block");
+            const ordered = A.chronological(store.data.matches);
+            assert(ordered.length === count && ordered.at(-1) === store.data.matches.at(-1), "ordered archive append");
             sessionStorage.setItem(key, String(store.ratings.changes.get("game0").w.after));
             location.reload();
             return;

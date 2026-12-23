@@ -34,16 +34,15 @@
                     A.panel(
                         "home.recentMatches",
                         A.matchRows(
-                            [...A.completed(A.store.data.matches)].sort(A.byFinish).reverse(),
+                            A.finishedGames().reverse(),
                             "empty.matches",
                             10
                         ),
                         { icon: "archive", flush: true }
                     );
             } else {
-                const matches = A.completed(A.store.data.matches)
+                const matches = A.finishedGames()
                     .filter((match) => match.arenaId === id)
-                    .sort(A.byFinish)
                     .reverse();
                 const stats = A.statsAll(matches);
                 const rating = id === "custom" ? A.note("arena.customFriendly") : A.rankingPreview(id, 12);

@@ -570,7 +570,7 @@
         return match;
     };
     A.probeIfNeeded = async () => {
-        if (A.engineStatus === "loading" && !A.engineInfo) await A.probeEngine();
+        if (["loading", "idle"].includes(A.engineStatus) && !A.engineInfo) await A.probeEngine();
         if (A.engineStatus !== "ready") A.fail(A.engineError || "error.engineUnavailable");
         return A.engineInfo;
     };

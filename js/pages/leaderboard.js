@@ -2,9 +2,8 @@
     "use strict";
     const tr = A.label;
     A.pages.leaderboard = (root, id) => {
-        const lastRated = A.store.data.matches
+        const lastRated = A.chronological(A.store.data.matches)
             .filter((match) => A.store.ratings.changes.has(match.id))
-            .sort(A.byFinish)
             .at(-1);
         const defaultArena = A.ratedArenas.includes(A.store.data.settings.arena)
             ? A.store.data.settings.arena

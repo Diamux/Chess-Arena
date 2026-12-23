@@ -93,19 +93,20 @@
             if (this.cache?.id !== block) this.cache = { id: block, rows: JSON.parse(await read(this.dir, block)) };
             return A.unpackBlock(match, this.cache.rows[offset]);
         }
-        async commit(data, previous, unchanged) {
+        async commit(data, previous, unchanged, append = false) {
             const { matches, ...state } = data;
-            const old = new Map(unchanged ? [] : this.blocks.map((b) => [b.id, b]));
+            const prefix = append && previous?.startsWith("opfs:") ? Math.floor((matches.length - 1) / blockSize) : 0;
+            const old = new Map(unchanged ? [] : this.blocks.slice(prefix).map((b) => [b.id, b]));
             const verify = !previous?.startsWith("opfs:");
-            const blocks = unchanged ? this.blocks : [],
-                rows = unchanged ? matches : [],
+            const blocks = unchanged ? this.blocks : this.blocks.slice(0, prefix),
+                rows = unchanged ? matches : matches.slice(0, prefix * blockSize),
                 created = [];
             const put = (name, text) => {
                 created.push(name);
                 return write(this.dir, name, text, verify);
             };
             try {
-                for (let i = 0; !unchanged && i < matches.length; i += blockSize) {
+                for (let i = prefix * blockSize; !unchanged && i < matches.length; i += blockSize) {
                     const group = matches.slice(i, i + blockSize);
                     const prior = old.get(group[0].archive?.block);
                     if (

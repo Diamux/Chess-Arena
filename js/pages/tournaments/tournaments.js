@@ -89,6 +89,7 @@
             })
             .join("");
     }
+    const scrollPositions = new Map();
     function dashboard(root, id) {
         const initial = A.tournamentById(id);
         if (!initial) {
@@ -110,6 +111,11 @@
                 </div>
             </div>
             <p class="inline-error" data-error role="alert" hidden></p>
+            <div class="track-tools" ${A.hasBracket(initial.format) || A.hasSwissRounds(initial.format) ? "" : "hidden"}>
+                ${initial.roster.length > 16 ? `<input type="search" data-track-search data-aria="player.find" data-placeholder="player.find">` : ""}
+                <label>${tr("watch.follow")} <select data-tracked>${A.keyOption("", "watch.none", A.followed(id))}${initial.roster.map((side) => A.option(side.playerId, side.name, A.followed(id))).join("")}</select></label>
+                <button class="btn small" type="button" data-find hidden>${tr("watch.find")}</button>
+                <div data-trail hidden></div></div>
             ${A.panel("tournament.bracketTitle", A.tournamentBracketControls(), { id: "event-bracket", icon: "cup" })}
             ${A.panel("tournament.swissTitle", '<div class="stack" data-event-swiss></div>', { id: "event-swiss", icon: "people" })}
             ${A.panel("tournament.readyGames", "<div data-event-queue></div>", { icon: "timer", flush: true })}
@@ -134,7 +140,102 @@
             } else warning.textContent = event.pauseReason ? A.t("tournament.pauseReason." + event.pauseReason) : "";
         }
         const el = (selector) => A.query(root, selector);
-        const bracketView = A.hasBracket(initial.format) ? A.mountTournamentBracket(el("#event-bracket")) : null;
+        const bracketView = A.hasBracket(initial.format)
+            ? A.mountTournamentBracket(el("#event-bracket"), initial, follow)
+            : null;
+        const select = el("[data-tracked]");
+        const search = el("[data-track-search]");
+        if (search)
+            search.oninput = () => {
+                const term = search.value.trim().toLocaleLowerCase(A.i18n.locale);
+                for (const option of select.options)
+                    option.hidden =
+                        !!option.value &&
+                        !option.selected &&
+                        !option.text.toLocaleLowerCase(A.i18n.locale).includes(term);
+            };
+        const trail = el("[data-trail]");
+        const find = el("[data-find]");
+        function locate() {
+            const path = A.playerPath(A.tournamentProgress(A.tournamentById(id)), select.value);
+            bracketView?.locate(path.pending || path.nodes.at(-1));
+        }
+        function follow(player) {
+            A.follow(id, player === A.followed(id) ? "" : player);
+            select.value = A.followed(id);
+            if (search) {
+                search.value = "";
+                search.oninput();
+            }
+            render("live");
+        }
+        select.onchange = () => {
+            follow(select.value);
+            if (select.value) locate();
+        };
+        find.onclick = locate;
+        function tracking(progress, live) {
+            const player = select.value;
+            trail.hidden = !player;
+            find.hidden = true;
+            if (!player) return;
+            const path = A.playerPath(progress, player);
+            find.hidden = !path.nodes.length;
+            const top = trail.querySelector("ol")?.scrollTop || 0;
+            const history = [];
+            const record = { wins: 0, draws: 0, losses: 0 };
+            for (const game of progress.results.values()) {
+                const color = A.playerColor(game, player);
+                if (color) record[A.outcomeFor(game, color)]++;
+            }
+            const watch = (f) => {
+                const match = f && live.get(f.index);
+                return match?.live ? A.linkBtn("live.watch", A.route("battle", match.record.id), "small", "play") : "";
+            };
+            for (const round of progress.swiss?.rounds || []) {
+                const f = round.fixtures.find((f) => A.playerColor(f, player));
+                const game = f && progress.results.get(f.index);
+                const opponent = f && (f.white.playerId === player ? f.black : f.white);
+                const result = game
+                    ? `<a href="${A.route("history", game.id)}">${tr({ wins: "watch.win", losses: "watch.loss", draws: "battle.result.draw" }[A.outcomeFor(game, A.playerColor(game, player))])}</a>`
+                    : watch(f);
+                if (opponent || round.bye?.playerId === player)
+                    history.push(
+                        `<li>${A.txt("tournament.roundLabel", { round: round.round })} · ${opponent ? A.escape(opponent.name) : tr("tournament.bye")} ${result}</li>`
+                    );
+            }
+            for (const n of path.nodes) {
+                const index = n.slots.findIndex((s) => s.side?.playerId === player);
+                const opponent = n.slots[1 - index].side;
+                const status = n.done
+                    ? n.games.length
+                        ? n.winner.playerId === player
+                            ? "watch.win"
+                            : "watch.loss"
+                        : "tournament.bye"
+                    : "watch.pending";
+                history.push(`<li>${A.escape(A.t("tournament.bracket." + n.group))} ${n.stage} · ${opponent ? A.escape(opponent.name) : ""}
+                    <strong>${n.games.length ? A.num(n.points[index], 1) + "–" + A.num(n.points[1 - index], 1) : ""} ${tr(status)}</strong>
+                    ${!n.done ? watch(path.waiting) : ""}</li>`);
+            }
+            const rank = progress.swiss?.standings.findIndex((row) => row.side.playerId === player);
+            const place = A.tournamentPlacements(A.tournamentById(id), progress).find(
+                (row) => row.side.playerId === player
+            );
+            const wins = path.nodes.filter((n) => n.winner?.playerId === player && n.games.length).length;
+            const status = place
+                ? A.placementLabel(place.place, place.lastPlace)
+                : path.active
+                  ? tr("watch.pending")
+                  : tr("watch.out");
+            trail.innerHTML = `<strong>${A.escape(select.selectedOptions[0].text)} · ${status}</strong>
+                ${rank >= 0 ? " · Swiss " + (rank + 1) + " · " + A.num(progress.swiss.standings[rank].points, 1) + " " + tr("tournament.points") : ""}
+                <div>${path.nodes.length ? A.txt("watch.seriesWins", { n: wins }) + " · " : ""}${Object.keys(record)
+                    .map((k) => tr("stats." + k) + " " + record[k])
+                    .join(" · ")}</div>
+                <ol>${history.join("")}</ol>`;
+            trail.querySelector("ol").scrollTop = top;
+        }
         const prizePanel = el("#event-prizes"),
             prizeHeading = A.query(prizePanel, "h2");
         prizeHeading.tabIndex = -1;
@@ -151,7 +252,7 @@
                 render();
             }
         });
-        function render() {
+        function render(part = "") {
             const event = A.tournamentById(id);
             if (!event) {
                 location.hash = "#tournaments";
@@ -173,161 +274,176 @@
             const byFixture = new Map(active.map((match) => [match.record.event.fixture, match]));
             const phase = eventPhase(event, progress);
             const expanded = el("[data-event-meta] details")?.open;
-            el("[data-event-meta]").innerHTML = `<div class="actions tournament-meta">
+            if (!part) {
+                el("[data-event-meta]").innerHTML = `<div class="actions tournament-meta">
                 <strong>${A.escape(eventFormat(event))} · ${A.escape(A.arenaName(event.arenaId))} ${A.escape(A.controlLabel(event.control))}</strong>
                 <span class="badge${event.rated ? " gold" : ""}">${tr(event.rated ? "mode.rated" : "mode.friendly")}</span>
                 <span class="tournament-state">${A.escape(phase)}</span>
                 ${event.rated ? `<a href="${A.route("leaderboard", event.arenaId)}">${tr("nav.leaderboard")}</a>` : ""}
             </div>`;
-            if (event.entry) {
-                const meta = el("[data-event-meta]");
-                meta.insertAdjacentHTML(
-                    "beforeend",
-                    `<details class="info" ${expanded ? "open" : ""}><summary>${tr("club.admission")} · ${A.escape(A.arenaName(event.entry.arena))}</summary>
+                if (event.entry) {
+                    const meta = el("[data-event-meta]");
+                    meta.insertAdjacentHTML(
+                        "beforeend",
+                        `<details class="info" ${expanded ? "open" : ""}><summary>${tr("club.admission")} · ${A.escape(A.arenaName(event.entry.arena))}</summary>
                     <div class="details-body">${Object.entries(event.entry)
                         .filter(([k, v]) => v && k !== "arena")
                         .map(([k, v]) => A.txt("club." + k) + (v === true ? "" : " " + A.num(v)))
                         .join(" · ")}
                     <div data-admission></div></div></details>`
-                );
-                const disclosure = A.query(meta, "details"),
-                    area = A.query(meta, "[data-admission]");
-                const fill = () => {
-                    if (disclosure.open && !area.childElementCount)
-                        area.innerHTML = A.table(
-                            ["common.player", "rating.arenaElo", "stats.games"],
-                            event.qualified.map((s) => [
-                                A.profileLink(A.playerById(s.playerId)?.name || s.playerId, s.playerId),
-                                A.num(s.elo),
-                                A.num(s.games),
-                            ])
-                        );
-                };
-                disclosure.ontoggle = fill;
-                fill();
+                    );
+                    const disclosure = A.query(meta, "details"),
+                        area = A.query(meta, "[data-admission]");
+                    const fill = () => {
+                        if (disclosure.open && !area.childElementCount)
+                            area.innerHTML = A.table(
+                                ["common.player", "rating.arenaElo", "stats.games"],
+                                event.qualified.map((s) => [
+                                    A.profileLink(A.playerById(s.playerId)?.name || s.playerId, s.playerId),
+                                    A.num(s.elo),
+                                    A.num(s.games),
+                                ])
+                            );
+                    };
+                    disclosure.ontoggle = fill;
+                    fill();
+                }
             }
-            el("[data-event-metrics]").innerHTML =
-                A.metric("tournament.done", countLabel(progress.results.size, progress.total)) +
-                A.metric("tournament.running", A.num(active.filter((match) => match.live).length)) +
-                A.metric("tournament.round", fixtureStage(progress.nextFixture)) +
-                A.metric("tournament.roster", A.num(event.roster.length));
-            const winner = el("[data-event-winner]");
-            winner.hidden = !progress.champion;
-            if (progress.champion)
-                winner.innerHTML = `${tr("tournament.winner")} <strong>${A.profileLink(progress.champion.name, progress.champion.playerId)}</strong>`;
-            updateWarning(event);
-            const pause = el('[data-action="tournament-pause"]'),
-                resume = el('[data-action="tournament-resume"]');
-            const stop = el('[data-action="stop-tournament"]'),
-                remove = el('[data-action="delete-tournament"]');
-            pause.hidden = progress.complete || event.phase !== "running";
-            resume.hidden = progress.complete || event.phase !== "paused";
-            stop.hidden = progress.complete || event.phase === "finished" || event.pauseReason === "emergency";
-            pause.disabled = resume.disabled = stop.disabled = remove.disabled = busy;
-            const prizes = el("[data-event-prizes]");
-            const budget = A.prizeBudget(event.prize, event.roster.length);
-            prizePanel.hidden = !event.prize && !progress.complete;
-            const prizeMarkup =
-                (event.prize
-                    ? `<div class="prize-summary">
+            if (part !== "table" && part !== "results") {
+                el("[data-event-metrics]").innerHTML =
+                    A.metric("tournament.done", countLabel(progress.results.size, progress.total)) +
+                    A.metric("tournament.running", A.num(active.filter((match) => match.live).length)) +
+                    A.metric("tournament.round", fixtureStage(progress.nextFixture)) +
+                    A.metric("tournament.roster", A.num(event.roster.length));
+                if (!part) {
+                    const winner = el("[data-event-winner]");
+                    winner.hidden = !progress.champion;
+                    if (progress.champion)
+                        winner.innerHTML = `${tr("tournament.winner")} <strong>${A.profileLink(progress.champion.name, progress.champion.playerId)}</strong>`;
+                    updateWarning(event);
+                    const pause = el('[data-action="tournament-pause"]'),
+                        resume = el('[data-action="tournament-resume"]');
+                    const stop = el('[data-action="stop-tournament"]'),
+                        remove = el('[data-action="delete-tournament"]');
+                    pause.hidden = progress.complete || event.phase !== "running";
+                    resume.hidden = progress.complete || event.phase !== "paused";
+                    stop.hidden = progress.complete || event.phase === "finished" || event.pauseReason === "emergency";
+                    pause.disabled = resume.disabled = stop.disabled = remove.disabled = busy;
+                    const prizes = el("[data-event-prizes]");
+                    const budget = A.prizeBudget(event.prize, event.roster.length);
+                    prizePanel.hidden = !event.prize && !progress.complete;
+                    const prizeMarkup =
+                        (event.prize
+                            ? `<div class="prize-summary">
                 ${A.metric("prize.poolColumn", A.num(event.prize.pool))}
                 <div><strong>${tr("prize.option." + event.prize.split)}</strong>
                     <div class="subtle">${tr(A.prizeSplitHint(event.prize.split, event.roster.length))}</div></div></div>
                 ${budget ? A.prizeBudgetMarkup(budget) : ""}
                 ${progress.complete ? "" : `<p class="subtle">${tr("prize.pending")}</p>`}`
-                    : "") + (progress.complete ? A.prizeTable(event, progress, budget) : "");
-            if (prizeMarkup !== lastPrizes) {
-                lastPrizes = prizeMarkup;
-                prizes.innerHTML = prizeMarkup;
-            }
-            const queue = progress.waiting.map((fixture) => {
-                const live = byFixture.get(fixture.index),
-                    attempt = progress.attempts.get(fixture.index);
-                const status = live
-                    ? live.live
-                        ? "live"
-                        : "saving"
-                    : attempt?.status === "interrupted"
-                      ? "retry"
-                      : "queued";
-                const link = live
-                    ? A.linkBtn("nav.watch", A.route("battle", live.record.id), "small", "play")
-                    : attempt
-                      ? A.linkBtn("history.replay", A.route("history", attempt.id), "small")
-                      : "";
-                return [
-                    A.escape(fixtureStage(fixture)) + (fixture.tiebreak ? " · " + tr("tournament.tiebreak") : ""),
-                    ...pair(fixture),
-                    A.txt("tournament.fixture." + status),
-                    link,
-                ];
-            });
-            el("[data-event-queue]").innerHTML = queue.length
-                ? A.table(
-                      ["tournament.round", "common.white", "common.black", "history.status", "history.match"],
-                      queue
-                  )
-                : A.empty("tournament.queueEmpty");
-            const swiss = el("[data-event-swiss]");
-            bracketView?.show(progress.bracket, byFixture);
-            if (progress.swiss) {
-                const opened = new Set(A.list(swiss, "details[open]").map((node) => Number(node.dataset.swissRound)));
-                const lastRound = Number(A.list(swiss, "details").at(-1)?.dataset.swissRound || 0);
-                const rounds = progress.swiss.rounds;
-                const paged = event.roster.length > 64;
-                const pageRound = rounds[swissPage] || rounds.at(-1);
-                swiss.innerHTML = paged
-                    ? A.field(
-                          "tournament.round",
-                          "<select data-round-select>" +
-                              rounds.map((r, i) => A.option(i, A.num(r.round), pageRound.round - 1)).join("") +
-                              "</select>"
-                      ) + roundMarkup({ rounds: [pageRound] }, progress, byFixture)
-                    : roundMarkup(progress.swiss, progress, byFixture);
-                for (const detail of A.list(swiss, "details")) {
-                    const round = Number(detail.dataset.swissRound);
-                    detail.open =
-                        paged ||
-                        opened.has(round) ||
-                        (round > lastRound && round === progress.swiss.rounds.at(-1).round);
+                            : "") + (progress.complete ? A.prizeTable(event, progress, budget) : "");
+                    if (prizeMarkup !== lastPrizes) {
+                        lastPrizes = prizeMarkup;
+                        prizes.innerHTML = prizeMarkup;
+                    }
+                }
+                const queue = progress.waiting.map((fixture) => {
+                    const live = byFixture.get(fixture.index),
+                        attempt = progress.attempts.get(fixture.index);
+                    const status = live
+                        ? live.live
+                            ? "live"
+                            : "saving"
+                        : attempt?.status === "interrupted"
+                          ? "retry"
+                          : "queued";
+                    const link = live
+                        ? A.linkBtn("nav.watch", A.route("battle", live.record.id), "small", "play")
+                        : attempt
+                          ? A.linkBtn("history.replay", A.route("history", attempt.id), "small")
+                          : "";
+                    return [
+                        A.escape(fixtureStage(fixture)) + (fixture.tiebreak ? " · " + tr("tournament.tiebreak") : ""),
+                        ...pair(fixture),
+                        A.txt("tournament.fixture." + status),
+                        link,
+                    ];
+                });
+                el("[data-event-queue]").innerHTML = queue.length
+                    ? A.table(
+                          ["tournament.round", "common.white", "common.black", "history.status", "history.match"],
+                          queue
+                      )
+                    : A.empty("tournament.queueEmpty");
+                const swiss = el("[data-event-swiss]");
+                tracking(progress, byFixture);
+                bracketView?.show(progress.bracket, byFixture);
+                if (progress.swiss) {
+                    const opened = new Set(
+                        A.list(swiss, "details[open]").map((node) => Number(node.dataset.swissRound))
+                    );
+                    const lastRound = Number(A.list(swiss, "details").at(-1)?.dataset.swissRound || 0);
+                    const rounds = progress.swiss.rounds;
+                    const paged = event.roster.length > 64;
+                    const pageRound = rounds[swissPage] || rounds.at(-1);
+                    swiss.innerHTML = paged
+                        ? A.field(
+                              "tournament.round",
+                              "<select data-round-select>" +
+                                  rounds.map((r, i) => A.option(i, A.num(r.round), pageRound.round - 1)).join("") +
+                                  "</select>"
+                          ) + roundMarkup({ rounds: [pageRound] }, progress, byFixture)
+                        : roundMarkup(progress.swiss, progress, byFixture);
+                    for (const detail of A.list(swiss, "details")) {
+                        const round = Number(detail.dataset.swissRound);
+                        detail.open =
+                            paged ||
+                            opened.has(round) ||
+                            (round > lastRound && round === progress.swiss.rounds.at(-1).round);
+                    }
                 }
             }
-            const official = new Map(A.tournamentPlacements(event, progress).map((r) => [r.side.playerId, r.place]));
-            const knockout = progress.complete && A.hasBracket(event.format);
-            const ordered = knockout
-                ? A.tournamentTable(event, progress.results).sort(
-                      (a, b) => official.get(a.side.playerId) - official.get(b.side.playerId)
-                  )
-                : progress.swiss?.standings || A.tournamentTable(event, progress.results);
-            const pager = A.paginate(ordered, page, 64);
-            page = pager.active;
-            const standings = pager.rows.map((entry, i) => [
-                A.num(official.get(entry.side.playerId) || page * 64 + i + 1),
-                A.dot(entry.side) + A.profileLink(entry.side.name, entry.side.playerId),
-                "<strong>" + A.num(entry.points, 1) + "</strong>",
-                ...(progress.swiss && !knockout ? [A.num(entry.buchholz, 1), A.num(entry.byes)] : []),
-                A.num(entry.games),
-                A.num(entry.wins),
-                A.num(entry.draws),
-                A.num(entry.losses),
-                event.rated ? A.escape(A.ratingText(A.arenaElo(event.arenaId, entry.side))) : "·",
-            ]);
-            el("[data-tournament-table]").innerHTML =
-                A.table(
-                    [
-                        "rating.place",
-                        "common.player",
-                        "tournament.points",
-                        ...(progress.swiss && !knockout ? ["tournament.buchholz", "tournament.byes"] : []),
-                        "stats.games",
-                        "stats.w",
-                        "stats.d",
-                        "stats.l",
-                        "rating.arenaElo",
-                    ],
-                    standings
-                ) + pager.html;
-            pager.enable(el("[data-tournament-table]"));
+            if (part === "live") return;
+            if (part !== "results") {
+                const official = new Map(
+                    A.tournamentPlacements(event, progress).map((r) => [r.side.playerId, r.place])
+                );
+                const knockout = progress.complete && A.hasBracket(event.format);
+                const ordered = knockout
+                    ? A.tournamentTable(event, progress.results).sort(
+                          (a, b) => official.get(a.side.playerId) - official.get(b.side.playerId)
+                      )
+                    : progress.swiss?.standings || A.tournamentTable(event, progress.results);
+                const pager = A.paginate(ordered, page, 64);
+                page = pager.active;
+                const standings = pager.rows.map((entry, i) => [
+                    A.num(official.get(entry.side.playerId) || page * 64 + i + 1),
+                    A.dot(entry.side) + A.profileLink(entry.side.name, entry.side.playerId),
+                    "<strong>" + A.num(entry.points, 1) + "</strong>",
+                    ...(progress.swiss && !knockout ? [A.num(entry.buchholz, 1), A.num(entry.byes)] : []),
+                    A.num(entry.games),
+                    A.num(entry.wins),
+                    A.num(entry.draws),
+                    A.num(entry.losses),
+                    event.rated ? A.escape(A.ratingText(A.arenaElo(event.arenaId, entry.side))) : "·",
+                ]);
+                el("[data-tournament-table]").innerHTML =
+                    A.table(
+                        [
+                            "rating.place",
+                            "common.player",
+                            "tournament.points",
+                            ...(progress.swiss && !knockout ? ["tournament.buchholz", "tournament.byes"] : []),
+                            "stats.games",
+                            "stats.w",
+                            "stats.d",
+                            "stats.l",
+                            "rating.arenaElo",
+                        ],
+                        standings
+                    ) + pager.html;
+                pager.enable(el("[data-tournament-table]"));
+            }
+            if (part === "table") return;
             const resultPager = A.paginate(
                 [...progress.results.entries()].sort(([, a], [, b]) => A.byFinish(b, a)),
                 resultPage,
@@ -361,7 +477,7 @@
             if (action === "previous" || action === "next") {
                 if (node.closest("[data-event-results]")) resultPage += action === "next" ? 1 : -1;
                 else page += action === "next" ? 1 : -1;
-                render();
+                render(node.closest("[data-event-results]") ? "results" : "table");
                 return;
             }
             if (action === "archive-event") {
@@ -397,13 +513,30 @@
                 if (root.isConnected) render();
             }
         });
+        let frame,
+            full = false;
+        function schedule(all) {
+            full ||= all;
+            frame ??= requestAnimationFrame(() => {
+                frame = null;
+                render(full ? "" : "live");
+                full = false;
+            });
+        }
         render();
+        if (scrollPositions.has(id))
+            requestAnimationFrame(() => {
+                if (root.isConnected) window.scrollTo(0, scrollPositions.get(id));
+            });
         return {
-            language: render,
-            active: render,
-            engine: render,
+            language: () => render(),
+            active(match) {
+                if (match?.record.event?.tournamentId === id) schedule(false);
+            },
             destroy() {
                 clearTimeout(warningTimer);
+                scrollPositions.set(id, window.scrollY);
+                cancelAnimationFrame(frame);
                 bracketView?.destroy();
             },
             store(reason) {
@@ -418,8 +551,16 @@
                         "history",
                         "reset",
                     ].includes(reason)
-                )
-                    render();
+                ) {
+                    const event = A.tournamentById(id);
+                    if (
+                        reason !== "match" ||
+                        !event ||
+                        initial.rated ||
+                        A.tournamentProgress(event) !== cached?.progress
+                    )
+                        schedule(true);
+                }
             },
         };
     }

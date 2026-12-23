@@ -3,10 +3,17 @@
 const releaseCommit = "$Format:%H$";
 Arena.releases = [
     [
+        "3.2.0",
+        "Spectator",
+        "2026-12-23",
+        releaseCommit.startsWith("$") ? "main" : releaseCommit,
+        ["add:followPlayer", "improve:seriesScore", "speed:clubHistory"],
+    ],
+    [
         "3.1.1",
         "Recovery",
         "2026-12-23",
-        releaseCommit.startsWith("$") ? "main" : releaseCommit,
+        "36e64a63e59be62377e5133c64e75e7701460e3d",
         ["fix:retryGames", "improve:formSpacing"],
     ],
     [

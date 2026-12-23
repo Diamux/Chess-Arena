@@ -1,4 +1,4 @@
-# Chess Arena · SzachArena 3.1.1
+# Chess Arena · SzachArena 3.2.0
 
 Run a chess club in your browser. Watch Stockfish play both sides, organize tournaments or play against the engine. The interface supports Polish and English.
 
@@ -10,6 +10,12 @@ Run a chess club in your browser. Watch Stockfish play both sides, organize tour
 2. Open **index.html** directly in a modern browser with WebAssembly and Web Workers. No installation, server, database service or account is required.
 3. Choose PL or EN. Start a quick match or open Players to create a group of bots.
 4. To play as White, select **Play the computer**. Set a local display name in Settings or play as a guest. Practice uses Stockfish skill 6. Leaving the page ends this unrated, unsaved game.
+
+## Follow a tournament
+
+Choose **Show from** to keep a round and every later round visible. Select **Follow** beside a player to highlight their path. Dashed lines show possible advances. Use **Find in bracket** to return to the current or last series. The selection lasts until the page reloads.
+
+Open a live game and choose **Followed player** or **Same series** under **After the game**. Each result names the winner and links to a replay. Scores keep the same player order as colors switch. Select **Stay on result** to stop automatic switching.
 
 ## What you can do
 

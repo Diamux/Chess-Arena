@@ -202,6 +202,11 @@ Arena.i18n.register("en", "en-US", {
     "category.other": "Other",
 
     // changes
+    "changes.clubHistory": "History and queues reuse earlier calculations. Browse results without loading the engine.",
+    "changes.seriesScore": "Series scores keep the same player order when colors swap. Open any earlier game to replay it.",
+    "changes.followPlayer": "Choose where the bracket starts. Follow a player’s path and switch to their next game automatically.",
+    "changes.summarySpectator": "Choose a player and watch their games from the opening round to the final.",
+    "changes.headSpectator": "Following a tournament",
     "changes.access": "Use arrow keys against the computer. Enter selects a piece and Escape cancels the selection.",
     "changes.add": "Added",
     "changes.addText": "Pause, resume, strength distributions and seasonal themes.",
@@ -481,6 +486,7 @@ Arena.i18n.register("en", "en-US", {
     "end.stopped": "Stopped manually",
 
     // engine
+    "engine.idle": "Engine on demand",
     "engine.cores": "Logical cores reported by browser",
     "engine.default": "Default value",
     "engine.depth": "Depth",
@@ -1840,6 +1846,26 @@ Arena.i18n.register("en", "en-US", {
     "usage.title": "Data size before compression",
 
     // watch
+    "watch.seriesWins": "Series won {n}",
+    "watch.eventFilter": "Tournament",
+    "watch.waitPlayer": "Waiting for the player’s next game",
+    "watch.out": "Eliminated",
+    "watch.pending": "In contention",
+    "watch.loss": "Loss",
+    "watch.win": "Win",
+    "watch.leads": "{name} leads",
+    "watch.equal": "Series tied",
+    "watch.bye": "Bye · {name}",
+    "watch.won": "{name} wins the series",
+    "watch.game": "Game {n}",
+    "watch.tie": "Tiebreak",
+    "watch.from": "Show from",
+    "watch.active": "Active round",
+    "watch.find": "Find in bracket",
+    "watch.player": "Followed player",
+    "watch.none": "Choose a player",
+    "watch.unfollow": "Unfollow",
+    "watch.follow": "Follow",
     "watch.auto": "After the game",
     "watch.behind": "Paused view · new plies {n}",
     "watch.delay": "Switch tables after a game ends",

@@ -33,7 +33,7 @@ start.onclick = async () => {
             const d = w.document,
                 A = w.Arena;
             if (simulation) A.mainClubPlayers = async () => [A.makePlayer("Example A"), A.makePlayer("Example B")];
-            check(A.version === "3.1.1", "asset version");
+            check(A.version === "3.2.0", "asset version");
             if (!simulation) {
                 await checkTournamentRetries(A, check);
                 await checkViewer(w, check);
@@ -473,6 +473,23 @@ async function checkViewer(w, check) {
             A.liveMatches = () => [second, next];
             view.active();
             check(target === next, "instant switch to game 2 after color swap");
+            target = null;
+            A.follow("cup", record.white.playerId);
+            A.tournamentProgress = () => ({
+                waiting: [],
+                bracket: { nodes: [{ slots: [{ side: record.white }], fixtures: [{ index: 0 }] }] },
+            });
+            A.liveMatches = () => [];
+            view.active();
+            auto.value = "player";
+            auto.dispatchEvent(new w.Event("change"));
+            A.liveMatches = () => [{ ...next, record: { ...next.record, event: { tournamentId: "other", fixture: 1 } } }];
+            view.active();
+            check(!target, "do not follow a player into another event");
+            A.liveMatches = () => [next];
+            view.active();
+            check(target === next, "follow the player outside the completed series");
+            A.follow("cup", "");
             auto.value = "off";
             auto.dispatchEvent(new w.Event("change"));
             view.destroy();
@@ -496,6 +513,78 @@ async function checkViewer(w, check) {
         view.show(A.tournamentProgress(event, []).bracket, new Map());
         check(container.querySelectorAll("[data-bracket-node]").length === 7, "complete single elimination bracket");
         check(!!container.querySelector(".bracket-lines path"), "bracket connectors");
+        const select = container.querySelector("[data-bracket-round]");
+        select.value = "2";
+        select.dispatchEvent(new w.Event("change"));
+        check(
+            container.querySelectorAll("[data-bracket-stage]:not([hidden])").length === 2 &&
+                container.querySelector(".bracket-lines path")?.getAttribute("d"),
+            "round 2 through final with connectors"
+        );
+        select.value = "";
+        select.dispatchEvent(new w.Event("change"));
+        const event3 = { ...event, series: { opening: 3, later: 3, final: 3 } };
+        const start = A.tournamentProgress(event3, []);
+        view.show(start.bracket, new Map());
+        const first = start.waiting[0];
+        const saved = {
+            ...first,
+            id: "one",
+            status: "finished",
+            result: "0-1",
+            initialFen: A.startFen,
+            arenaId: event3.arenaId,
+            control: event3.control,
+            event: { tournamentId: event3.id, fixture: first.index },
+        };
+        const after = A.tournamentProgress(event3, [saved]);
+        const other = container.querySelector('[data-bracket-node="1"]');
+        view.show(after.bracket, new Map());
+        check(other === container.querySelector('[data-bracket-node="1"]'), "unrelated series retains its DOM");
+        const detail = container.querySelector("details");
+        detail.open = true;
+        await paint();
+        check(
+            detail.querySelector("a").textContent.includes(first.black.name) &&
+                detail.querySelector("strong").textContent === "0–1",
+            "named game winner and running score"
+        );
+        const priorEvent = A.tournamentById,
+            priorProgress = A.tournamentProgress;
+        try {
+            A.tournamentById = () => event3;
+            A.tournamentProgress = () => after;
+            const next = after.waiting.find((f) => f.nodeIndex === 0);
+            const liveRecord = {
+                ...saved,
+                ...next,
+                id: "two",
+                status: "in_progress",
+                event: { tournamentId: event3.id, fixture: next.index },
+            };
+            const panel = d.createElement("div");
+            panel.innerHTML = A.seriesPanel(liveRecord);
+            check(
+                panel.querySelector(".series-line strong").textContent === first.white.name &&
+                    panel.querySelector(".series-games a").textContent.includes(first.black.name),
+                "spectator keeps seat order"
+            );
+            A.follow(event3.id, first.black.playerId);
+            check(
+                A.matchesLiveFilters(liveRecord, { following: true, round: "1" }) &&
+                    !A.matchesLiveFilters(liveRecord, { following: true, round: "2" }),
+                "live filters"
+            );
+            view.destroy();
+            container.innerHTML = A.tournamentBracketControls();
+            view = A.mountTournamentBracket(container, event3);
+            view.show(after.bracket, new Map());
+            check(container.querySelectorAll(".tracked").length === 1, "player path in bracket");
+        } finally {
+            A.follow(event3.id, "");
+            A.tournamentById = priorEvent;
+            A.tournamentProgress = priorProgress;
+        }
     } finally {
         view?.destroy();
         A.liveMatches = original;

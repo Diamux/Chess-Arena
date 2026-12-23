@@ -66,6 +66,13 @@
             }
         };
         let review = readReview(record.review);
+        if (
+            current?.live &&
+            record.event &&
+            A.playerColor(record, A.followed(record.event.tournamentId)) &&
+            continuous === "off"
+        )
+            continuous = "player";
         root.innerHTML = matchMarkup(record, replay, state.speed, continuous);
         const el = (selector) => A.query(root, selector);
         const settings = () => A.store.data.settings;
@@ -87,19 +94,42 @@
             remaining,
             nextId,
             waiting = false;
-        function seriesNode() {
-            const event = record.event && A.tournamentById(record.event.tournamentId);
-            return (
-                event?.series &&
-                A.tournamentProgress(event).bracket?.nodes.find((node) =>
-                    node.fixtures.some((f) => f.index === record.event.fixture)
-                )
-            );
+        const seriesNode = () => A.seriesNode(record);
+        const eventId = record.event?.tournamentId;
+        const tracked = () => A.followed(eventId);
+        const panel = el("[data-series-panel]");
+        let lastPanel;
+        function updateSeries() {
+            if (!eventId) return;
+            const html = A.seriesPanel(record, false, viewedFinish());
+            if (html === lastPanel) return;
+            lastPanel = html;
+            const focus = panel.contains(document.activeElement) && document.activeElement.dataset.follow;
+            panel.innerHTML = html;
+            if (focus)
+                Array.from(panel.querySelectorAll("[data-follow]"))
+                    .find((b) => b.dataset.follow === focus)
+                    ?.focus({ preventScroll: true });
         }
+        panel.onclick = (e) => {
+            const button = e.target.closest("[data-follow]");
+            if (!button) return;
+            const player = button.dataset.follow;
+            A.follow(eventId, tracked() === player ? "" : player);
+            if (auto) {
+                cancelNext();
+                auto.value = continuous = tracked() ? "player" : "off";
+                updateTables();
+                scheduleNext();
+            }
+            updateSeries();
+        };
         function tables(scope = "next") {
             const series = scope === "series" && seriesNode();
             const { arena, source, queue } = state.filters || {};
             return A.liveMatches().filter(({ record: m }) => {
+                if (scope === "player")
+                    return tracked() && m.event?.tournamentId === eventId && A.playerColor(m, tracked());
                 if (scope === "series")
                     return (
                         series &&
@@ -114,7 +144,8 @@
                 return (
                     (!arena || m.arenaId === arena) &&
                     (!source || A.gameSource(m) === source) &&
-                    (!queue || A.queueIdFor(m) === queue)
+                    (!queue || A.queueIdFor(m) === queue) &&
+                    A.matchesLiveFilters(m, state.filters)
                 );
             });
         }
@@ -131,10 +162,14 @@
                 .join("");
             if (picker.innerHTML !== options) picker.innerHTML = options;
             for (const key of ["table-prev", "table-next"]) setButton(key, items.length < 2);
+            auto.querySelector('[value="player"]').disabled = !tracked() || !A.playerColor(record, tracked());
             auto.querySelector('[value="series"]').disabled = !seriesNode();
             auto.querySelector('[value="event"]').disabled = !record.event;
             auto.querySelector('[value="queue"]').disabled = record.source !== "autoplay";
-            if (auto.selectedOptions[0]?.disabled) auto.value = continuous = "off";
+            if (auto.selectedOptions[0]?.disabled) {
+                cancelNext();
+                auto.value = continuous = "off";
+            }
         }
         function stepTable(delta, scope) {
             const list = tables(scope),
@@ -168,8 +203,22 @@
                 return;
             remaining = settings().switchDelay ?? 5;
             const tick = () => {
-                if (document.hidden || document.querySelector("dialog[open]")) return;
+                if (
+                    document.hidden ||
+                    document.querySelector("dialog[open]") ||
+                    variant ||
+                    job ||
+                    playback.mode === "manual"
+                )
+                    return;
                 if (!remaining) {
+                    if (continuous === "player") {
+                        const event = A.tournamentById(eventId);
+                        if (!event || !tracked() || !A.playerPath(A.tournamentProgress(event), tracked()).active) {
+                            cancelNext();
+                            return;
+                        }
+                    }
                     if (!tables(continuous).length) {
                         const node = continuous === "series" && seriesNode();
                         if (continuous === "series" && (!node || node.done)) {
@@ -177,7 +226,9 @@
                             return;
                         }
                         waiting = true;
-                        el("[data-countdown]").textContent = A.t(node ? "watch.wait" : "watch.waitTable");
+                        el("[data-countdown]").textContent = A.t(
+                            continuous === "player" ? "watch.waitPlayer" : node ? "watch.wait" : "watch.waitTable"
+                        );
                         return;
                     }
                     cancelNext();
@@ -367,7 +418,7 @@
                 review,
                 Boolean(job),
                 reviewFailure,
-                Boolean(!A.canStartReview() || A.engineStatus !== "ready")
+                Boolean(!A.canStartReview() || A.engineStatus === "loading")
             );
         }
         const listedMoves = () => (current && playback.mode === "watch" ? playback.cursor : record.moves.length);
@@ -600,6 +651,7 @@
                 else if (audio.soundMove) A.liveAudio("move");
             }
             drawPosition(automatic);
+            if (!current?.live) updateSeries();
             if (automatic && viewedFinish()) scheduleNext();
         }
 
@@ -625,6 +677,10 @@
 
         async function startReview(deepen = false) {
             if (job) return;
+            if (A.engineStatus === "idle") {
+                await A.probeIfNeeded();
+                if (!root.isConnected || job) return;
+            }
             if (!A.canStartReview()) A.fail("review.wait");
             const previous = review,
                 depth = deepen ? review.depth : Number(depthPicker.value);
@@ -917,6 +973,7 @@
             }
             if (kind === "finish") {
                 playEndSound();
+                updateSeries();
                 drawPosition();
                 scheduleNext();
             } else if (kind === "turn" && viewLive()) drawClocks();
@@ -924,6 +981,7 @@
         });
         drawPlayers();
         playback.show(state.mode, state.cursor);
+        updateSeries();
         updateTables();
 
         return {
@@ -942,6 +1000,7 @@
                 el('[name="speed"]').innerHTML = A.speedOptions(playback.speed);
                 el("[data-match-control]").textContent = A.controlLabel(record.control);
                 drawPlayers();
+                updateSeries();
                 drawPosition();
             },
             store(reason) {
@@ -953,6 +1012,7 @@
                     A.refreshRoute();
                     return;
                 }
+                if (eventId && ["match", "external", "import", "tournament-delete"].includes(reason)) updateSeries();
                 if (reason === "match" && !current?.live) drawPlayers();
                 if (["review", "import", "external"].includes(reason) && !job) {
                     const storedReview = A.store.data.matches.find((item) => item.id === record.id)?.review;
@@ -967,11 +1027,15 @@
                 else updateStatus();
             },
             active() {
+                if (!current?.live) updateSeries();
                 updateTables();
                 updateStatus();
                 refreshReviewSummary();
                 if (
                     waiting &&
+                    !variant &&
+                    !job &&
+                    playback.mode !== "manual" &&
                     tables(continuous).length &&
                     !document.hidden &&
                     !document.querySelector("dialog[open]")

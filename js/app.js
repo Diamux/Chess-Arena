@@ -358,6 +358,24 @@
         if (!issue.hidden)
             issue.innerHTML = A.txt(A.store.issue) + ' <a href="#settings/data">' + A.txt("settings.backup") + "</a>";
     }
+    function loadEngine() {
+        if (A.engineStatus !== "idle") return;
+        const { players, tournaments, queues, settings } = A.store.data;
+        if (
+            tournaments.some((t) => t.phase === "running") ||
+            queues.some((q) => q.enabled) ||
+            (settings.autoStudy &&
+                settings.errorMemory &&
+                !settings.freeze &&
+                players.some((p) => p.career?.queue.length && !p.archived && p.growth !== "off")) ||
+            ["battle", "queues", "settings", "practice"].includes(current.page)
+        )
+            void A.probeEngine();
+        else if (current.page === "home")
+            requestAnimationFrame(() => {
+                if (current.page === "home" && A.engineStatus === "idle") void A.probeEngine();
+            });
+    }
     function navigate() {
         if (location.hash === "#content" && current) {
             main.focus();
@@ -387,6 +405,7 @@
         renderSidebar();
         A.localize(main);
         A.localize(document.querySelector(".portal"));
+        loadEngine();
         document.title = A.t("nav." + primary(current)) + " | SzachArena.pl";
         if (pageChange || location.hash === "#content") {
             window.scrollTo(0, 0);
@@ -461,6 +480,7 @@
         view?.engine?.();
     });
     A.store.changed.on((reason) => {
+        if (current) loadEngine();
         if (reason === "external") loadPreferences();
         if (["settings", "reset", "import"].includes(reason) && !A.store.dirty) sharePreferences();
         if (reason === "draft") {
@@ -503,13 +523,18 @@
     setInterval(() => {
         if (!document.hidden) void A.studyNext().catch((error) => console.warn("Review deferred", error));
     }, 5000);
-    A.gameChanged.on(({ kind }) => {
+    A.gameChanged.on(({ kind, match }) => {
         if (["phase", "finish", "saved"].includes(kind)) {
             updateSidebarCounts();
-            view?.active?.();
+            view?.active?.(match);
         }
     });
     document.addEventListener("click", (event) => {
+        const link = event.target.closest('a[href^="#battle/"]');
+        if (link && !event.ctrlKey && !event.metaKey && !event.shiftKey) {
+            const match = A.matchById(link.hash.slice("#battle/".length));
+            if (match?.live && match.record.event) match.viewer.mode = "live";
+        }
         if (!nav.contains(event.target)) closeNav();
         const skip = event.target.closest(".skip");
         if (skip) {
@@ -525,7 +550,6 @@
     applyAppearance();
     navigate();
     renderStatus();
-    void A.probeEngine();
     if (A.store.upgradeCopy || A.store.upgradeWarning)
         A.notice(
             A.store.upgradeCopy ? "evo.backupReady" : "evo.backupWarning",

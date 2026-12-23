@@ -96,13 +96,19 @@
     function emptyStats() {
         return { games: 0, ratedGames: 0, players: new Set(), controls: new Map() };
     }
-    function historiesFor(matches) {
-        const activity = new Map(),
-            queues = new Map();
-        const byArena = new Map(
-            A.ratedArenas.map((arena) => [arena, { activity, form: new Map(), recent: new Map(), meetings: new Map() }])
-        );
-        for (const match of [...matches].sort(A.byFinish)) {
+    function historiesFor(matches, previous) {
+        const activity = previous?.activity || new Map(),
+            queues = previous?.queues || new Map();
+        const byArena =
+            previous?.byArena ||
+            new Map(
+                A.ratedArenas.map((arena) => [
+                    arena,
+                    { activity, form: new Map(), recent: new Map(), meetings: new Map() },
+                ])
+            );
+        const ordered = previous ? matches : A.chronological(matches);
+        for (const match of ordered) {
             if (match.imported || !match.endedAt || A.isSelfPlay(match.white, match.black)) continue;
             const at = Date.parse(match.endedAt);
             const a = match.white.playerId,
@@ -149,10 +155,17 @@
                 row.players.add(b);
             }
         }
-        return { byArena, queues };
+        return { byArena, queues, activity, last: ordered.at(-1) };
     }
     A.autoplayHistory = (matches, arenaId) => historiesFor(matches).byArena.get(arenaId);
     const histories = new WeakMap();
+    A.extendAutoplayHistory = (before, after) => {
+        const prior = histories.get(before),
+            last = after.at(-1);
+        if (!prior || (prior.last && A.byFinish(prior.last, last) > 0)) return;
+        histories.delete(before);
+        histories.set(after, historiesFor([last], prior));
+    };
     function history() {
         const { matches } = A.store.data;
         if (!histories.has(matches)) histories.set(matches, historiesFor(matches));

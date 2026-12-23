@@ -79,7 +79,7 @@
             ${A.btn("watch.prev", "table-prev", "small", "back")}
             <select data-tables data-aria="watch.tables"></select>
             ${A.btn("watch.next", "table-next", "small", "forward")}
-            <label>${tr("watch.auto")} <select data-continuous>${["off", "next", "series", "event", "queue"].map((k) => A.keyOption(k, "watch." + k, continuous)).join("")}</select></label>
+            <label>${tr("watch.auto")} <select data-continuous>${["off", "next", "series", "player", "event", "queue"].map((k) => A.keyOption(k, "watch." + k, continuous)).join("")}</select></label>
             <span data-countdown role="status"></span>
         </div>`
         }
@@ -98,6 +98,7 @@
                       : ""
             }
                 ${record.runtime ? '<span class="subtle" data-thread-usage></span>' : ""}</div>
+            <div data-series-panel></div>
             <div class="match-rating" data-rating-effect hidden></div>
             <div class="match-lineup">
                 <div data-player-slot="w"></div><span class="versus" aria-hidden="true">VS</span><div data-player-slot="b"></div>

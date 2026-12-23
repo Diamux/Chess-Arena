@@ -91,6 +91,23 @@
     };
     A.outcomeFor = (match, color) =>
         match.result === "1/2-1/2" ? "draws" : match.result === A.win(color) ? "wins" : "losses";
+    const chronological = new WeakMap();
+    A.chronological = (matches) => {
+        if (chronological.get(matches)?.length !== matches.length)
+            chronological.set(matches, [...matches].sort(A.byFinish));
+        return chronological.get(matches);
+    };
+    A.extendChronology = (before, after) => {
+        const sorted = chronological.get(before),
+            last = after.at(-1);
+        if (!sorted || (sorted.length && A.byFinish(sorted.at(-1), last) > 0)) return;
+        const replaced = new Map();
+        for (let i = before.length - 1; i >= 0 && before[i] !== after[i]; i--) replaced.set(before[i], after[i]);
+        const rows = replaced.size ? sorted.map((row) => replaced.get(row) || row) : sorted.slice();
+        rows.push(last);
+        chronological.set(after, rows);
+    };
+    A.finishedGames = () => A.completed(A.chronological(A.store.data.matches));
     A.completed = (matches) => matches.filter((match) => match.status === "finished");
     A.statsFor = (matches, selectColor = () => "w") => {
         const out = {

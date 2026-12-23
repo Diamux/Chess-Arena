@@ -1,5 +1,35 @@
 (function (A) {
     "use strict";
+    const followers = new Map();
+    A.followed = (id) => followers.get(id) || "";
+    A.follow = (id, player) => {
+        if (player) followers.set(id, player);
+        else followers.delete(id);
+    };
+    A.seriesNode = (record) => {
+        const event = record.event && A.tournamentById(record.event.tournamentId);
+        if (!event || record.imported) return;
+        return A.tournamentProgress(event).bracket?.nodes.find((node) =>
+            node.fixtures.some((f) => f.index === record.event.fixture)
+        );
+    };
+    A.seriesScores = (node) => {
+        const left = node.slots[0].side.playerId;
+        let points = 0;
+        return node.games.map((game, i) => {
+            const winner = game.result === "1-0" ? game.white : game.result === "0-1" ? game.black : null;
+            points += winner ? Number(winner.playerId === left) : 0.5;
+            return { game, winner, points: [points, i + 1 - points] };
+        });
+    };
+    A.playerPath = (progress, id) => {
+        const nodes =
+            progress.bracket?.nodes.filter((n) => !n.skipped && n.slots.some((s) => s.side?.playerId === id)) || [];
+        const pending = nodes.find((n) => !n.done);
+        const waiting = progress.waiting?.find((f) => A.playerColor(f, id));
+        const active = !progress.complete && (progress.bracket ? !!pending : true);
+        return { nodes, pending, waiting, active };
+    };
     A.tournamentById = (id) => A.store.data.tournaments.find((event) => event.id === id);
     const schedules = new WeakMap();
     const recordsByTournament = new WeakMap();
@@ -61,6 +91,33 @@
             A.same(match.white, fixture.white) &&
             A.same(match.black, fixture.black)
         );
+    };
+    // OPFS may replace the last partial block. Refresh those references as well.
+    A.extendTournamentIndex = (before, after) => {
+        const groups = recordsByTournament.get(before.matches);
+        if (!groups) return;
+        recordsByTournament.delete(before.matches);
+        const changed = new Set();
+        for (let i = after.matches.length - 1; i >= 0 && before.matches[i] !== after.matches[i]; i--) {
+            const match = after.matches[i];
+            if (!match.event || match.imported) continue;
+            const { tournamentId, fixture } = match.event;
+            changed.add(tournamentId);
+            if (!groups.has(tournamentId)) groups.set(tournamentId, new Map());
+            const list = groups.get(tournamentId);
+            const rows = list.get(fixture) || [];
+            const index = rows.findIndex((row) => row.id === match.id);
+            if (index < 0) rows.push(match);
+            else rows[index] = match;
+            list.set(fixture, rows);
+        }
+        recordsByTournament.set(after.matches, groups);
+        const cached = progressCache.get(before.matches),
+            next = new WeakMap();
+        before.tournaments.forEach((event, i) => {
+            if (cached?.has(event) && !changed.has(event.id)) next.set(after.tournaments[i], cached.get(event));
+        });
+        progressCache.set(after.matches, next);
     };
     function byFixture(matches, eventId, cache) {
         let groups = cache && recordsByTournament.get(matches);

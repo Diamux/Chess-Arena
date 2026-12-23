@@ -142,7 +142,7 @@
         },
         seasons: ["auto", "classic", "spring", "summer", "autumn", "winter", "christmas", "halloween", "easter"],
         simulation: new URLSearchParams(location.search).get("club") === "sim",
-        version: "3.1.1",
+        version: "3.2.0",
         schemaVersion: 2,
         engineBuild: "Stockfish 17.1 Lite WASM",
         startFen,

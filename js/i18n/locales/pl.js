@@ -202,6 +202,11 @@ Arena.i18n.register("pl", "pl-PL", {
     "category.other": "Pozostali",
 
     // changes
+    "changes.clubHistory": "Historia i kolejki wykorzystują wcześniejsze obliczenia. Przeglądanie wyników nie wymaga ładowania silnika.",
+    "changes.seriesScore": "Wynik serii zachowuje kolejność zawodników po zmianie kolorów. Otwórz poprzednią partię, żeby ją odtworzyć.",
+    "changes.followPlayer": "Wybierz pierwszą widoczną rundę drabinki. Śledź drogę zawodnika i przechodź automatycznie do jego kolejnych partii.",
+    "changes.summarySpectator": "Wybierz zawodnika i oglądaj kolejne partie od pierwszej rundy do finału.",
+    "changes.headSpectator": "Śledzenie turnieju",
     "changes.access": "W grze z komputerem poruszasz się strzałkami. Enter wybiera figurę, a Escape anuluje wybór.",
     "changes.add": "Dodano",
     "changes.addText": "Pauzę generatora, wznowienie, rozkłady siły i motywy sezonowe.",
@@ -481,6 +486,7 @@ Arena.i18n.register("pl", "pl-PL", {
     "end.stopped": "Zatrzymana ręcznie",
 
     // engine
+    "engine.idle": "Silnik na żądanie",
     "engine.cores": "Wątki wykryte przez przeglądarkę",
     "engine.default": "Wartość domyślna",
     "engine.depth": "Głębokość",
@@ -1840,6 +1846,26 @@ Arena.i18n.register("pl", "pl-PL", {
     "usage.title": "Rozmiar danych przed kompresją",
 
     // watch
+    "watch.seriesWins": "Wygrane serie {n}",
+    "watch.eventFilter": "Turniej",
+    "watch.waitPlayer": "Oczekiwanie na kolejną partię zawodnika",
+    "watch.out": "Koniec udziału",
+    "watch.pending": "W grze",
+    "watch.loss": "Przegrana",
+    "watch.win": "Wygrana",
+    "watch.leads": "Prowadzi {name}",
+    "watch.equal": "Remis w serii",
+    "watch.bye": "Wolny los · {name}",
+    "watch.won": "Serię wygrywa {name}",
+    "watch.game": "Partia {n}",
+    "watch.tie": "Dogrywka",
+    "watch.from": "Pokaż od",
+    "watch.active": "Aktywna runda",
+    "watch.find": "Pokaż w drabince",
+    "watch.player": "Śledzony zawodnik",
+    "watch.none": "Wybierz zawodnika",
+    "watch.unfollow": "Przestań śledzić",
+    "watch.follow": "Śledź",
     "watch.auto": "Po zakończeniu",
     "watch.behind": "Zatrzymany widok · nowych półruchów {n}",
     "watch.delay": "Przełącz stół po zakończeniu partii",

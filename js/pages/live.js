@@ -1,6 +1,16 @@
 (function (A) {
     "use strict";
     const tr = A.label;
+    A.matchesLiveFilters = (record, filters = {}) => {
+        const { event, round, following } = filters || {};
+        const id = record.event?.tournamentId;
+        if (event && event !== id) return false;
+        if (following && (!A.followed(id) || !A.playerColor(record, A.followed(id)))) return false;
+        if (!round) return true;
+        const tournament = id && A.tournamentById(id);
+        const fixture = tournament && A.tournamentProgress(tournament).fixtures.get(record.event.fixture);
+        return fixture && String(fixture.round) === round;
+    };
     function tileMarkup(match) {
         const { record } = match,
             event = record.event && A.tournamentById(record.event.tournamentId);
@@ -23,6 +33,7 @@
                 <strong>${A.escape(A.arenaName(record.arenaId))} · ${A.escape(A.controlLabel(record.control))}</strong>
                 <span class="badge${record.rated ? " gold" : ""}">${tr(record.rated ? "mode.rated" : "mode.friendly")}</span>
             </div>
+            ${A.seriesPanel(record, true)}
             ${player(record.black, "b")}
             <div class="lobby-board-frame"><div data-mini-board></div></div>
             ${player(record.white, "w")}
@@ -86,6 +97,21 @@
                 match.viewer.mode = "live";
                 match.viewer.filters = { ...A.liveView };
             });
+            shell.addEventListener("click", (e) => {
+                const button = e.target.closest("[data-follow]");
+                if (!button) return;
+                const id = match.record.event.tournamentId;
+                A.follow(id, A.followed(id) === button.dataset.follow ? "" : button.dataset.follow);
+                for (const tile of tiles.values()) {
+                    if (tile.match.record.event?.tournamentId !== id) continue;
+                    const panel = tile.shell.querySelector(".series-panel");
+                    if (panel) panel.outerHTML = A.seriesPanel(tile.match.record, true);
+                }
+                Array.from(shell.querySelectorAll("[data-follow]"))
+                    .find((b) => b.dataset.follow === button.dataset.follow)
+                    ?.focus({ preventScroll: true });
+                grid.dispatchEvent(new Event("follow"));
+            });
             grid.append(shell);
             tiles.set(match.record.id, tile);
             viewport?.observe(shell);
@@ -108,18 +134,24 @@
                     tile.fen = fen;
                     tile.board.draw(fen, last, false, settings);
                 }
-                const phase = A.t("phase." + match.phase);
-                const progress = last
-                    ? " · " + A.t("battle.moveNumber", { ply: A.num(match.record.moves.length) })
-                    : "";
-                assign(tile.status, phase + progress);
-                const clocks = match.clock.snapshot(),
-                    playing = match.phase === "playing" && match.game.turn();
-                for (const { color, row, clock, turn } of tile.players) {
-                    assign(clock, A.clockLabel(clocks[color], match.clock.timed));
-                    row.classList.toggle("on-turn", color === playing);
-                    turn.hidden = color !== playing;
+                const playing = match.phase === "playing" && match.game.turn();
+                if (tile.phase !== match.phase || tile.ply !== match.record.moves.length || tile.playing !== playing) {
+                    tile.phase = match.phase;
+                    tile.ply = match.record.moves.length;
+                    tile.playing = playing;
+                    const phase = A.t("phase." + match.phase);
+                    const progress = last
+                        ? " · " + A.t("battle.moveNumber", { ply: A.num(match.record.moves.length) })
+                        : "";
+                    assign(tile.status, phase + progress);
+                    for (const { color, row, turn } of tile.players) {
+                        row.classList.toggle("on-turn", color === playing);
+                        turn.hidden = color !== playing;
+                    }
                 }
+                const clocks = match.clock.snapshot();
+                for (const { color, clock } of tile.players)
+                    assign(clock, A.clockLabel(clocks[color], match.clock.timed));
             }
         }
         function stopTimer() {
@@ -141,7 +173,13 @@
                     tile.shell.remove();
                     tiles.delete(id);
                 }
-                for (const match of games) if (!tiles.has(match.record.id)) add(match);
+                for (const match of games) {
+                    if (!tiles.has(match.record.id)) add(match);
+                    const id = match.record.event?.tournamentId;
+                    const player = A.followed(id);
+                    tiles.get(match.record.id).shell.style.order =
+                        player && A.playerColor(match.record, player) ? "-1" : "";
+                }
                 if (tiles.size && timer === null) timer = setInterval(update, 100);
                 else if (!tiles.size) stopTimer();
                 update();
@@ -156,6 +194,12 @@
     };
 
     A.pages.live = (root) => {
+        const eventOptions = (selected = "") =>
+            A.keyOption("", "common.all", selected) +
+            A.store.data.tournaments
+                .filter((t) => t.phase !== "finished")
+                .map((t) => A.option(t.id, t.name, selected))
+                .join("");
         root.innerHTML = `<header class="page-title"><h1>${A.icon("play")}${tr("nav.live")}</h1>
             <div class="actions">${A.linkBtn("tournament.new", "#tournaments/new", "", "cup")}
                 ${A.linkBtn("setup.newMatch", "#battle", "primary", "add")}</div></header>
@@ -168,6 +212,9 @@
                 ${A.field("common.arena", `<select name="arena">${A.keyOption("", "common.all", "")}${A.arenaOptions("")}</select>`)}
                 ${A.sourceFilter()}
                 ${A.field("queue.filter", '<select name="queue"></select>')}
+                ${A.field("watch.eventFilter", `<select name="event">${eventOptions(A.liveView?.event)}</select>`)}
+                ${A.field("tournament.round", `<input type="number" min="1" name="round" value="${A.escape(A.liveView?.round || "")}">`)}
+                ${A.toggle("following", "watch.player", Boolean(A.liveView?.following))}
                 ${A.toggle("compact", "live.compact", Boolean(A.liveView?.compact))}
             </div>
             <div class="live-grid" data-live-grid></div>
@@ -202,11 +249,15 @@
                 source = originFilter.value,
                 queue = queueFilter.value;
             const compact = el('[name="compact"]').checked;
-            A.liveView = { arena, source, queue, compact };
+            const event = el('[name="event"]').value,
+                round = el('[name="round"]').value,
+                following = el('[name="following"]').checked;
+            A.liveView = { arena, source, queue, compact, event, round, following };
             grid.classList.toggle("compact", compact);
             const live = A.liveMatches();
             const sorted = live.filter(
                 (match) =>
+                    A.matchesLiveFilters(match.record, A.liveView) &&
                     (!arena || match.record.arenaId === arena) &&
                     (!source || A.gameSource(match.record) === source) &&
                     (!queue || A.queueIdFor(match.record) === queue)
@@ -222,10 +273,11 @@
             setStatus();
         }
         const recently = () => {
-            const games = A.completed(A.store.data.matches).sort(A.byFinish).reverse();
+            const games = A.finishedGames().reverse();
             el("[data-live-recent]").innerHTML = A.matchRows(games, "empty.matches", 12);
         };
         const statusTimer = setInterval(setStatus, 1500);
+        grid.addEventListener("follow", changeTiles);
         filters.addEventListener("change", (event) => {
             if (event.target === queueFilter && queueFilter.value) originFilter.value = "autoplay";
             if (event.target === originFilter && originFilter.value !== "autoplay") queueFilter.value = "";
@@ -251,7 +303,11 @@
                     tables.redraw();
                     changeTiles();
                 }
-                if (["queues", "import", "external", "reset"].includes(reason)) {
+                if (["tournament", "tournament-delete", "import", "external", "reset"].includes(reason)) {
+                    const select = el('[name="event"]');
+                    select.innerHTML = eventOptions(select.value);
+                }
+                if (["queues", "tournament", "tournament-delete", "import", "external", "reset"].includes(reason)) {
                     tables.language();
                     queueOptions();
                     changeTiles();
